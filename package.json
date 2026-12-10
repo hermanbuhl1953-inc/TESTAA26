@@ -1,27 +1,12 @@
 {
-  "name": "scadenzario-source-monitor",
+  "name": "scadenzario",
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test:planning": "node --test test/planning/*.test.mjs",
-    "test:eligibility": "node --test test/eligibility/*.test.mjs",
-    "test:normalization": "node --test test/normalization/*.test.mjs",
-    "test:validation": "node --test test/validation/*.test.mjs",
-    "test:ingestion": "node --test test/ingestion/*.test.mjs",
-    "test:real-measures": "node --test test/real-measures/*.test.mjs",
-    "test:all": "node --test test/eligibility/*.test.mjs test/normalization/*.test.mjs test/validation/*.test.mjs test/ingestion/*.test.mjs test/real-measures/*.test.mjs",
-    "ingest:manual": "node --experimental-strip-types scripts/ingest-manual.mjs",
-    "test:radar": "node --test test/radar/*.test.mjs",
-    "test:ui": "node --test test/ui/*.test.mjs",
-    "test:calendar": "node --test test/ui/calendar.test.mjs"
-  },
-  "dependencies": {
-    "openai": "^7.56.0",
-    "pdf-parse": "^2.4.5",
-    "zod": "^4.4.3"
-  },
-  "devDependencies": {
-    "typescript": "^6.0.3"
+    "start": "node server.mjs",
+    "build": "node scripts/build-shell.mjs",
+    "build:pages": "node scripts/build-pages.mjs",
+    "test": "node --test test/planning/*.test.mjs",
+    "test:planning": "node --test test/planning/*.test.mjs"
   }
 }

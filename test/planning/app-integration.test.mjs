@@ -15,7 +15,7 @@ const backupV3 = JSON.parse(await readFile(new URL('test/planning/fixtures/backu
 const KEY = 'scadenzario.pwa.v4', V3 = 'scadenzario.pwa.v3', V1 = 'scadenzario.pwa.v1';
 const OGGI = '2026-11-18';
 
-function harness(iniziale = {}, opzioni = {}) {
+function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   const nodes = new Map();
   const listeners = { window: {}, document: {} };
   const node = selector => {
@@ -28,6 +28,7 @@ function harness(iniziale = {}, opzioni = {}) {
   const storage = new Map(Object.entries(iniziale));
   let quotaPiena = false;
   let blob = null;
+  const erroriConsole = [];
   const risposte = { confirm: true, prompt: null, ...opzioni };
   const context = vm.createContext({
     modello,
@@ -36,16 +37,16 @@ function harness(iniziale = {}, opzioni = {}) {
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
     window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {} } },
     navigator: opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } },
-    setTimeout() {}, clearTimeout() {}, console: { error() {}, warn() {} },
+    setTimeout() {}, clearTimeout() {}, console: { error(...a) { erroriConsole.push(a.join(' ')); }, warn() {} },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [`${OGGI}T12:00:00`])); } static now() { return 1; } }, Intl, Math, JSON,
     fetch: async () => { throw new Error('Rete disabilitata nel test'); },
     Blob, URL: { createObjectURL(value) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
   });
-  vm.runInContext(`${sorgente}
+  vm.runInContext(`${codice}
 globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get bloccato() { return storageBlocked; }, bozza, render, handleClick, handleSubmit, handleInput, restoreBackup, exportBackup };`, context);
   const api = context.api;
   return {
-    api, storage, node, listeners, risposte,
+    api, storage, node, listeners, risposte, erroriConsole,
     html: () => node('#app').innerHTML,
     quotaPiena() { quotaPiena = true; },
     blob: () => blob,
@@ -243,4 +244,15 @@ test('shell: build, worker e pagine pubblicano solo la PWA semplificata', async 
   assert.match(worker, /scadenzario-shell-v16-/);
   assert.doesNotMatch(worker + pagine, /radar|benefits|catalog/);
   assert.ok(JSON.parse(release).files.some(f => f.path === './movimenti.js'));
+});
+
+test('bundle generato app.js: avvio senza errori in console, conversione v3 e salvataggio funzionanti', async () => {
+  const bundle = await readFile(new URL('app.js', radice), 'utf8');
+  const h = harness({ [V3]: JSON.stringify(backupV3) }, {}, bundle);
+  assert.deepEqual(h.erroriConsole, []);
+  assert.equal(h.api.dati.movimenti.length, 5);
+  h.registra('4,20');
+  assert.equal(JSON.parse(h.storage.get(KEY)).movimenti.length, 6);
+  h.click('vista', { vista: 'report' });
+  assert.match(h.html(), /Novembre 2026/);
 });
