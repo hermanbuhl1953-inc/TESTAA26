@@ -10,7 +10,7 @@ import {
   aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, riepilogoMese, andamentoMesi,
   movimentiDelMese, spostaMese, nomeMese, riepilogoArchivio, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza,
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
-  prossimaData, dateRicorrenza,
+  prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -41,7 +41,7 @@ test('backup v3 (fixture): pagamenti, scadenze, entrate previste, saldo e riserv
     ['v3:in:stipendio', 'entrata', 180000, '2026-10-27', 1, null, []],
   ]);
   assert.equal(d.ricorrenze[0].categoria, 'Casa'); assert.equal(d.ricorrenze[1].categoria, 'Trasporti');
-  assert.deepEqual(d.conto, { saldoCents: -12050, data: '2026-10-01', sogliaCents: 50000, inclusi: [] });
+  assert.deepEqual(d.conto, { saldoCents: -12050, data: '2026-10-01', sogliaCents: 50000, inclusi: [], verificato: '2026-10-01' });
   // L'archivio resta identico nel backup.
   const atteso = migrate(backupV3, oggi);
   assert.deepEqual(d.archivioV3.deadlines, atteso.deadlines);
@@ -264,6 +264,41 @@ test('report mese: entrate, spese, saldo del mese (dopo accantonamenti e preliev
   const sei = andamentoMesi(movimenti, '2026-11');
   assert.deepEqual(sei.map(m => m.mese), ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
   assert.deepEqual(sei.at(-2), { mese: '2026-10', speseCents: 99999, saldoCents: -99999 });
+});
+
+test('confronto con la banca: differenza, scadenze da confermare, tre modi di allineare', () => {
+  let d = conConto(100000);
+  d = aggiungiMovimento(d, mov({ id: 'caffe', importoCents: 250, data: '2026-11-16' }), oggi);
+  d = aggiungiRicorrenza(d, ric({ id: 'gas', titolo: 'Gas', importoCents: 6000, categoria: 'Bollette', inizio: '2026-11-17', ogniMesi: 2 }), oggi);
+  const c = confrontaConBanca(d, 90000, oggi);
+  assert.equal(c.appCents, 99750); assert.equal(c.differenzaCents, -9750);
+  assert.deepEqual(c.daConfermare.map(s => s.serieId), ['gas'], 'prima di registrare la differenza si vedono le scadute');
+  // Registrare la differenza: il saldo dell'app coincide con la banca e la spesa resta visibile nel Report.
+  const conDifferenza = allineaConBanca(d, 90000, 'differenza', oggi, 'diff1');
+  assert.equal(saldoAttuale(conDifferenza), 90000);
+  assert.deepEqual(conDifferenza.movimenti.at(-1), { id: 'diff1', tipo: 'spesa', importoCents: 9750, categoria: CATEGORIA_DIFFERENZA, data: oggi, nota: 'Differenza con il saldo della banca' });
+  assert.equal(conDifferenza.conto.verificato, oggi);
+  assert.equal(conDifferenza.conto.data, '2026-11-15', 'il saldo di riferimento non cambia');
+  assert.equal(saldoAttuale(allineaConBanca(d, 100500, 'differenza', oggi, 'diff2')), 100500, 'in banca di più: entrata non registrata');
+  // Nuovo saldo: riparte da oggi, i movimenti di oggi già registrati sono inclusi.
+  const nuovo = allineaConBanca(d, 90000, 'saldo', oggi);
+  assert.deepEqual([nuovo.conto.saldoCents, nuovo.conto.data, nuovo.conto.sogliaCents, nuovo.conto.verificato], [90000, oggi, 20000, oggi]);
+  assert.equal(saldoAttuale(nuovo), 90000);
+  assert.equal(allineaConBanca(d, 99750, 'conferma', oggi).conto.verificato, oggi);
+  assert.throws(() => allineaConBanca(d, 90000, 'conferma', oggi), /non valido/);
+  assert.throws(() => allineaConBanca(d, 99750, 'differenza', oggi, 'x'), /non valido/);
+  assert.throws(() => confrontaConBanca(datiVuoti(), 1, oggi), /Imposta prima/);
+  // Saldo di riferimento impostato oggi: la differenza registrata oggi conta comunque.
+  const diOggi = impostaConto(datiVuoti(), { saldoCents: 5000, data: oggi, sogliaCents: 0 }, oggi);
+  assert.equal(saldoAttuale(allineaConBanca(diOggi, 4000, 'differenza', oggi, 'd')), 4000);
+  assert.equal(giorniTra('2026-11-01', oggi), 17); assert.equal(giorniTra('2026-03-28', '2026-03-30'), 2, 'cambio ora legale');
+});
+
+test('dati v5 salvati prima del controllo banca: verificato = data del saldo', () => {
+  const vecchio = JSON.parse(JSON.stringify(conConto()));
+  delete vecchio.conto.verificato;
+  assert.equal(migraDati(vecchio, oggi).conto.verificato, '2026-11-15');
+  assert.throws(() => validaDati({ ...conConto(), conto: { ...conConto().conto, verificato: '2026-11-19' } }, oggi), /controllo/);
 });
 
 test('mesi: confine d’anno e nomi in italiano', () => {

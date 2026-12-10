@@ -1,4 +1,4 @@
-import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale } from './movimenti.js';
+import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra } from './movimenti.js';
 
 // Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
@@ -37,6 +37,9 @@ let periodo = 3;
 let meseReport = meseDi(todayIso());
 let filtroCategoria = null;
 let modificaConto = false;
+// Confronto con la banca: null, { fase: 'inserisci' } oppure { bancaCents }.
+let confronto = null;
+const GIORNI_PROMEMORIA_BANCA = 7;
 let contoNegativo = false;
 let annullaUltima = null;
 let salvataggioInCorso = false;
@@ -449,7 +452,9 @@ function vistaHome() {
   const fine = dataBreve(q.fine);
   const scadute = q.scadenze.filter(s => s.scaduta), future = q.scadenze.filter(s => !s.scaduta);
   let saldo;
-  if (!dati.conto || modificaConto) {
+  if (dati.conto && confronto && !modificaConto) {
+    saldo = pannelloConfronto(oggi);
+  } else if (!dati.conto || modificaConto) {
     saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">${dati.conto ? 'Correggi il saldo' : 'Saldo del conto'}</h1>
       <p class="nota-piccola">${dati.conto ? 'Inserisci il saldo che vedi oggi in banca: i movimenti già registrati oggi sono considerati inclusi.' : 'Inserisci una volta il saldo attuale del conto: da qui l’app lo aggiorna con entrate, uscite e accantonamenti.'}</p>${formConto(oggi)}</section>`;
   } else {
@@ -457,7 +462,8 @@ function vistaHome() {
     saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo">
       <h1 id="titolo-saldo" class="etichetta">Saldo disponibile</h1>
       <p class="saldo-grande${q.saldoCents < 0 ? ' negativo' : ''}">${escapeHtml(euro(q.saldoCents))}</p>
-      <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati. <button class="text-button" type="button" data-action="correggi-saldo">Correggi saldo</button></p>
+      <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati.</p>
+      ${rigaControlloBanca(oggi)}
       <div class="cifre">
         <div><span>Puoi accantonare</span><strong class="evidenza">${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${escapeHtml(fine)}</small></div>
         <div><span>Saldo previsto al ${escapeHtml(fine)}</span><strong class="${q.saldoFineCents < 0 ? 'negativo' : ''}">${escapeHtml(euro(q.saldoFineCents))}</strong><small>punto più basso ${escapeHtml(euro(q.minimoCents))} il ${escapeHtml(dataBreve(q.minimoData))}</small></div>
@@ -475,8 +481,64 @@ function vistaHome() {
     <p class="totali">Uscite programmate <strong class="importo-spesa">${escapeHtml(euro(q.usciteCents))}</strong> · Entrate previste <strong class="importo-entrata">${escapeHtml(euro(q.entrateCents))}</strong></p>
     ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}<h3>In arrivo</h3>` : ''}
     ${future.length ? righeScadenze(future) : `<p class="vuoto">Nessuna scadenza in arrivo in questo periodo.</p>`}
-    <div class="azioni"><button class="button" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button></div>
+    <div class="azioni"><button class="button" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button><button class="button" type="button" data-action="nuova-entrata">+ Nuova entrata ricorrente</button></div>
   </section>`;
+}
+function rigaControlloBanca(oggi) {
+  const giorni = giorniTra(dati.conto.verificato, oggi);
+  const quando = giorni === 0 ? 'oggi' : giorni === 1 ? 'ieri' : `${giorni} giorni fa`;
+  const pulsante = '<button class="button" type="button" data-action="confronta-banca">Confronta con la banca</button>';
+  if (giorni > GIORNI_PROMEMORIA_BANCA) return `<p class="avviso-riga" role="note"><strong>Controllo consigliato:</strong> l’ultimo confronto con la banca è di ${escapeHtml(quando)}.</p><div class="azioni">${pulsante}</div>`;
+  return `<p class="nota-piccola">Ultimo controllo con la banca: ${escapeHtml(quando)}.</p><div class="azioni">${pulsante}</div>`;
+}
+function pannelloConfronto(oggi) {
+  if (confronto.fase === 'inserisci') {
+    return `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">Confronta con la banca</h1>
+      <p class="nota-piccola">Apri l’app della banca e copia il <strong>saldo disponibile</strong> (non quello contabile). L’app ti dirà se coincide.</p>
+      <form id="form-banca" class="form-conto" novalidate autocomplete="off">
+        <label class="campo" for="banca"><span>Saldo disponibile in banca oggi (€)</span><input id="banca" inputmode="decimal" placeholder="es. 1.250,00" aria-describedby="errore-banca" required></label>
+        <button type="button" class="chip" data-action="saldo-negativo" aria-pressed="${contoNegativo}">Conto in rosso (saldo negativo)</button>
+        <p class="errore" id="errore-banca" role="alert"></p>
+        <div class="azioni"><button class="button primario" type="submit">Confronta</button><button class="button" type="button" data-action="annulla-confronto">Annulla</button></div>
+      </form></section>`;
+  }
+  const c = confrontaConBanca(dati, confronto.bancaCents, oggi);
+  const intestazione = `<div class="cifre"><div><span>Saldo nell’app</span><strong>${escapeHtml(euro(c.appCents))}</strong></div><div><span>Saldo in banca</span><strong>${escapeHtml(euro(c.bancaCents))}</strong></div><div><span>Differenza</span><strong class="${c.differenzaCents < 0 ? 'negativo' : c.differenzaCents > 0 ? 'importo-entrata' : ''}">${c.differenzaCents > 0 ? '+' : ''}${escapeHtml(euro(c.differenzaCents))}</strong></div></div>`;
+  if (c.differenzaCents === 0) {
+    return `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">Il saldo coincide con la banca</h1>${intestazione}
+      <div class="azioni"><button class="button primario" type="button" data-action="allinea" data-modo="conferma">Fatto</button></div></section>`;
+  }
+  const verso = c.differenzaCents < 0 ? `In banca ci sono ${euro(-c.differenzaCents)} in meno: di solito sono spese non registrate.` : `In banca ci sono ${euro(c.differenzaCents)} in più: di solito è un’entrata non registrata.`;
+  return `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">Il saldo non coincide</h1>${intestazione}
+    <p>${escapeHtml(verso)}</p>
+    ${c.daConfermare.length ? `<h3 class="titolo-scadute">Prima controlla: scadenze non ancora confermate (${c.daConfermare.length})</h3>${righeScadenze(c.daConfermare)}` : ''}
+    <p class="nota-piccola">Se manca un movimento che ricordi, registralo da Registra e torna qui: la differenza si aggiorna.</p>
+    <div class="azioni">
+      <button class="button primario" type="button" data-action="allinea" data-modo="differenza">Registra la differenza come «Non registrato»</button>
+      <button class="button" type="button" data-action="allinea" data-modo="saldo">Imposta come nuovo saldo</button>
+      <button class="button" type="button" data-action="annulla-confronto">Annulla</button>
+    </div>
+    <p class="nota-piccola">«Non registrato» resta nel Report tra le spese (o le entrate), così vedi quanto ti sfugge ogni mese. «Nuovo saldo» riparte da oggi senza aggiungere movimenti.</p>
+  </section>`;
+}
+function salvaBanca() {
+  let cents = leggiImportoConSegno(valoreCampo('#banca'));
+  if (cents === null) { erroreForm('Inserisci il saldo che vedi in banca, ad esempio 1.250,00.', '#errore-banca', '#banca'); return; }
+  if (contoNegativo && cents !== 0) cents = -Math.abs(cents);
+  confronto = { bancaCents: cents };
+  contoNegativo = false;
+  render();
+}
+function allinea(modo) {
+  if (typeof confronto?.bancaCents !== 'number') return;
+  const oggi = todayIso(), banca = confronto.bancaCents, id = nuovoId();
+  const contoPrima = JSON.parse(JSON.stringify(dati.conto));
+  // Annulla: ripristina solo il conto e toglie l'eventuale movimento di differenza, senza toccare il resto.
+  const annulla = d => ({ ...d, conto: contoPrima, movimenti: d.movimenti.filter(m => m.id !== id) });
+  const messaggi = { conferma: 'Saldo verificato con la banca.', differenza: 'Differenza registrata: il saldo ora coincide con la banca.', saldo: `Nuovo saldo: ${euro(banca)} al ${dataBreve(oggi)}.` };
+  const fatto = () => { confronto = null; };
+  if (modo === 'conferma') commit(d => allineaConBanca(d, banca, 'conferma', oggi), { messaggio: messaggi.conferma, dopo: fatto });
+  else if (modo === 'differenza' || modo === 'saldo') commitAnnullabile(d => allineaConBanca(d, banca, modo, oggi, id), annulla, messaggi[modo], fatto);
 }
 function pagata(serieId, chiave) {
   const oggi = todayIso(), id = nuovoId();
@@ -515,7 +577,7 @@ function vistaScadenze() {
   </section>
   <section class="card" aria-labelledby="titolo-attive"><h2 id="titolo-attive">Attive (${attive.length})</h2>
     ${attive.length ? `<ul class="righe">${attive.map(riga).join('')}</ul>` : '<p class="vuoto">Nessuna scadenza attiva.</p>'}
-    <div class="azioni"><button class="button primario" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button></div>
+    <div class="azioni"><button class="button primario" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button><button class="button" type="button" data-action="nuova-entrata">+ Nuova entrata ricorrente</button></div>
   </section>
   ${concluse.length ? `<details class="card"><summary>Concluse (${concluse.length})</summary><ul class="righe">${concluse.map(riga).join('')}</ul></details>` : ''}`;
 }
@@ -682,15 +744,19 @@ function handleClick(event) {
     case 'periodo': if (PERIODI.includes(Number(mesi))) { periodo = Number(mesi); render(); } break;
     case 'pagata': pagata(id, chiave); break;
     case 'salta': salta(id, chiave); break;
-    case 'correggi-saldo': modificaConto = true; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#saldo')?.focus(); break;
+    case 'correggi-saldo': confronto = null; modificaConto = true; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#saldo')?.focus(); break;
     case 'annulla-conto': modificaConto = false; contoNegativo = false; render(); break;
     case 'saldo-negativo': contoNegativo = !contoNegativo; render(); break;
     case 'accantona':
       resetBozza({ tieniTipo: false }); bozza.tipo = 'risparmio'; vai('registra');
       break;
     case 'nuova-scadenza':
-      resetBozza({ tieniTipo: false }); bozza.ripete = 1; bozza.primaPagata = false; vai('registra');
+    case 'nuova-entrata':
+      resetBozza({ tieniTipo: false }); bozza.tipo = action === 'nuova-entrata' ? 'entrata' : 'spesa'; bozza.ripete = 1; bozza.primaPagata = false; vai('registra');
       break;
+    case 'confronta-banca': confronto = { fase: 'inserisci' }; modificaConto = false; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#banca')?.focus(); break;
+    case 'annulla-confronto': confronto = null; contoNegativo = false; render(); break;
+    case 'allinea': if (['conferma', 'differenza', 'saldo'].includes(button.dataset.modo)) allinea(button.dataset.modo); break;
     case 'modifica-ricorrenza': apriModificaRicorrenza(id); break;
     case 'termina-ricorrenza': {
       const r = dati.ricorrenze.find(x => x.id === id);
@@ -729,6 +795,7 @@ function handleSubmit(event) {
   event.preventDefault();
   if (event.target.id === 'form-movimento') salvaMovimento();
   else if (event.target.id === 'form-conto') salvaConto();
+  else if (event.target.id === 'form-banca') salvaBanca();
   else if (event.target.id === 'form-profilo') salvaProfilo();
 }
 function handleInput(event) {

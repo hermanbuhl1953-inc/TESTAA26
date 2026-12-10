@@ -72,7 +72,7 @@ test('prima apertura: Home chiede il saldo; dopo il saldo mostra disponibile e q
   assert.equal(h.api.vista, 'home');
   assert.match(h.html(), /id="form-conto"/);
   h.saldo('1.250,00', '200');
-  assert.deepEqual(h.api.dati.conto, { saldoCents: 125000, data: OGGI, sogliaCents: 20000, inclusi: [] });
+  assert.deepEqual(h.api.dati.conto, { saldoCents: 125000, data: OGGI, sogliaCents: 20000, inclusi: [], verificato: OGGI });
   const testo = h.testo();
   assert.match(testo, /Saldo disponibile 1250,00 €/);
   assert.match(testo, /Puoi accantonare 1050,00 €/);
@@ -184,6 +184,65 @@ test('scaduta non confermata dopo il saldo: in Home “Da confermare” e conta 
   h.click('pagata', { id: 'gas', chiave: '2026-11-15' });
   assert.equal(h.api.dati.movimenti[0].data, '2026-11-15', 'scaduta: pagamento alla data di scadenza');
   assert.doesNotMatch(h.testo(), /Da confermare/);
+});
+
+test('entrata ricorrente dal pulsante dedicato: Registra impostato su Entrata, Incassata in Home', () => {
+  const h = harness();
+  h.saldo('100');
+  h.click('nuova-entrata');
+  assert.equal(h.api.vista, 'registra'); assert.equal(h.api.bozza.tipo, 'entrata'); assert.equal(h.api.bozza.ripete, 1);
+  h.click('categoria', { categoria: 'Stipendio' });
+  h.registra('1800', { data: '2026-11-27', nota: 'Stipendio' });
+  assert.deepEqual(h.api.dati.ricorrenze.map(r => [r.tipo, r.titolo, r.ogniMesi]), [['entrata', 'Stipendio', 1]]);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /27 nov Stipendio Stipendio · ricorrente \+1800,00 € Incassata/);
+  assert.match(h.testo(), /Entrate previste 5400,00 €/);
+  h.click('vista', { vista: 'scadenze' });
+  assert.match(h.testo(), /Entrate ricorrenti 1800,00 €/);
+  assert.match(h.html(), /data-action="nuova-entrata"/);
+});
+
+test('confronta con la banca: differenza, scadute da confermare, registra differenza e annulla', () => {
+  const dati = modello.aggiungiRicorrenza(
+    modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-11-01', sogliaCents: 0 }, OGGI),
+    { id: 'gas', tipo: 'spesa', titolo: 'Gas', importoCents: 6000, categoria: 'Bollette', inizio: '2026-11-15', ogniMesi: 2, fine: null, saltate: [] }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  assert.match(h.testo(), /Controllo consigliato: l’ultimo confronto con la banca è di 17 giorni fa/);
+  h.click('confronta-banca');
+  assert.match(h.html(), /id="form-banca"/); assert.match(h.testo(), /saldo disponibile/);
+  h.node('#banca').value = 'xx'; h.invia('form-banca');
+  assert.match(h.node('#errore-banca').textContent, /saldo che vedi in banca/);
+  h.node('#banca').value = '900'; h.invia('form-banca');
+  assert.match(h.testo(), /Il saldo non coincide/);
+  assert.match(h.testo(), /Saldo nell’app 1000,00 € Saldo in banca 900,00 € Differenza -100,00 €/);
+  assert.match(h.testo(), /Prima controlla: scadenze non ancora confermate \(1\) .*Gas/);
+  // Confermando il gas la differenza si riduce, il confronto resta aperto.
+  h.click('pagata', { id: 'gas', chiave: '2026-11-15' });
+  assert.match(h.testo(), /Differenza -40,00 €/);
+  h.click('allinea', { modo: 'differenza' });
+  assert.equal(modello.saldoAttuale(h.api.dati), 90000);
+  assert.equal(h.api.dati.movimenti.at(-1).categoria, 'Non registrato');
+  assert.equal(h.api.dati.conto.verificato, OGGI);
+  assert.match(h.testo(), /Ultimo controllo con la banca: oggi/);
+  h.click('annulla');
+  assert.equal(modello.saldoAttuale(h.api.dati), 94000, 'annulla toglie solo la differenza, il pagamento del gas resta');
+  assert.equal(h.api.dati.conto.verificato, '2026-11-01');
+});
+
+test('confronta con la banca: coincide, oppure nuovo saldo da oggi', () => {
+  const h = harness();
+  h.saldo('500');
+  h.click('confronta-banca');
+  h.node('#banca').value = '500'; h.invia('form-banca');
+  assert.match(h.testo(), /Il saldo coincide con la banca/);
+  h.click('allinea', { modo: 'conferma' });
+  assert.equal(h.api.dati.conto.verificato, OGGI);
+  h.click('confronta-banca');
+  h.click('saldo-negativo');
+  h.node('#banca').value = '20'; h.invia('form-banca');
+  h.click('allinea', { modo: 'saldo' });
+  assert.equal(h.api.dati.conto.saldoCents, -2000); assert.equal(modello.saldoAttuale(h.api.dati), -2000);
+  assert.equal(h.api.dati.movimenti.length, 0, 'nuovo saldo senza movimenti');
 });
 
 test('accantonare: dalla Home al fondo, saldo disponibile ridotto e prelievo oltre il fondo rifiutato', () => {

@@ -99,11 +99,12 @@ export function validaCategorie(c) {
 }
 function validaConto(c, oggi) {
   if (c === null) return;
-  verifica(oggetto(c) && Object.keys(c).length === 4 && ['saldoCents', 'data', 'sogliaCents', 'inclusi'].every(k => Object.hasOwn(c, k)), 'Saldo del conto non valido.');
+  verifica(oggetto(c) && Object.keys(c).length === 5 && ['saldoCents', 'data', 'sogliaCents', 'inclusi', 'verificato'].every(k => Object.hasOwn(c, k)), 'Saldo del conto non valido.');
   verifica(centsConSegno(c.saldoCents), 'Saldo non valido o oltre il limite.');
   verifica(validDate(c.data) && c.data <= oggi, 'Data del saldo non valida: non può essere futura.');
   verifica(Number.isSafeInteger(c.sogliaCents) && c.sogliaCents >= 0 && c.sogliaCents <= LIMITE_CENTS, 'Soglia minima non valida.');
   verifica(Array.isArray(c.inclusi) && c.inclusi.every(id => testo(id, 200)) && new Set(c.inclusi).size === c.inclusi.length, 'Elenco movimenti inclusi nel saldo non valido.');
+  verifica(validDate(c.verificato) && c.verificato >= c.data && c.verificato <= oggi, 'Data dell’ultimo controllo con la banca non valida.');
 }
 export function validaDati(d, oggi) {
   verifica(oggetto(d) && d.schemaVersion === SCHEMA_MOVIMENTI, 'Versione dati non supportata.');
@@ -236,7 +237,7 @@ function daV4(d4, oggi) {
     const p = d.archivioV3.planner;
     if (p.ready && p.balanceDate <= oggi) {
       d.conto = { saldoCents: p.openingBalanceCents, data: p.balanceDate, sogliaCents: p.reserveCents,
-        inclusi: p.sameDayActualsIncluded ? d.movimenti.filter(m => m.data === p.balanceDate).map(m => m.id) : [] };
+        inclusi: p.sameDayActualsIncluded ? d.movimenti.filter(m => m.data === p.balanceDate).map(m => m.id) : [], verificato: p.balanceDate };
     }
   }
   categorieConMovimenti(d.categorie, [...d.movimenti, ...d.ricorrenze]);
@@ -262,6 +263,8 @@ export function migraDati(grezzo, oggi) {
   if (grezzo.schemaVersion === SCHEMA_MOVIMENTI) {
     d = copia({ schemaVersion: SCHEMA_MOVIMENTI, profilo: grezzo.profilo ?? null, categorie: grezzo.categorie, conto: grezzo.conto ?? null,
       movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null });
+    // Dati v5 salvati prima del confronto con la banca: l'ultimo controllo è la data del saldo.
+    if (oggetto(d.conto) && d.conto.verificato === undefined) d.conto.verificato = d.conto.data;
   } else if (grezzo.schemaVersion === 4) {
     validaV4(grezzo);
     const g = copia(grezzo);
@@ -360,8 +363,36 @@ export function pagamentoDaScadenza(d, id, chiave, oggi, idMovimento) {
 // Il saldo del conto vale a fine giornata: i movimenti già registrati con quella data sono considerati inclusi.
 export function impostaConto(d, { saldoCents, data, sogliaCents }, oggi) {
   return conValidazione(d, oggi, next => {
-    next.conto = { saldoCents, data, sogliaCents, inclusi: next.movimenti.filter(m => m.data === data).map(m => m.id) };
+    next.conto = { saldoCents, data, sogliaCents, inclusi: next.movimenti.filter(m => m.data === data).map(m => m.id), verificato: data };
   });
+}
+// Confronto con il saldo che si vede in banca (meglio il "disponibile").
+// differenzaCents > 0: in banca c'è di più; < 0: in banca c'è di meno (di solito spese non registrate).
+export const CATEGORIA_DIFFERENZA = 'Non registrato';
+export function confrontaConBanca(d, bancaCents, oggi) {
+  verifica(d.conto, 'Imposta prima il saldo del conto.');
+  verifica(centsConSegno(bancaCents), 'Saldo della banca non valido.');
+  const appCents = saldoAttuale(d);
+  return { appCents, bancaCents, differenzaCents: bancaCents - appCents, daConfermare: scadenzeAperte(d, oggi, oggi) };
+}
+// modo: 'conferma' (coincide), 'differenza' (registra un movimento "Non registrato" pari alla differenza),
+// 'saldo' (riparte dal saldo della banca, senza movimento). In tutti i casi aggiorna la data del controllo.
+export function allineaConBanca(d, bancaCents, modo, oggi, idMovimento) {
+  const { differenzaCents } = confrontaConBanca(d, bancaCents, oggi);
+  if (modo === 'saldo') return impostaConto(d, { saldoCents: bancaCents, data: oggi, sogliaCents: d.conto.sogliaCents }, oggi);
+  verifica(modo === 'conferma' ? differenzaCents === 0 : modo === 'differenza' && differenzaCents !== 0, 'Allineamento non valido.');
+  return conValidazione(d, oggi, next => {
+    if (modo === 'differenza') {
+      next.movimenti.push({ id: idMovimento, tipo: differenzaCents < 0 ? 'spesa' : 'entrata', importoCents: Math.abs(differenzaCents),
+        categoria: CATEGORIA_DIFFERENZA, data: oggi, nota: 'Differenza con il saldo della banca' });
+      // Se il saldo di riferimento è di oggi, il movimento deve contare: non va tra gli inclusi.
+      next.conto.inclusi = next.conto.inclusi.filter(id => id !== idMovimento);
+    }
+    next.conto.verificato = oggi;
+  });
+}
+export function giorniTra(da, a) {
+  return Math.round((Date.UTC(Number(a.slice(0, 4)), Number(a.slice(5, 7)) - 1, Number(a.slice(8, 10))) - Date.UTC(Number(da.slice(0, 4)), Number(da.slice(5, 7)) - 1, Number(da.slice(8, 10)))) / 86400000);
 }
 export function impostaSoglia(d, sogliaCents, oggi) {
   verifica(d.conto, 'Imposta prima il saldo del conto.');

@@ -15,7 +15,7 @@ Il service worker si attiva solo in HTTPS o su localhost.
 ## Viste
 
 - **Home**: saldo disponibile; quanto puoi accantonare senza scendere sotto la soglia minima; saldo previsto e punto più basso; totale nei fondi. Sotto, le scadenze programmate (per default 3 mesi; 1, 3, 6 o 12 mesi) con **Pagata/Incassata** e **Salta**. Le scadute non confermate stanno in "Da confermare".
-- **Registra**: spesa, entrata o accantonamento (versa o preleva da un fondo). Si ripete: mai, ogni 1, 2, 3, 6 o 12 mesi. Con una data futura e "Mai" diventa una scadenza programmata. Invio con Enter. Sotto, gli ultimi 10 movimenti del mese: tocca per modificare, × per eliminare (con Annulla).
+- **Registra**: spesa, entrata o accantonamento (anche le entrate possono ripetersi: pulsante «+ Nuova entrata ricorrente» in Home e Scadenze) (versa o preleva da un fondo). Si ripete: mai, ogni 1, 2, 3, 6 o 12 mesi. Con una data futura e "Mai" diventa una scadenza programmata. Invio con Enter. Sotto, gli ultimi 10 movimenti del mese: tocca per modificare, × per eliminare (con Annulla).
 - **Scadenze**: abbonamenti e ricorrenze attive con prossima data e costo medio mensile; modifica (nome, importo, categoria, fine), termina, elimina.
 - **Report**: mese con frecce. Entrate, Spese e **Saldo del mese** (entrate + prelievi − spese − accantonamenti). Spese per categoria, grafico SVG di 6 mesi, movimenti filtrabili.
 - **Impostazioni** (icona ⚙): saldo e soglia, nome profilo, categorie e fondi, backup JSON, cancellazione con doppia conferma.
@@ -27,6 +27,7 @@ Il service worker si attiva solo in HTTPS o su localhost.
 - Nella proiezione le scadute non confermate contano oggi; nello stesso giorno le uscite precedono le entrate (stima prudente).
 - Quota accantonabile = punto più basso previsto nel periodo − soglia minima.
 - Un accantonamento toglie dal saldo disponibile e aumenta il suo fondo; un prelievo fa il contrario e non può superare il fondo.
+- **Confronta con la banca** (Home): inserisci il saldo *disponibile* della banca. Se non coincide, l'app mostra la differenza e le scadenze ancora da confermare, poi puoi registrare la differenza come «Non registrato» (visibile nel Report) oppure ripartire da un nuovo saldo. Dopo 7 giorni senza controllo compare un promemoria.
 
 ## File
 
@@ -45,7 +46,7 @@ Il service worker si attiva solo in HTTPS o su localhost.
 ## Dati
 
 - Chiave `scadenzario.pwa.v5`: `{ schemaVersion: 5, profilo, categorie {spesa, entrata, risparmio}, conto, movimenti[], ricorrenze[], archivioV3 }`.
-- Conto: `{ saldoCents, data, sogliaCents, inclusi[] }`. Movimento: `{ id, tipo: spesa|entrata|risparmio|prelievo, importoCents, categoria, data, nota?, serieId?, chiave? }`. Ricorrenza: `{ id, tipo: spesa|entrata, titolo, importoCents, categoria, inizio, ogniMesi, fine, saltate[] }`. Importi in centesimi interi.
+- Conto: `{ saldoCents, data, sogliaCents, inclusi[], verificato }`. Movimento: `{ id, tipo: spesa|entrata|risparmio|prelievo, importoCents, categoria, data, nota?, serieId?, chiave? }`. Ricorrenza: `{ id, tipo: spesa|entrata, titolo, importoCents, categoria, inizio, ogniMesi, fine, saltate[] }`. Importi in centesimi interi.
 - **Migrazione**: al primo avvio vengono convertiti i dati `v4`, `v3` o `v1`. Dal vecchio Scadenzario tornano attivi pagamenti effettivi, scadenze, entrate previste, saldo e riserva (che diventa la soglia). Restano solo nell'archivio originale `archivioV3`, incluso nel backup: serie archiviate, promemoria senza importo e date spostate a mano. Le chiavi vecchie non vengono toccate.
 - Il ripristino accetta backup v1–v5, li valida e chiede conferma prima di sostituire i dati.
 - Protezioni: `escapeHtml` su ogni valore mostrato, Web Lock per le scritture, blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce.
