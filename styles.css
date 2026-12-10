@@ -16,8 +16,10 @@
   --risparmio: #1f5fae;
   --errore: #a8261b;
   --errore-sfondo: #fbe9e7;
+  --attenzione: #7a4a00;
+  --attenzione-sfondo: #fdf0d9;
   --serie-spese: #f47230;
-  --serie-risparmio: #257de0;
+  --serie-saldo: #257de0;
   --traccia: #e7eaee;
   --raggio: 12px;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -44,8 +46,10 @@
     --risparmio: #8fbcff;
     --errore: #ff9a8f;
     --errore-sfondo: #3a1f1c;
+    --attenzione: #ffd08a;
+    --attenzione-sfondo: #3a2c14;
     --serie-spese: #e76624;
-    --serie-risparmio: #338ced;
+    --serie-saldo: #338ced;
     --traccia: #2a3642;
   }
 }
@@ -64,77 +68,103 @@ button, input { font: inherit; color: inherit; }
 
 /* Struttura */
 .app { max-width: 1120px; margin: 0 auto; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-.testata { display: flex; align-items: center; gap: .6rem; padding: .75rem 1rem; }
+.testata { display: flex; align-items: center; gap: .6rem; padding: .5rem 1rem; }
 .marchio { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--primario); color: var(--su-primario); font-weight: 700; }
 .nome-app { font-weight: 700; }
-.profilo { margin-left: auto; color: var(--testo-2); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
-.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
-.scheda { min-height: 56px; border: 0; background: none; font-weight: 600; color: var(--testo-2); cursor: pointer; }
+.profilo { margin-left: auto; color: var(--testo-2); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }
+.testata .impostazioni { margin-left: auto; }
+.profilo + .impostazioni { margin-left: 0; }
+.testata .impostazioni[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
+.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
+.scheda { min-height: 56px; border: 0; background: none; font-weight: 600; font-size: .92rem; color: var(--testo-2); cursor: pointer; }
 .scheda[aria-current="page"] { color: var(--primario); box-shadow: inset 0 3px 0 var(--primario); }
 .contenuto { display: grid; gap: 1rem; padding: 0 1rem 1rem; }
-.vista-registra { max-width: 600px; margin: 0 auto; }
+.vista-registra { max-width: 640px; margin: 0 auto; }
 .card { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); padding: 1rem; min-width: 0; }
+details.card > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
 .centrato { text-align: center; }
 .vuoto { color: var(--testo-2); }
-.nota-piccola { color: var(--testo-2); font-size: .85rem; margin-top: .75rem; }
+.nota-piccola { color: var(--testo-2); font-size: .85rem; }
+.negativo { color: var(--spesa); }
+.importo-spesa, .importo-risparmio { color: var(--spesa); }
+.importo-entrata, .importo-prelievo { color: var(--entrata); }
 
 /* Controlli: tutti almeno 44px, nessuna dipendenza da hover */
 .button { min-height: 48px; padding: 0 1.1rem; border-radius: 10px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }
 .button.primario { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }
 .button.distruttivo { border-color: var(--errore); color: var(--errore); }
+.button.piccolo { min-height: 44px; padding: 0 .8rem; font-size: .9rem; }
 .text-button { min-height: 44px; padding: 0 .5rem; border: 0; background: none; color: var(--primario); font-weight: 600; text-decoration: underline; cursor: pointer; }
-.icon-button { min-width: 44px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); font-size: 1.35rem; line-height: 1; cursor: pointer; }
-.azioni { display: flex; flex-wrap: wrap; gap: .6rem; }
+.icon-button { min-width: 44px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.azioni { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }
 .azioni .button { flex: 1 1 auto; }
 .campo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); min-width: 0; }
 .campo input { min-height: 48px; width: 100%; padding: 0 .75rem; border: 1px solid var(--bordo-campo); border-radius: 10px; background: var(--superficie); color: var(--testo); }
-.errore { color: var(--errore); font-weight: 600; min-height: 0; }
+.errore { color: var(--errore); font-weight: 600; }
 .errore:empty { display: none; }
 
 /* Registra */
 .registra { display: grid; gap: 1rem; }
+.registra .azioni { margin-top: 0; }
 .tipo-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--tenue); border-radius: 12px; }
 .tipo { min-height: 52px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--testo-2); cursor: pointer; }
 .tipo[aria-pressed="true"] { background: var(--superficie); box-shadow: 0 0 0 2px currentColor inset; }
 .tipo-spesa[aria-pressed="true"] { color: var(--spesa); }
 .tipo-risparmio[aria-pressed="true"] { color: var(--risparmio); }
 .tipo-entrata[aria-pressed="true"] { color: var(--entrata); }
+.tipo-fisso { font-weight: 700; color: var(--testo-2); }
 .campo-importo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); }
 .campo-importo input { width: 100%; min-height: 72px; padding: 0 1rem; font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; margin: 0; padding: 0; list-style: none; }
 .chips legend { font-size: .9rem; color: var(--testo-2); margin-bottom: .4rem; padding: 0; }
 .chip { min-height: 44px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }
+.chip[aria-pressed="true"]::before { content: '✓ '; }
 .chip-nuova { border-style: dashed; color: var(--testo-2); }
+.chip-larga { justify-self: start; text-align: left; border-radius: 10px; }
 .chip-statica { display: inline-flex; align-items: center; gap: .1rem; padding-right: 0; cursor: default; }
 .chip-x { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 1.2rem; color: var(--testo-2); cursor: pointer; }
 .riga-campi { display: grid; gap: .75rem; }
 
-/* Movimenti */
-.movimenti { list-style: none; margin: 0; padding: 0; }
-.movimento { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--linea); }
-.movimento:first-child { border-top: 0; }
-.mov-apri { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border: 0; background: none; text-align: left; cursor: pointer; }
-.mov-testo { flex: 1; min-width: 0; display: grid; }
-.mov-cat { font-weight: 600; }
-.mov-dettaglio { color: var(--testo-2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mov-importo { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mov-spesa { color: var(--spesa); }
-.mov-entrata { color: var(--entrata); }
-.mov-risparmio { color: var(--risparmio); }
-.mov-elimina { border-color: transparent; color: var(--testo-2); }
+/* Righe: movimenti, scadenze, ricorrenze */
+.righe { list-style: none; margin: 0; padding: 0; }
+.riga { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--linea); min-height: 56px; }
+.riga:first-child { border-top: 0; }
+.riga-apri { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.riga-testo { flex: 1; min-width: 0; display: grid; }
+.riga-titolo { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.riga-dettaglio { color: var(--testo-2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.riga strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.riga-elimina { border-color: transparent; color: var(--testo-2); }
+.riga-data { min-width: 3.6rem; font-size: .85rem; font-weight: 600; color: var(--testo-2); }
+.riga-azioni { display: flex; gap: .4rem; }
+.riga-scadenza, .riga-ricorrenza { flex-wrap: wrap; padding: .5rem 0; }
+.riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: 100%; justify-content: flex-end; }
+.riga.scaduta .riga-data, .riga.scaduta .riga-dettaglio { color: var(--attenzione); font-weight: 700; }
+.titolo-scadute { color: var(--attenzione); }
+
+/* Home */
+.saldo-card { display: grid; gap: .5rem; }
+.etichetta { font-size: .95rem; color: var(--testo-2); font-weight: 600; }
+.saldo-grande { font-size: 2.4rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cifre { display: grid; gap: .75rem; }
+.cifre > div { display: grid; }
+.cifre span { color: var(--testo-2); font-size: .9rem; }
+.cifre strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.cifre small { color: var(--testo-2); font-size: .82rem; }
+.cifre .evidenza { color: var(--risparmio); }
+.avviso-riga { padding: .6rem .8rem; border-radius: 10px; background: var(--attenzione-sfondo); color: var(--attenzione); }
+.intestazione { display: grid; gap: .5rem; margin-bottom: .5rem; }
+.intestazione h2 { margin: 0; }
+.periodo .chip { min-height: 44px; padding: 0 .8rem; }
+.totali { color: var(--testo-2); font-size: .92rem; margin-bottom: .25rem; }
+.form-conto { display: grid; gap: .75rem; }
+.form-conto .azioni { margin-top: 0; }
 
 /* Report */
 .mese-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .mese-nav h1 { text-align: center; }
 .report-griglia { display: grid; gap: 1rem; }
-.kpi { display: grid; gap: .75rem; }
-.kpi-voce { display: grid; }
-.kpi-voce span { color: var(--testo-2); font-size: .9rem; }
-.kpi-voce strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
-.kpi-voce small { color: var(--testo-2); }
-.kpi-risparmio strong { color: var(--risparmio); }
-.kpi-risparmio.negativo strong { color: var(--spesa); }
 .barre { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
 .barra-testa { display: flex; justify-content: space-between; gap: .5rem; font-size: .92rem; }
 .barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -144,10 +174,10 @@ button, input { font: inherit; color: inherit; }
 .legenda span { display: inline-flex; align-items: center; gap: .35rem; }
 .campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
 .campione.serie-spese { background: var(--serie-spese); }
-.campione.serie-risparmio { background: var(--serie-risparmio); }
+.campione.serie-saldo { background: var(--serie-saldo); }
 .grafico { width: 100%; height: auto; display: block; }
 .grafico path.serie-spese { fill: var(--serie-spese); }
-.grafico path.serie-risparmio { fill: var(--serie-risparmio); }
+.grafico path.serie-saldo { fill: var(--serie-saldo); }
 .grafico .asse-zero { stroke: var(--bordo-campo); stroke-width: 1; }
 .grafico .asse-testo { fill: var(--testo-2); font-size: 11px; }
 .grafico .asse-testo.corrente { fill: var(--testo); font-weight: 700; }
@@ -163,7 +193,6 @@ button, input { font: inherit; color: inherit; }
 .riga-form { display: grid; gap: .6rem; }
 .pericolo { border-color: var(--errore); }
 .pericolo p { margin-bottom: .75rem; }
-.card > p + .azioni { margin-top: .75rem; }
 
 /* Avvisi e toast */
 .avviso { position: fixed; z-index: 6; top: .5rem; left: .5rem; right: .5rem; max-width: 640px; margin: 0 auto; padding: .75rem 1rem; border-radius: 10px; background: var(--superficie); border: 1px solid var(--linea); }
@@ -173,19 +202,25 @@ button, input { font: inherit; color: inherit; }
 .toast-azione { min-height: 44px; padding: 0 .9rem; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; font-weight: 700; cursor: pointer; }
 [hidden] { display: none !important; }
 
-/* Tablet e desktop: navigazione in alto, report su due colonne visibile senza scorrere */
+/* Tablet e desktop: navigazione in alto, saldo e report su più colonne visibili senza scorrere */
 @media (min-width: 640px) {
   .riga-campi { grid-template-columns: 180px 1fr; }
+  .riga-campi .campo:nth-child(3) { grid-column: 1 / -1; max-width: 240px; }
   .riga-form { grid-template-columns: 1fr auto; align-items: end; }
-  .kpi { grid-template-columns: repeat(3, 1fr); }
+  .cifre { grid-template-columns: repeat(3, 1fr); }
+  .intestazione { grid-template-columns: 1fr auto; align-items: center; }
+  .riga-scadenza, .riga-ricorrenza { flex-wrap: nowrap; }
+  .riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: auto; }
 }
 @media (min-width: 900px) {
   .app { padding-bottom: 1rem; }
   .testata { padding: 1rem 1.5rem .5rem; }
-  .schede { position: static; display: flex; gap: .25rem; max-width: 600px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }
+  .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }
   .scheda { flex: 1; min-height: 44px; border-radius: 9px; }
   .scheda[aria-current="page"] { background: var(--primario); color: var(--su-primario); box-shadow: none; }
   .contenuto { padding: 0 1.5rem 1.5rem; }
+  .vista-home { grid-template-columns: minmax(320px, 2fr) 3fr; align-items: start; }
+  .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }
   .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }
   .report-griglia .kpi { grid-column: 1 / -1; }
   .toast { bottom: 1.5rem; }

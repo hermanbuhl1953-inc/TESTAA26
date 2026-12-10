@@ -1,10 +1,10 @@
 // Generato: modificare app-source.js, movimenti.js, planning.js, index.html e styles.css.
-const SHELL_ID = "e329e6ac9a1ff78c245f";
+const SHELL_ID = "34fb2b5cb645f004358e";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
   style.dataset.scadenzarioShell = SHELL_ID;
-  style.textContent = "/* Scadenzario: una colonna mobile-first, tema chiaro e scuro dal sistema, nessuna animazione. */\n:root {\n  color-scheme: light;\n  --pagina: #f6f5f1;\n  --superficie: #ffffff;\n  --tenue: #eef1f5;\n  --testo: #14202c;\n  --testo-2: #56636f;\n  --linea: #dfe3e8;\n  --bordo-campo: #7b8794;\n  --primario: #0a2540;\n  --su-primario: #ffffff;\n  --fuoco: #2f6fb3;\n  --spesa: #a8331f;\n  --entrata: #17613f;\n  --risparmio: #1f5fae;\n  --errore: #a8261b;\n  --errore-sfondo: #fbe9e7;\n  --serie-spese: #f47230;\n  --serie-risparmio: #257de0;\n  --traccia: #e7eaee;\n  --raggio: 12px;\n  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;\n  font-size: 16px;\n  line-height: 1.45;\n  color: var(--testo);\n  background: var(--pagina);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    color-scheme: dark;\n    --pagina: #121a22;\n    --superficie: #1b2530;\n    --tenue: #24303c;\n    --testo: #eef2f6;\n    --testo-2: #a6b2bd;\n    --linea: #2e3b48;\n    --bordo-campo: #8593a1;\n    --primario: #9cc7ff;\n    --su-primario: #0b1622;\n    --fuoco: #9cc7ff;\n    --spesa: #ff9a85;\n    --entrata: #7fd6a6;\n    --risparmio: #8fbcff;\n    --errore: #ff9a8f;\n    --errore-sfondo: #3a1f1c;\n    --serie-spese: #e76624;\n    --serie-risparmio: #338ced;\n    --traccia: #2a3642;\n  }\n}\n\n* { box-sizing: border-box; }\nhtml, body { margin: 0; }\nbody { min-height: 100vh; background: var(--pagina); }\nh1, h2, h3, p { margin: 0; }\nh1 { font-size: 1.35rem; }\nh2 { font-size: 1.02rem; margin-bottom: .75rem; }\nh3 { font-size: .9rem; color: var(--testo-2); margin: .75rem 0 .4rem; font-weight: 600; }\nbutton, input { font: inherit; color: inherit; }\n:focus-visible { outline: 3px solid var(--fuoco); outline-offset: 2px; }\n.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n.avvio { padding: 2rem; text-align: center; color: var(--testo-2); }\n\n/* Struttura */\n.app { max-width: 1120px; margin: 0 auto; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }\n.testata { display: flex; align-items: center; gap: .6rem; padding: .75rem 1rem; }\n.marchio { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--primario); color: var(--su-primario); font-weight: 700; }\n.nome-app { font-weight: 700; }\n.profilo { margin-left: auto; color: var(--testo-2); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }\n.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }\n.scheda { min-height: 56px; border: 0; background: none; font-weight: 600; color: var(--testo-2); cursor: pointer; }\n.scheda[aria-current=\"page\"] { color: var(--primario); box-shadow: inset 0 3px 0 var(--primario); }\n.contenuto { display: grid; gap: 1rem; padding: 0 1rem 1rem; }\n.vista-registra { max-width: 600px; margin: 0 auto; }\n.card { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); padding: 1rem; min-width: 0; }\n.centrato { text-align: center; }\n.vuoto { color: var(--testo-2); }\n.nota-piccola { color: var(--testo-2); font-size: .85rem; margin-top: .75rem; }\n\n/* Controlli: tutti almeno 44px, nessuna dipendenza da hover */\n.button { min-height: 48px; padding: 0 1.1rem; border-radius: 10px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.button.primario { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.button.distruttivo { border-color: var(--errore); color: var(--errore); }\n.text-button { min-height: 44px; padding: 0 .5rem; border: 0; background: none; color: var(--primario); font-weight: 600; text-decoration: underline; cursor: pointer; }\n.icon-button { min-width: 44px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); font-size: 1.35rem; line-height: 1; cursor: pointer; }\n.azioni { display: flex; flex-wrap: wrap; gap: .6rem; }\n.azioni .button { flex: 1 1 auto; }\n.campo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); min-width: 0; }\n.campo input { min-height: 48px; width: 100%; padding: 0 .75rem; border: 1px solid var(--bordo-campo); border-radius: 10px; background: var(--superficie); color: var(--testo); }\n.errore { color: var(--errore); font-weight: 600; min-height: 0; }\n.errore:empty { display: none; }\n\n/* Registra */\n.registra { display: grid; gap: 1rem; }\n.tipo-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--tenue); border-radius: 12px; }\n.tipo { min-height: 52px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--testo-2); cursor: pointer; }\n.tipo[aria-pressed=\"true\"] { background: var(--superficie); box-shadow: 0 0 0 2px currentColor inset; }\n.tipo-spesa[aria-pressed=\"true\"] { color: var(--spesa); }\n.tipo-risparmio[aria-pressed=\"true\"] { color: var(--risparmio); }\n.tipo-entrata[aria-pressed=\"true\"] { color: var(--entrata); }\n.campo-importo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); }\n.campo-importo input { width: 100%; min-height: 72px; padding: 0 1rem; font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); }\n.chips { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; margin: 0; padding: 0; list-style: none; }\n.chips legend { font-size: .9rem; color: var(--testo-2); margin-bottom: .4rem; padding: 0; }\n.chip { min-height: 44px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.chip[aria-pressed=\"true\"] { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.chip-nuova { border-style: dashed; color: var(--testo-2); }\n.chip-statica { display: inline-flex; align-items: center; gap: .1rem; padding-right: 0; cursor: default; }\n.chip-x { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 1.2rem; color: var(--testo-2); cursor: pointer; }\n.riga-campi { display: grid; gap: .75rem; }\n\n/* Movimenti */\n.movimenti { list-style: none; margin: 0; padding: 0; }\n.movimento { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--linea); }\n.movimento:first-child { border-top: 0; }\n.mov-apri { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border: 0; background: none; text-align: left; cursor: pointer; }\n.mov-testo { flex: 1; min-width: 0; display: grid; }\n.mov-cat { font-weight: 600; }\n.mov-dettaglio { color: var(--testo-2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.mov-importo { font-variant-numeric: tabular-nums; white-space: nowrap; }\n.mov-spesa { color: var(--spesa); }\n.mov-entrata { color: var(--entrata); }\n.mov-risparmio { color: var(--risparmio); }\n.mov-elimina { border-color: transparent; color: var(--testo-2); }\n\n/* Report */\n.mese-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }\n.mese-nav h1 { text-align: center; }\n.report-griglia { display: grid; gap: 1rem; }\n.kpi { display: grid; gap: .75rem; }\n.kpi-voce { display: grid; }\n.kpi-voce span { color: var(--testo-2); font-size: .9rem; }\n.kpi-voce strong { font-size: 1.6rem; font-variant-numeric: tabular-nums; }\n.kpi-voce small { color: var(--testo-2); }\n.kpi-risparmio strong { color: var(--risparmio); }\n.kpi-risparmio.negativo strong { color: var(--spesa); }\n.barre { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }\n.barra-testa { display: flex; justify-content: space-between; gap: .5rem; font-size: .92rem; }\n.barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }\n.barra-traccia { height: 10px; margin-top: .25rem; border-radius: 4px; background: var(--traccia); }\n.barra { height: 100%; border-radius: 0 4px 4px 0; background: var(--serie-spese); }\n.legenda { display: flex; gap: 1rem; font-size: .88rem; color: var(--testo-2); margin-bottom: .4rem; }\n.legenda span { display: inline-flex; align-items: center; gap: .35rem; }\n.campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }\n.campione.serie-spese { background: var(--serie-spese); }\n.campione.serie-risparmio { background: var(--serie-risparmio); }\n.grafico { width: 100%; height: auto; display: block; }\n.grafico path.serie-spese { fill: var(--serie-spese); }\n.grafico path.serie-risparmio { fill: var(--serie-risparmio); }\n.grafico .asse-zero { stroke: var(--bordo-campo); stroke-width: 1; }\n.grafico .asse-testo { fill: var(--testo-2); font-size: 11px; }\n.grafico .asse-testo.corrente { fill: var(--testo); font-weight: 700; }\n.grafico .area-tocco { fill: transparent; }\n.tabella-valori { margin-top: .5rem; font-size: .9rem; }\n.tabella-valori summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primario); font-weight: 600; }\n.tabella-valori table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }\n.tabella-valori th, .tabella-valori td { padding: .35rem .25rem; border-top: 1px solid var(--linea); text-align: right; }\n.tabella-valori th[scope=\"row\"], .tabella-valori thead th:first-child { text-align: left; font-weight: 500; }\n.filtro { margin-bottom: .5rem; }\n\n/* Impostazioni */\n.riga-form { display: grid; gap: .6rem; }\n.pericolo { border-color: var(--errore); }\n.pericolo p { margin-bottom: .75rem; }\n.card > p + .azioni { margin-top: .75rem; }\n\n/* Avvisi e toast */\n.avviso { position: fixed; z-index: 6; top: .5rem; left: .5rem; right: .5rem; max-width: 640px; margin: 0 auto; padding: .75rem 1rem; border-radius: 10px; background: var(--superficie); border: 1px solid var(--linea); }\n.avviso-errore { background: var(--errore-sfondo); border-color: var(--errore); }\n.toast { position: fixed; z-index: 7; left: 1rem; right: 1rem; bottom: calc(68px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border-radius: 10px; background: var(--testo); color: var(--pagina); font-weight: 600; }\n.toast.errore { background: var(--errore); color: #fff; }\n.toast-azione { min-height: 44px; padding: 0 .9rem; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; font-weight: 700; cursor: pointer; }\n[hidden] { display: none !important; }\n\n/* Tablet e desktop: navigazione in alto, report su due colonne visibile senza scorrere */\n@media (min-width: 640px) {\n  .riga-campi { grid-template-columns: 180px 1fr; }\n  .riga-form { grid-template-columns: 1fr auto; align-items: end; }\n  .kpi { grid-template-columns: repeat(3, 1fr); }\n}\n@media (min-width: 900px) {\n  .app { padding-bottom: 1rem; }\n  .testata { padding: 1rem 1.5rem .5rem; }\n  .schede { position: static; display: flex; gap: .25rem; max-width: 600px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }\n  .scheda { flex: 1; min-height: 44px; border-radius: 9px; }\n  .scheda[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); box-shadow: none; }\n  .contenuto { padding: 0 1.5rem 1.5rem; }\n  .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }\n  .report-griglia .kpi { grid-column: 1 / -1; }\n  .toast { bottom: 1.5rem; }\n}\n";
+  style.textContent = "/* Scadenzario: una colonna mobile-first, tema chiaro e scuro dal sistema, nessuna animazione. */\n:root {\n  color-scheme: light;\n  --pagina: #f6f5f1;\n  --superficie: #ffffff;\n  --tenue: #eef1f5;\n  --testo: #14202c;\n  --testo-2: #56636f;\n  --linea: #dfe3e8;\n  --bordo-campo: #7b8794;\n  --primario: #0a2540;\n  --su-primario: #ffffff;\n  --fuoco: #2f6fb3;\n  --spesa: #a8331f;\n  --entrata: #17613f;\n  --risparmio: #1f5fae;\n  --errore: #a8261b;\n  --errore-sfondo: #fbe9e7;\n  --attenzione: #7a4a00;\n  --attenzione-sfondo: #fdf0d9;\n  --serie-spese: #f47230;\n  --serie-saldo: #257de0;\n  --traccia: #e7eaee;\n  --raggio: 12px;\n  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;\n  font-size: 16px;\n  line-height: 1.45;\n  color: var(--testo);\n  background: var(--pagina);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    color-scheme: dark;\n    --pagina: #121a22;\n    --superficie: #1b2530;\n    --tenue: #24303c;\n    --testo: #eef2f6;\n    --testo-2: #a6b2bd;\n    --linea: #2e3b48;\n    --bordo-campo: #8593a1;\n    --primario: #9cc7ff;\n    --su-primario: #0b1622;\n    --fuoco: #9cc7ff;\n    --spesa: #ff9a85;\n    --entrata: #7fd6a6;\n    --risparmio: #8fbcff;\n    --errore: #ff9a8f;\n    --errore-sfondo: #3a1f1c;\n    --attenzione: #ffd08a;\n    --attenzione-sfondo: #3a2c14;\n    --serie-spese: #e76624;\n    --serie-saldo: #338ced;\n    --traccia: #2a3642;\n  }\n}\n\n* { box-sizing: border-box; }\nhtml, body { margin: 0; }\nbody { min-height: 100vh; background: var(--pagina); }\nh1, h2, h3, p { margin: 0; }\nh1 { font-size: 1.35rem; }\nh2 { font-size: 1.02rem; margin-bottom: .75rem; }\nh3 { font-size: .9rem; color: var(--testo-2); margin: .75rem 0 .4rem; font-weight: 600; }\nbutton, input { font: inherit; color: inherit; }\n:focus-visible { outline: 3px solid var(--fuoco); outline-offset: 2px; }\n.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n.avvio { padding: 2rem; text-align: center; color: var(--testo-2); }\n\n/* Struttura */\n.app { max-width: 1120px; margin: 0 auto; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }\n.testata { display: flex; align-items: center; gap: .6rem; padding: .5rem 1rem; }\n.marchio { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--primario); color: var(--su-primario); font-weight: 700; }\n.nome-app { font-weight: 700; }\n.profilo { margin-left: auto; color: var(--testo-2); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }\n.testata .impostazioni { margin-left: auto; }\n.profilo + .impostazioni { margin-left: 0; }\n.testata .impostazioni[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); }\n.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }\n.scheda { min-height: 56px; border: 0; background: none; font-weight: 600; font-size: .92rem; color: var(--testo-2); cursor: pointer; }\n.scheda[aria-current=\"page\"] { color: var(--primario); box-shadow: inset 0 3px 0 var(--primario); }\n.contenuto { display: grid; gap: 1rem; padding: 0 1rem 1rem; }\n.vista-registra { max-width: 640px; margin: 0 auto; }\n.card { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); padding: 1rem; min-width: 0; }\ndetails.card > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }\n.centrato { text-align: center; }\n.vuoto { color: var(--testo-2); }\n.nota-piccola { color: var(--testo-2); font-size: .85rem; }\n.negativo { color: var(--spesa); }\n.importo-spesa, .importo-risparmio { color: var(--spesa); }\n.importo-entrata, .importo-prelievo { color: var(--entrata); }\n\n/* Controlli: tutti almeno 44px, nessuna dipendenza da hover */\n.button { min-height: 48px; padding: 0 1.1rem; border-radius: 10px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.button.primario { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.button.distruttivo { border-color: var(--errore); color: var(--errore); }\n.button.piccolo { min-height: 44px; padding: 0 .8rem; font-size: .9rem; }\n.text-button { min-height: 44px; padding: 0 .5rem; border: 0; background: none; color: var(--primario); font-weight: 600; text-decoration: underline; cursor: pointer; }\n.icon-button { min-width: 44px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); font-size: 1.3rem; line-height: 1; cursor: pointer; }\n.azioni { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }\n.azioni .button { flex: 1 1 auto; }\n.campo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); min-width: 0; }\n.campo input { min-height: 48px; width: 100%; padding: 0 .75rem; border: 1px solid var(--bordo-campo); border-radius: 10px; background: var(--superficie); color: var(--testo); }\n.errore { color: var(--errore); font-weight: 600; }\n.errore:empty { display: none; }\n\n/* Registra */\n.registra { display: grid; gap: 1rem; }\n.registra .azioni { margin-top: 0; }\n.tipo-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--tenue); border-radius: 12px; }\n.tipo { min-height: 52px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--testo-2); cursor: pointer; }\n.tipo[aria-pressed=\"true\"] { background: var(--superficie); box-shadow: 0 0 0 2px currentColor inset; }\n.tipo-spesa[aria-pressed=\"true\"] { color: var(--spesa); }\n.tipo-risparmio[aria-pressed=\"true\"] { color: var(--risparmio); }\n.tipo-entrata[aria-pressed=\"true\"] { color: var(--entrata); }\n.tipo-fisso { font-weight: 700; color: var(--testo-2); }\n.campo-importo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); }\n.campo-importo input { width: 100%; min-height: 72px; padding: 0 1rem; font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); }\n.chips { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; margin: 0; padding: 0; list-style: none; }\n.chips legend { font-size: .9rem; color: var(--testo-2); margin-bottom: .4rem; padding: 0; }\n.chip { min-height: 44px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.chip[aria-pressed=\"true\"] { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.chip[aria-pressed=\"true\"]::before { content: '✓ '; }\n.chip-nuova { border-style: dashed; color: var(--testo-2); }\n.chip-larga { justify-self: start; text-align: left; border-radius: 10px; }\n.chip-statica { display: inline-flex; align-items: center; gap: .1rem; padding-right: 0; cursor: default; }\n.chip-x { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 1.2rem; color: var(--testo-2); cursor: pointer; }\n.riga-campi { display: grid; gap: .75rem; }\n\n/* Righe: movimenti, scadenze, ricorrenze */\n.righe { list-style: none; margin: 0; padding: 0; }\n.riga { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--linea); min-height: 56px; }\n.riga:first-child { border-top: 0; }\n.riga-apri { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border: 0; background: none; text-align: left; cursor: pointer; }\n.riga-testo { flex: 1; min-width: 0; display: grid; }\n.riga-titolo { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga-dettaglio { color: var(--testo-2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga strong { font-variant-numeric: tabular-nums; white-space: nowrap; }\n.riga-elimina { border-color: transparent; color: var(--testo-2); }\n.riga-data { min-width: 3.6rem; font-size: .85rem; font-weight: 600; color: var(--testo-2); }\n.riga-azioni { display: flex; gap: .4rem; }\n.riga-scadenza, .riga-ricorrenza { flex-wrap: wrap; padding: .5rem 0; }\n.riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: 100%; justify-content: flex-end; }\n.riga.scaduta .riga-data, .riga.scaduta .riga-dettaglio { color: var(--attenzione); font-weight: 700; }\n.titolo-scadute { color: var(--attenzione); }\n\n/* Home */\n.saldo-card { display: grid; gap: .5rem; }\n.etichetta { font-size: .95rem; color: var(--testo-2); font-weight: 600; }\n.saldo-grande { font-size: 2.4rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }\n.cifre { display: grid; gap: .75rem; }\n.cifre > div { display: grid; }\n.cifre span { color: var(--testo-2); font-size: .9rem; }\n.cifre strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }\n.cifre small { color: var(--testo-2); font-size: .82rem; }\n.cifre .evidenza { color: var(--risparmio); }\n.avviso-riga { padding: .6rem .8rem; border-radius: 10px; background: var(--attenzione-sfondo); color: var(--attenzione); }\n.intestazione { display: grid; gap: .5rem; margin-bottom: .5rem; }\n.intestazione h2 { margin: 0; }\n.periodo .chip { min-height: 44px; padding: 0 .8rem; }\n.totali { color: var(--testo-2); font-size: .92rem; margin-bottom: .25rem; }\n.form-conto { display: grid; gap: .75rem; }\n.form-conto .azioni { margin-top: 0; }\n\n/* Report */\n.mese-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }\n.mese-nav h1 { text-align: center; }\n.report-griglia { display: grid; gap: 1rem; }\n.barre { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }\n.barra-testa { display: flex; justify-content: space-between; gap: .5rem; font-size: .92rem; }\n.barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }\n.barra-traccia { height: 10px; margin-top: .25rem; border-radius: 4px; background: var(--traccia); }\n.barra { height: 100%; border-radius: 0 4px 4px 0; background: var(--serie-spese); }\n.legenda { display: flex; gap: 1rem; font-size: .88rem; color: var(--testo-2); margin-bottom: .4rem; }\n.legenda span { display: inline-flex; align-items: center; gap: .35rem; }\n.campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }\n.campione.serie-spese { background: var(--serie-spese); }\n.campione.serie-saldo { background: var(--serie-saldo); }\n.grafico { width: 100%; height: auto; display: block; }\n.grafico path.serie-spese { fill: var(--serie-spese); }\n.grafico path.serie-saldo { fill: var(--serie-saldo); }\n.grafico .asse-zero { stroke: var(--bordo-campo); stroke-width: 1; }\n.grafico .asse-testo { fill: var(--testo-2); font-size: 11px; }\n.grafico .asse-testo.corrente { fill: var(--testo); font-weight: 700; }\n.grafico .area-tocco { fill: transparent; }\n.tabella-valori { margin-top: .5rem; font-size: .9rem; }\n.tabella-valori summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primario); font-weight: 600; }\n.tabella-valori table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }\n.tabella-valori th, .tabella-valori td { padding: .35rem .25rem; border-top: 1px solid var(--linea); text-align: right; }\n.tabella-valori th[scope=\"row\"], .tabella-valori thead th:first-child { text-align: left; font-weight: 500; }\n.filtro { margin-bottom: .5rem; }\n\n/* Impostazioni */\n.riga-form { display: grid; gap: .6rem; }\n.pericolo { border-color: var(--errore); }\n.pericolo p { margin-bottom: .75rem; }\n\n/* Avvisi e toast */\n.avviso { position: fixed; z-index: 6; top: .5rem; left: .5rem; right: .5rem; max-width: 640px; margin: 0 auto; padding: .75rem 1rem; border-radius: 10px; background: var(--superficie); border: 1px solid var(--linea); }\n.avviso-errore { background: var(--errore-sfondo); border-color: var(--errore); }\n.toast { position: fixed; z-index: 7; left: 1rem; right: 1rem; bottom: calc(68px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border-radius: 10px; background: var(--testo); color: var(--pagina); font-weight: 600; }\n.toast.errore { background: var(--errore); color: #fff; }\n.toast-azione { min-height: 44px; padding: 0 .9rem; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; font-weight: 700; cursor: pointer; }\n[hidden] { display: none !important; }\n\n/* Tablet e desktop: navigazione in alto, saldo e report su più colonne visibili senza scorrere */\n@media (min-width: 640px) {\n  .riga-campi { grid-template-columns: 180px 1fr; }\n  .riga-campi .campo:nth-child(3) { grid-column: 1 / -1; max-width: 240px; }\n  .riga-form { grid-template-columns: 1fr auto; align-items: end; }\n  .cifre { grid-template-columns: repeat(3, 1fr); }\n  .intestazione { grid-template-columns: 1fr auto; align-items: center; }\n  .riga-scadenza, .riga-ricorrenza { flex-wrap: nowrap; }\n  .riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: auto; }\n}\n@media (min-width: 900px) {\n  .app { padding-bottom: 1rem; }\n  .testata { padding: 1rem 1.5rem .5rem; }\n  .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }\n  .scheda { flex: 1; min-height: 44px; border-radius: 9px; }\n  .scheda[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); box-shadow: none; }\n  .contenuto { padding: 0 1.5rem 1.5rem; }\n  .vista-home { grid-template-columns: minmax(320px, 2fr) 3fr; align-items: start; }\n  .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }\n  .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }\n  .report-griglia .kpi { grid-column: 1 / -1; }\n  .toast { bottom: 1.5rem; }\n}\n";
   document.head.append(style);
   document.body.innerHTML = "\n  <div id=\"app\" class=\"app\"><p class=\"avvio\" role=\"status\">Avvio di Scadenzario…</p></div>\n  <input id=\"backup-file\" class=\"visually-hidden\" type=\"file\" accept=\"application/json,.json\" tabindex=\"-1\" aria-hidden=\"true\">\n";
   document.documentElement.dataset.scadenzarioShell = SHELL_ID;
@@ -302,19 +302,25 @@ function setOccurrenceActual(series, key, actual, today) {
   return next;
 }
 
-// Modello puro dei movimenti: importi interi in centesimi, date civili ISO, nessun accesso al browser.
+// Modello puro: conto, movimenti, ricorrenze e fondi. Importi interi in centesimi, date civili ISO.
+// Nessun accesso al browser. Le occorrenze delle ricorrenze sono generate dal motore collaudato di planning.js.
 // I nomi interni non devono coincidere con quelli di planning.js: il bundle concatena i due moduli.
 
-const SCHEMA_MOVIMENTI = 4;
-const TIPI = ['spesa', 'risparmio', 'entrata'];
-const ETICHETTE_TIPO = { spesa: 'Spesa', risparmio: 'Risparmio', entrata: 'Entrata' };
+const SCHEMA_MOVIMENTI = 5;
+// risparmio = versamento in un fondo di accantonamento; prelievo = ritorno dal fondo al saldo.
+const TIPI = ['spesa', 'entrata', 'risparmio', 'prelievo'];
+const TIPI_RICORRENZA = ['spesa', 'entrata'];
+const GRUPPI_CATEGORIE = ['spesa', 'entrata', 'risparmio'];
+const ETICHETTE_TIPO = { spesa: 'Spesa', entrata: 'Entrata', risparmio: 'Accantonamento', prelievo: 'Prelievo dal fondo' };
+const CADENZE = [[0, 'Mai'], [1, 'Ogni mese'], [2, 'Ogni 2 mesi'], [3, 'Ogni 3 mesi'], [6, 'Ogni 6 mesi'], [12, 'Ogni anno']];
+const PERIODI = [1, 3, 6, 12];
 const CATEGORIE_PREDEFINITE = Object.freeze({
-  spesa: ['Casa', 'Spesa alimentare', 'Trasporti', 'Salute', 'Svago', 'Altro'],
-  risparmio: ['Fondo', 'Investimenti'],
+  spesa: ['Casa', 'Bollette', 'Abbonamenti', 'Spesa alimentare', 'Trasporti', 'Salute', 'Svago', 'Altro'],
   entrata: ['Stipendio', 'Altro'],
+  risparmio: ['Fondo emergenze', 'Vacanze', 'Investimenti'],
 });
 const LIMITE_CENTS = 1000000000000;
-const MAX_MOVIMENTI = 100000;
+const MAX_ELEMENTI = 100000;
 const MAX_CATEGORIE = 50;
 // Categorie del vecchio Scadenzario (chiavi v1–v3) verso le etichette nuove.
 const CATEGORIE_V3 = {
@@ -324,46 +330,113 @@ const CATEGORIE_V3 = {
 
 function verifica(ok, messaggio) { if (!ok) throw new Error(messaggio); }
 function centsValidi(n) { return Number.isSafeInteger(n) && n > 0 && n <= LIMITE_CENTS; }
+function centsConSegno(n) { return Number.isSafeInteger(n) && Math.abs(n) <= LIMITE_CENTS; }
 function oggetto(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
 function testo(v, max) { return typeof v === 'string' && v.trim().length > 0 && v.length <= max; }
 function copia(v) { return JSON.parse(JSON.stringify(v)); }
-
+function stessoNome(a, b) { return a.toLocaleLowerCase('it') === b.toLocaleLowerCase('it'); }
+function somma(a, b) {
+  const s = a + b;
+  verifica(Number.isSafeInteger(s), 'Totale oltre la precisione disponibile.');
+  return s;
+}
+function gruppoCategoria(tipo) { return tipo === 'prelievo' ? 'risparmio' : tipo; }
 function categorieIniziali() { return copia(CATEGORIE_PREDEFINITE); }
 function datiVuoti() {
-  return { schemaVersion: SCHEMA_MOVIMENTI, profilo: null, categorie: categorieIniziali(), movimenti: [], archivioV3: null };
+  return { schemaVersion: SCHEMA_MOVIMENTI, profilo: null, categorie: categorieIniziali(), conto: null, movimenti: [], ricorrenze: [], archivioV3: null };
 }
 
-function validaMovimento(m) {
-  verifica(oggetto(m) && Object.keys(m).every(k => ['id', 'tipo', 'importoCents', 'categoria', 'data', 'nota'].includes(k)), 'Movimento non valido.');
+// ---- Ricorrenze ------------------------------------------------------------
+// Traduzione verso il formato serie di planning.js (cassa = data di scadenza).
+function serieDi(r) {
+  const s = { id: r.id, title: r.titolo, dueDate: r.inizio, recurrenceMonths: r.ogniMesi, amountCents: r.importoCents,
+    cashMode: 'same', cashDate: null, endDate: r.fine, count: null, overrides: {} };
+  if (r.regolaMensile) s.monthlyRule = r.regolaMensile;
+  if (r.mesiEsclusi) s.excludedMonths = r.mesiEsclusi;
+  return s;
+}
+// Date delle occorrenze comprese tra da e a (inclusi).
+function dateRicorrenza(r, da, a) {
+  if (a < da || a < r.inizio) return [];
+  return occurrences([serieDi(r)], a, da).map(o => o.key).filter(k => k >= da && k <= a);
+}
+function importoOccorrenza(r, chiave) { return r.importi?.[chiave] ?? r.importoCents; }
+function etichettaCadenza(mesi) {
+  return CADENZE.find(([n]) => n === mesi)?.[1] ?? `Ogni ${mesi} mesi`;
+}
+function validaRicorrenza(r) {
+  verifica(oggetto(r) && Object.keys(r).every(k => ['id', 'tipo', 'titolo', 'importoCents', 'categoria', 'inizio', 'ogniMesi', 'fine', 'saltate', 'importi', 'regolaMensile', 'mesiEsclusi'].includes(k)), 'Scadenza non valida.');
+  verifica(testo(r.id, 200), 'Scadenza senza identificativo.');
+  verifica(TIPI_RICORRENZA.includes(r.tipo), 'Una scadenza può essere solo una spesa o un’entrata.');
+  verifica(testo(r.titolo, 100), 'Nome della scadenza: da 1 a 100 caratteri.');
+  verifica(centsValidi(r.importoCents), 'Importo della scadenza non valido.');
+  verifica(testo(r.categoria, 40), 'Categoria della scadenza non valida.');
+  verifica(validDate(r.inizio), 'Data della scadenza non valida.');
+  verifica(Number.isInteger(r.ogniMesi) && r.ogniMesi >= 0 && r.ogniMesi <= 120, 'Cadenza non valida.');
+  verifica(r.fine === null || validDate(r.fine) && r.fine >= r.inizio, 'Data di fine non valida: deve seguire la prima scadenza.');
+  verifica(Array.isArray(r.saltate) && r.saltate.every(validDate) && new Set(r.saltate).size === r.saltate.length, 'Scadenze saltate non valide.');
+  verifica(r.importi === undefined || oggetto(r.importi) && Object.entries(r.importi).every(([k, v]) => validDate(k) && centsValidi(v)), 'Importi delle singole scadenze non validi.');
+  validateSeries(serieDi(r));
+}
+
+// ---- Validazione -----------------------------------------------------------
+function validaMovimento(m, oggi) {
+  verifica(oggetto(m) && Object.keys(m).every(k => ['id', 'tipo', 'importoCents', 'categoria', 'data', 'nota', 'serieId', 'chiave'].includes(k)), 'Movimento non valido.');
   verifica(testo(m.id, 200), 'Movimento senza identificativo.');
   verifica(TIPI.includes(m.tipo), 'Tipo di movimento non valido.');
   verifica(centsValidi(m.importoCents), 'Importo non valido: deve essere maggiore di zero e sotto il limite.');
   verifica(testo(m.categoria, 40), 'Categoria non valida (massimo 40 caratteri).');
   verifica(validDate(m.data), 'Data non valida.');
+  verifica(m.data <= oggi, 'Un movimento non può avere una data futura: per le uscite future usa una scadenza.');
   verifica(m.nota === undefined || typeof m.nota === 'string' && m.nota.length <= 200, 'Nota troppo lunga (massimo 200 caratteri).');
+  verifica((m.serieId === undefined) === (m.chiave === undefined), 'Collegamento alla scadenza incompleto.');
+  verifica(m.serieId === undefined || testo(m.serieId, 200) && validDate(m.chiave), 'Collegamento alla scadenza non valido.');
 }
-
 function validaCategorie(c) {
-  verifica(oggetto(c) && Object.keys(c).length === TIPI.length && TIPI.every(t => Array.isArray(c[t])), 'Categorie non valide.');
-  for (const tipo of TIPI) {
-    const nomi = c[tipo];
-    verifica(nomi.length >= 1 && nomi.length <= MAX_CATEGORIE && nomi.every(n => testo(n, 40)), `Categorie ${tipo}: da 1 a ${MAX_CATEGORIE} nomi, massimo 40 caratteri.`);
-    verifica(new Set(nomi.map(n => n.toLocaleLowerCase('it'))).size === nomi.length, `Categorie ${tipo} duplicate.`);
+  verifica(oggetto(c) && Object.keys(c).length === GRUPPI_CATEGORIE.length && GRUPPI_CATEGORIE.every(t => Array.isArray(c[t])), 'Categorie non valide.');
+  for (const gruppo of GRUPPI_CATEGORIE) {
+    const nomi = c[gruppo];
+    verifica(nomi.length >= 1 && nomi.length <= MAX_CATEGORIE && nomi.every(n => testo(n, 40)), `Categorie: da 1 a ${MAX_CATEGORIE} nomi per gruppo, massimo 40 caratteri.`);
+    verifica(new Set(nomi.map(n => n.toLocaleLowerCase('it'))).size === nomi.length, 'Categorie duplicate.');
   }
 }
-
+function validaConto(c, oggi) {
+  if (c === null) return;
+  verifica(oggetto(c) && Object.keys(c).length === 4 && ['saldoCents', 'data', 'sogliaCents', 'inclusi'].every(k => Object.hasOwn(c, k)), 'Saldo del conto non valido.');
+  verifica(centsConSegno(c.saldoCents), 'Saldo non valido o oltre il limite.');
+  verifica(validDate(c.data) && c.data <= oggi, 'Data del saldo non valida: non può essere futura.');
+  verifica(Number.isSafeInteger(c.sogliaCents) && c.sogliaCents >= 0 && c.sogliaCents <= LIMITE_CENTS, 'Soglia minima non valida.');
+  verifica(Array.isArray(c.inclusi) && c.inclusi.every(id => testo(id, 200)) && new Set(c.inclusi).size === c.inclusi.length, 'Elenco movimenti inclusi nel saldo non valido.');
+}
 function validaDati(d, oggi) {
   verifica(oggetto(d) && d.schemaVersion === SCHEMA_MOVIMENTI, 'Versione dati non supportata.');
-  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'movimenti', 'archivioV3'].includes(k)), 'Campo dati non supportato.');
+  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3'].includes(k)), 'Campo dati non supportato.');
   verifica(d.profilo === null || oggetto(d.profilo) && Object.keys(d.profilo).length === 1 && testo(d.profilo.nome, 60), 'Profilo non valido.');
   validaCategorie(d.categorie);
-  verifica(Array.isArray(d.movimenti) && d.movimenti.length <= MAX_MOVIMENTI, 'Elenco movimenti non valido.');
-  const ids = new Set();
+  validaConto(d.conto, oggi);
+  verifica(Array.isArray(d.ricorrenze) && d.ricorrenze.length <= MAX_ELEMENTI, 'Elenco scadenze non valido.');
+  const ricorrenze = new Map();
+  for (const r of d.ricorrenze) {
+    validaRicorrenza(r);
+    verifica(!ricorrenze.has(r.id), `Scadenza duplicata: ${r.id}`);
+    ricorrenze.set(r.id, r);
+  }
+  verifica(Array.isArray(d.movimenti) && d.movimenti.length <= MAX_ELEMENTI, 'Elenco movimenti non valido.');
+  const ids = new Set(), collegati = new Set(), fondi = new Map();
   for (const m of d.movimenti) {
-    validaMovimento(m);
+    validaMovimento(m, oggi);
     verifica(!ids.has(m.id), `Movimento duplicato: ${m.id}`);
     ids.add(m.id);
+    if (m.serieId !== undefined) {
+      const r = ricorrenze.get(m.serieId);
+      verifica(r && r.tipo === m.tipo && dateRicorrenza(r, m.chiave, m.chiave).length === 1, 'Pagamento collegato a una scadenza inesistente o fuori dalle sue date.');
+      const chiave = `${m.serieId}@${m.chiave}`;
+      verifica(!collegati.has(chiave), 'La stessa scadenza risulta pagata due volte.');
+      collegati.add(chiave);
+    }
+    if (m.tipo === 'risparmio' || m.tipo === 'prelievo') fondi.set(m.categoria, somma(fondi.get(m.categoria) ?? 0, m.tipo === 'risparmio' ? m.importoCents : -m.importoCents));
   }
+  for (const [fondo, cents] of fondi) verifica(cents >= 0, `Il fondo «${fondo}» andrebbe sotto zero: preleva al massimo quanto accantonato.`);
   // L'archivio del vecchio formato resta verificato con il motore originale.
   if (d.archivioV3 !== null) {
     verifica(oggetto(d.archivioV3), 'Archivio precedente non valido.');
@@ -371,8 +444,8 @@ function validaDati(d, oggi) {
   }
 }
 
-// Solo i pagamenti e gli incassi effettivi diventano movimenti: previsioni, ricorrenze future,
-// completamenti senza importo, saldo e riserva restano intatti in archivioV3.
+// ---- Migrazione ------------------------------------------------------------
+// v1–v3: i pagamenti e gli incassi effettivi diventano movimenti.
 function movimentiDaV3(v3) {
   const risultato = [];
   const daSerie = (serie, tipo) => {
@@ -381,13 +454,9 @@ function movimentiDaV3(v3) {
         if (!o.actual) continue;
         const istantanea = s.snapshots?.[chiave] ?? {};
         const titolo = String(o.title ?? istantanea.title ?? istantanea.name ?? s.title ?? s.name ?? '').trim();
-        const chiaveCategoria = o.category ?? istantanea.category ?? s.category;
         const m = {
-          id: `v3:${tipo === 'entrata' ? 'in:' : ''}${s.id}@${chiave}`.slice(0, 200),
-          tipo,
-          importoCents: o.actual.amountCents,
-          categoria: tipo === 'entrata' ? 'Altro' : CATEGORIE_V3[chiaveCategoria] ?? 'Altro',
-          data: o.actual.date,
+          id: `v3:${tipo === 'entrata' ? 'in:' : ''}${s.id}@${chiave}`.slice(0, 200), tipo, importoCents: o.actual.amountCents,
+          categoria: tipo === 'entrata' ? 'Altro' : CATEGORIE_V3[o.category ?? istantanea.category ?? s.category] ?? 'Altro', data: o.actual.date,
         };
         if (titolo) m.nota = titolo.slice(0, 200);
         risultato.push(m);
@@ -398,89 +467,229 @@ function movimentiDaV3(v3) {
   daSerie(v3.planner.incomes, 'entrata');
   return risultato.sort((a, b) => a.data.localeCompare(b.data) || a.id.localeCompare(b.id));
 }
-
-// Accetta dati locali o backup v1, v2, v3 e v4; non modifica l'input.
+// Le scadenze e le entrate previste del vecchio archivio tornano attive come ricorrenze.
+// Restano solo nell'archivio: serie archiviate, promemoria senza importo, date spostate a mano e rate congelate da cambi di regola.
+function ricorrenzeDaArchivio(archivio) {
+  const risultato = [];
+  const daSerie = (serie, tipo) => {
+    for (const s of serie) {
+      if (s.archived || !s.amountCents) continue;
+      let fine = s.endDate;
+      if (s.count !== null) {
+        const { snapshots, ...base } = s;
+        const ultima = occurrences([{ ...base, overrides: {} }], '9998-12-31').at(-1)?.key ?? s.dueDate;
+        fine = fine && fine < ultima ? fine : ultima;
+      }
+      const saltate = [], importi = {};
+      for (const [chiave, o] of Object.entries(s.overrides)) {
+        if (o.actual) continue;
+        if (o.cancelled || o.legacyCompleted || o.done) saltate.push(chiave);
+        else if (centsValidi(o.amountCents) && o.amountCents !== s.amountCents) importi[chiave] = o.amountCents;
+      }
+      const r = {
+        id: `v3:${tipo === 'entrata' ? 'in:' : ''}${s.id}`.slice(0, 200), tipo,
+        titolo: String(s.title ?? s.name).trim().slice(0, 100),
+        importoCents: s.amountCents, categoria: tipo === 'entrata' ? 'Altro' : CATEGORIE_V3[s.category] ?? 'Altro',
+        inizio: s.dueDate, ogniMesi: s.recurrenceMonths, fine, saltate: saltate.sort(),
+      };
+      if (Object.keys(importi).length) r.importi = importi;
+      if (s.monthlyRule) r.regolaMensile = s.monthlyRule;
+      if (s.excludedMonths?.length) r.mesiEsclusi = s.excludedMonths;
+      try { validaRicorrenza(r); risultato.push(r); } catch { /* resta nell'archivio */ }
+    }
+  };
+  daSerie(archivio.deadlines, 'spesa');
+  daSerie(archivio.planner.incomes, 'entrata');
+  return risultato;
+}
+// Collega i pagamenti migrati (id "v3:<serie>@<data>") alla ricorrenza ricreata.
+function collegaPagamentiV3(movimenti, ricorrenze) {
+  const perId = new Map(ricorrenze.map(r => [r.id, r]));
+  const usati = new Set();
+  for (const m of movimenti) {
+    if (!m.id.startsWith('v3:') || m.serieId !== undefined || m.id.at(-11) !== '@') continue;
+    const serieId = m.id.slice(0, -11), chiave = m.id.slice(-10), r = perId.get(serieId);
+    if (!r || r.tipo !== m.tipo || usati.has(m.id.slice(0, -11) + chiave) || !validDate(chiave) || dateRicorrenza(r, chiave, chiave).length !== 1) continue;
+    usati.add(serieId + chiave);
+    m.serieId = serieId;
+    m.chiave = chiave;
+  }
+}
+function categorieConMovimenti(categorie, elementi) {
+  for (const e of elementi) {
+    const elenco = categorie[gruppoCategoria(e.tipo)];
+    if (!elenco.some(n => stessoNome(n, e.categoria)) && elenco.length < MAX_CATEGORIE) elenco.push(e.categoria);
+  }
+}
+// v4 → v5: aggiunge conto e ricorrenze, riattiva il vecchio archivio, sposta i movimenti futuri tra le scadenze.
+function daV4(d4, oggi) {
+  const d = datiVuoti();
+  d.profilo = d4.profilo;
+  d.categorie = { spesa: d4.categorie.spesa, entrata: d4.categorie.entrata, risparmio: d4.categorie.risparmio };
+  d.archivioV3 = d4.archivioV3;
+  d.movimenti = [];
+  for (const m of d4.movimenti) {
+    if (m.data <= oggi) d.movimenti.push({ ...m });
+    else if (m.tipo === 'risparmio') d.movimenti.push({ ...m, data: oggi });
+    else d.ricorrenze.push({ id: `futuro:${m.id}`.slice(0, 200), tipo: m.tipo, titolo: (m.nota || m.categoria).slice(0, 100), importoCents: m.importoCents, categoria: m.categoria, inizio: m.data, ogniMesi: 0, fine: null, saltate: [] });
+  }
+  if (d.archivioV3) {
+    d.ricorrenze.push(...ricorrenzeDaArchivio(d.archivioV3));
+    collegaPagamentiV3(d.movimenti, d.ricorrenze);
+    const p = d.archivioV3.planner;
+    if (p.ready && p.balanceDate <= oggi) {
+      d.conto = { saldoCents: p.openingBalanceCents, data: p.balanceDate, sogliaCents: p.reserveCents,
+        inclusi: p.sameDayActualsIncluded ? d.movimenti.filter(m => m.data === p.balanceDate).map(m => m.id) : [] };
+    }
+  }
+  categorieConMovimenti(d.categorie, [...d.movimenti, ...d.ricorrenze]);
+  return d;
+}
+function validaV4(g) {
+  verifica(Object.keys(g).every(k => ['schemaVersion', 'profilo', 'categorie', 'movimenti', 'archivioV3', 'app', 'esportatoIl', 'storageRevision', 'conflictDraft', 'sourceRevision'].includes(k)), 'Campo dati v4 non supportato.');
+  verifica(g.profilo === null || g.profilo === undefined || oggetto(g.profilo) && testo(g.profilo.nome, 60), 'Profilo non valido.');
+  verifica(oggetto(g.categorie) && ['spesa', 'risparmio', 'entrata'].every(t => Array.isArray(g.categorie[t]) && g.categorie[t].every(n => testo(n, 40))), 'Categorie v4 non valide.');
+  verifica(Array.isArray(g.movimenti) && g.movimenti.length <= MAX_ELEMENTI, 'Elenco movimenti non valido.');
+  const ids = new Set();
+  for (const m of g.movimenti) {
+    validaMovimento(m, '9998-12-31');
+    verifica(m.serieId === undefined && ['spesa', 'risparmio', 'entrata'].includes(m.tipo) && !ids.has(m.id), 'Movimento v4 non valido o duplicato.');
+    ids.add(m.id);
+  }
+  verifica(g.archivioV3 === null || g.archivioV3 === undefined || oggetto(g.archivioV3), 'Archivio precedente non valido.');
+}
+// Accetta dati locali o backup v1–v5; non modifica l'input.
 function migraDati(grezzo, oggi) {
   verifica(oggetto(grezzo), 'Dati non leggibili.');
+  let d;
   if (grezzo.schemaVersion === SCHEMA_MOVIMENTI) {
-    const d = copia({ schemaVersion: SCHEMA_MOVIMENTI, profilo: grezzo.profilo ?? null, categorie: grezzo.categorie, movimenti: grezzo.movimenti, archivioV3: grezzo.archivioV3 ?? null });
-    validaDati(d, oggi);
-    return d;
+    d = copia({ schemaVersion: SCHEMA_MOVIMENTI, profilo: grezzo.profilo ?? null, categorie: grezzo.categorie, conto: grezzo.conto ?? null,
+      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null });
+  } else if (grezzo.schemaVersion === 4) {
+    validaV4(grezzo);
+    const g = copia(grezzo);
+    if (g.archivioV3) migrate(g.archivioV3, oggi);
+    d = daV4({ profilo: g.profilo ?? null, categorie: g.categorie, movimenti: g.movimenti, archivioV3: g.archivioV3 ?? null }, oggi);
+  } else {
+    verifica([1, 2, 3].includes(grezzo.schemaVersion), 'Versione dati non supportata.');
+    const v3 = migrate(grezzo, oggi);
+    const archivio = { schemaVersion: v3.schemaVersion, profile: v3.profile ?? null, deadlines: v3.deadlines, planner: v3.planner,
+      migrationNotice: v3.migrationNotice ?? '', notificationsEnabled: v3.notificationsEnabled === true,
+      notifiedKeys: Array.isArray(v3.notifiedKeys) ? v3.notifiedKeys.filter(k => typeof k === 'string').slice(-500) : [] };
+    const nome = typeof v3.profile?.name === 'string' ? v3.profile.name.trim().slice(0, 60) : '';
+    const v4 = { profilo: nome ? { nome } : null, categorie: { spesa: ['Casa', 'Spesa alimentare', 'Trasporti', 'Salute', 'Svago', 'Altro'], risparmio: ['Fondo', 'Investimenti'], entrata: ['Stipendio', 'Altro'] },
+      movimenti: movimentiDaV3(v3), archivioV3: archivio };
+    d = daV4(v4, oggi);
+    d.categorie = categorieIniziali();
+    categorieConMovimenti(d.categorie, [...d.movimenti, ...d.ricorrenze]);
   }
-  verifica([1, 2, 3].includes(grezzo.schemaVersion), 'Versione dati non supportata.');
-  const v3 = migrate(grezzo, oggi);
-  const archivio = { schemaVersion: v3.schemaVersion, profile: v3.profile ?? null, deadlines: v3.deadlines, planner: v3.planner,
-    migrationNotice: v3.migrationNotice ?? '', notificationsEnabled: v3.notificationsEnabled === true,
-    notifiedKeys: Array.isArray(v3.notifiedKeys) ? v3.notifiedKeys.filter(k => typeof k === 'string').slice(-500) : [] };
-  const d = datiVuoti();
-  const nome = typeof v3.profile?.name === 'string' ? v3.profile.name.trim().slice(0, 60) : '';
-  d.profilo = nome ? { nome } : null;
-  d.movimenti = movimentiDaV3(v3);
-  for (const m of d.movimenti) {
-    const elenco = d.categorie[m.tipo];
-    if (!elenco.some(n => n.toLocaleLowerCase('it') === m.categoria.toLocaleLowerCase('it')) && elenco.length < MAX_CATEGORIE) elenco.push(m.categoria);
-  }
-  d.archivioV3 = archivio;
   validaDati(d, oggi);
   return d;
 }
-
 function riepilogoArchivio(archivio) {
   if (!archivio) return null;
   return { scadenze: archivio.deadlines.length, entratePreviste: archivio.planner.incomes.length };
 }
 
-// Operazioni: restituiscono sempre una copia nuova e validata.
-function aggiungiMovimento(d, m, oggi) {
+// ---- Operazioni: restituiscono sempre una copia nuova e validata ------------
+function conValidazione(d, oggi, cambia) {
   const next = copia(d);
-  next.movimenti.push(copia(m));
+  cambia(next);
   validaDati(next, oggi);
   return next;
 }
+function trovaRicorrenza(d, id) {
+  const r = d.ricorrenze.find(x => x.id === id);
+  verifica(r, 'Scadenza non trovata: forse è stata eliminata.');
+  return r;
+}
+function aggiungiMovimento(d, m, oggi) { return conValidazione(d, oggi, next => { next.movimenti.push(copia(m)); }); }
 function modificaMovimento(d, m, oggi) {
-  const next = copia(d);
-  const i = next.movimenti.findIndex(x => x.id === m.id);
-  verifica(i >= 0, 'Movimento non trovato: forse è stato eliminato.');
-  next.movimenti[i] = copia(m);
-  validaDati(next, oggi);
-  return next;
+  return conValidazione(d, oggi, next => {
+    const i = next.movimenti.findIndex(x => x.id === m.id);
+    verifica(i >= 0, 'Movimento non trovato: forse è stato eliminato.');
+    const { serieId, chiave } = next.movimenti[i];
+    next.movimenti[i] = copia(m);
+    // Il collegamento alla scadenza pagata resta, salvo cambio di tipo.
+    if (serieId !== undefined && m.tipo === next.movimenti[i].tipo && next.movimenti[i].serieId === undefined) Object.assign(next.movimenti[i], { serieId, chiave });
+    if (next.conto && next.movimenti[i].data !== next.conto.data) next.conto.inclusi = next.conto.inclusi.filter(id => id !== m.id);
+  });
 }
 function eliminaMovimento(d, id, oggi) {
-  const next = copia(d);
-  const i = next.movimenti.findIndex(x => x.id === id);
-  verifica(i >= 0, 'Movimento non trovato.');
-  next.movimenti.splice(i, 1);
-  validaDati(next, oggi);
-  return next;
+  return conValidazione(d, oggi, next => {
+    const i = next.movimenti.findIndex(x => x.id === id);
+    verifica(i >= 0, 'Movimento non trovato.');
+    next.movimenti.splice(i, 1);
+    if (next.conto) next.conto.inclusi = next.conto.inclusi.filter(x => x !== id);
+  });
 }
-function aggiungiCategoria(d, tipo, nome, oggi) {
-  verifica(TIPI.includes(tipo), 'Tipo non valido.');
+function aggiungiRicorrenza(d, r, oggi) { return conValidazione(d, oggi, next => { next.ricorrenze.push(copia(r)); }); }
+// Si modificano nome, importo, categoria e fine; per cambiare date o cadenza si termina e se ne crea una nuova.
+function modificaRicorrenza(d, id, campi, oggi) {
+  verifica(Object.keys(campi).every(k => ['titolo', 'importoCents', 'categoria', 'fine'].includes(k)), 'Modifica scadenza non supportata.');
+  return conValidazione(d, oggi, next => { Object.assign(trovaRicorrenza(next, id), copia(campi)); });
+}
+// Termina dopo oggi: le occorrenze passate restano (pagate o da confermare), le future spariscono.
+function terminaRicorrenza(d, id, oggi) {
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    verifica(r.inizio <= oggi, 'La prima scadenza è futura: eliminala invece di terminarla.');
+    // Le scadenze già pagate in anticipo restano dentro la ricorrenza.
+    const ultimaPagata = next.movimenti.filter(m => m.serieId === id).map(m => m.chiave).sort().at(-1) ?? oggi;
+    const termine = ultimaPagata > oggi ? ultimaPagata : oggi;
+    r.fine = r.fine !== null && r.fine < termine ? r.fine : termine;
+  });
+}
+function eliminaRicorrenza(d, id, oggi) {
+  verifica(!d.movimenti.some(m => m.serieId === id), 'Questa scadenza ha pagamenti registrati: terminala invece di eliminarla.');
+  return conValidazione(d, oggi, next => { next.ricorrenze = next.ricorrenze.filter(r => r.id !== trovaRicorrenza(next, id).id); });
+}
+function saltaScadenza(d, id, chiave, oggi) {
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    verifica(dateRicorrenza(r, chiave, chiave).length === 1, 'Scadenza non trovata.');
+    verifica(!next.movimenti.some(m => m.serieId === id && m.chiave === chiave), 'Scadenza già pagata: elimina prima il pagamento.');
+    if (!r.saltate.includes(chiave)) r.saltate = [...r.saltate, chiave].sort();
+  });
+}
+function ripristinaScadenza(d, id, chiave, oggi) {
+  return conValidazione(d, oggi, next => { const r = trovaRicorrenza(next, id); r.saltate = r.saltate.filter(k => k !== chiave); });
+}
+// Conferma del pagamento: per default con l'importo previsto e alla data di scadenza (o oggi se in anticipo).
+function pagamentoDaScadenza(d, id, chiave, oggi, idMovimento) {
+  const r = trovaRicorrenza(d, id);
+  return { id: idMovimento, tipo: r.tipo, importoCents: importoOccorrenza(r, chiave), categoria: r.categoria, data: chiave <= oggi ? chiave : oggi, nota: r.titolo, serieId: r.id, chiave };
+}
+// Il saldo del conto vale a fine giornata: i movimenti già registrati con quella data sono considerati inclusi.
+function impostaConto(d, { saldoCents, data, sogliaCents }, oggi) {
+  return conValidazione(d, oggi, next => {
+    next.conto = { saldoCents, data, sogliaCents, inclusi: next.movimenti.filter(m => m.data === data).map(m => m.id) };
+  });
+}
+function impostaSoglia(d, sogliaCents, oggi) {
+  verifica(d.conto, 'Imposta prima il saldo del conto.');
+  return conValidazione(d, oggi, next => { next.conto.sogliaCents = sogliaCents; });
+}
+function aggiungiCategoria(d, gruppo, nome, oggi) {
+  verifica(GRUPPI_CATEGORIE.includes(gruppo), 'Gruppo di categorie non valido.');
   const pulito = String(nome ?? '').trim().replace(/\s+/g, ' ');
   verifica(testo(pulito, 40), 'Nome categoria: da 1 a 40 caratteri.');
-  verifica(!d.categorie[tipo].some(n => n.toLocaleLowerCase('it') === pulito.toLocaleLowerCase('it')), 'Categoria già presente.');
-  const next = copia(d);
-  next.categorie[tipo].push(pulito);
-  validaDati(next, oggi);
-  return next;
+  verifica(!d.categorie[gruppo].some(n => stessoNome(n, pulito)), 'Categoria già presente.');
+  return conValidazione(d, oggi, next => { next.categorie[gruppo].push(pulito); });
 }
-// I movimenti già registrati mantengono la loro categoria anche se viene tolta dall'elenco.
-function rimuoviCategoria(d, tipo, nome, oggi) {
-  verifica(TIPI.includes(tipo) && d.categorie[tipo].includes(nome), 'Categoria non trovata.');
-  verifica(d.categorie[tipo].length > 1, 'Serve almeno una categoria.');
-  const next = copia(d);
-  next.categorie[tipo] = next.categorie[tipo].filter(n => n !== nome);
-  validaDati(next, oggi);
-  return next;
+// Movimenti e scadenze mantengono la loro categoria anche se viene tolta dall'elenco.
+function rimuoviCategoria(d, gruppo, nome, oggi) {
+  verifica(GRUPPI_CATEGORIE.includes(gruppo) && d.categorie[gruppo].includes(nome), 'Categoria non trovata.');
+  verifica(d.categorie[gruppo].length > 1, 'Serve almeno una categoria.');
+  return conValidazione(d, oggi, next => { next.categorie[gruppo] = next.categorie[gruppo].filter(n => n !== nome); });
 }
 function impostaProfilo(d, nome, oggi) {
   const pulito = String(nome ?? '').trim();
   verifica(pulito.length <= 60, 'Nome profilo: massimo 60 caratteri.');
-  const next = copia(d);
-  next.profilo = pulito ? { nome: pulito } : null;
-  validaDati(next, oggi);
-  return next;
+  return conValidazione(d, oggi, next => { next.profilo = pulito ? { nome: pulito } : null; });
 }
 
+// ---- Importi e date --------------------------------------------------------
 // Importi: "12", "12,5", "12,50", "12.50", "1.234,50", "1 234,50 €". Solo positivi.
 function leggiImporto(input) {
   const valore = String(input ?? '').trim().replace(/[€\s]/g, '');
@@ -501,13 +710,21 @@ function leggiImporto(input) {
   const cents = Number(interi) * 100 + Number(decimali.padEnd(2, '0'));
   return centsValidi(cents) ? cents : null;
 }
+// Saldo del conto: ammette lo zero e il segno meno.
+function leggiImportoConSegno(input) {
+  const valore = String(input ?? '').trim().replace(/^[−–]/, '-');
+  const negativo = valore.startsWith('-');
+  const corpo = negativo ? valore.slice(1) : valore;
+  if (/^[0\s€.,]+$/.test(corpo) && /0/.test(corpo)) return 0;
+  const cents = leggiImporto(corpo);
+  return cents === null ? null : negativo ? -cents : cents;
+}
 function importoPerCampo(cents) {
-  return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
+  const a = Math.abs(cents);
+  return `${cents < 0 ? '-' : ''}${Math.floor(a / 100)},${String(a % 100).padStart(2, '0')}`;
 }
 const formatoEuro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
 function euro(cents) { return formatoEuro.format(cents / 100); }
-
-// Mesi come "AAAA-MM".
 function meseDi(data) { return data.slice(0, 7); }
 function spostaMese(mese, delta) { return shiftMonth(`${mese}-01`, delta).slice(0, 7); }
 const formatoMese = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -515,35 +732,110 @@ const formatoMeseBreve = new Intl.DateTimeFormat('it-IT', { month: 'short', time
 const dataUtc = mese => new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)) - 1, 1));
 function nomeMese(mese) { const t = formatoMese.format(dataUtc(mese)); return t.charAt(0).toUpperCase() + t.slice(1); }
 function nomeMeseBreve(mese) { return formatoMeseBreve.format(dataUtc(mese)).replace('.', ''); }
-
-function somma(a, b) {
-  const s = a + b;
-  verifica(Number.isSafeInteger(s), 'Totale oltre la precisione disponibile.');
-  return s;
+function giornoDopo(data) {
+  const t = new Date(Date.UTC(Number(data.slice(0, 4)), Number(data.slice(5, 7)) - 1, Number(data.slice(8, 10)) + 1));
+  return t.toISOString().slice(0, 10);
 }
+
+// ---- Saldo, fondi e scadenze ------------------------------------------------
+const segnoSaldo = { spesa: -1, risparmio: -1, entrata: 1, prelievo: 1 };
+function contaNelSaldo(conto, m) { return m.data > conto.data || m.data === conto.data && !conto.inclusi.includes(m.id); }
+function saldoAttuale(d) {
+  if (!d.conto) return null;
+  let saldo = d.conto.saldoCents;
+  for (const m of d.movimenti) if (contaNelSaldo(d.conto, m)) saldo = somma(saldo, segnoSaldo[m.tipo] * m.importoCents);
+  return saldo;
+}
+function fondi(movimenti) {
+  const perFondo = new Map();
+  for (const m of movimenti) {
+    if (m.tipo !== 'risparmio' && m.tipo !== 'prelievo') continue;
+    perFondo.set(m.categoria, somma(perFondo.get(m.categoria) ?? 0, m.tipo === 'risparmio' ? m.importoCents : -m.importoCents));
+  }
+  return [...perFondo].filter(([, cents]) => cents > 0).map(([nome, cents]) => ({ nome, cents })).sort((a, b) => b.cents - a.cents || a.nome.localeCompare(b.nome, 'it'));
+}
+// Scadenze da confermare: dal giorno successivo al saldo (o da oggi, senza saldo) fino a fine.
+// Le date precedenti al saldo sono già comprese nel saldo inserito.
+function scadenzeAperte(d, oggi, fine) {
+  const da = d.conto ? giornoDopo(d.conto.data) : oggi;
+  const pagate = new Set(d.movimenti.filter(m => m.serieId !== undefined).map(m => `${m.serieId}@${m.chiave}`));
+  const risultato = [];
+  for (const r of d.ricorrenze) {
+    for (const chiave of dateRicorrenza(r, da, fine)) {
+      if (r.saltate.includes(chiave) || pagate.has(`${r.id}@${chiave}`)) continue;
+      risultato.push({ serieId: r.id, chiave, data: chiave, tipo: r.tipo, titolo: r.titolo, categoria: r.categoria, importoCents: importoOccorrenza(r, chiave), scaduta: chiave < oggi, ricorrente: r.ogniMesi > 0 });
+    }
+  }
+  return risultato.sort((a, b) => a.data.localeCompare(b.data) || (a.tipo === b.tipo ? 0 : a.tipo === 'spesa' ? -1 : 1) || a.titolo.localeCompare(b.titolo, 'it'));
+}
+// Quadro della Home: saldo, fondi e proiezione con le scadenze programmate.
+// Le scadute non confermate contano oggi (stima prudente); a parità di giorno le uscite precedono le entrate.
+function quadro(d, oggi, mesi = 3) {
+  verifica(PERIODI.includes(mesi), 'Periodo non valido.');
+  const fine = shiftMonth(oggi, mesi);
+  const scadenze = scadenzeAperte(d, oggi, fine);
+  const saldo = saldoAttuale(d);
+  const elencoFondi = fondi(d.movimenti);
+  const accantonatoCents = elencoFondi.reduce((t, f) => somma(t, f.cents), 0);
+  let usciteCents = 0, entrateCents = 0, scaduteCents = 0;
+  for (const s of scadenze) {
+    if (s.tipo === 'spesa') usciteCents = somma(usciteCents, s.importoCents); else entrateCents = somma(entrateCents, s.importoCents);
+    if (s.scaduta && s.tipo === 'spesa') scaduteCents = somma(scaduteCents, s.importoCents);
+  }
+  const base = { oggi, fine, mesi, scadenze, saldoCents: saldo, fondi: elencoFondi, accantonatoCents, usciteCents, entrateCents, scaduteCents };
+  if (saldo === null) return { ...base, saldoFineCents: null, minimoCents: null, minimoData: null, accantonabileCents: null, sottoSogliaData: null, sogliaCents: null };
+  const eventi = scadenze.map(s => ({ data: s.scaduta ? oggi : s.data, cents: s.tipo === 'spesa' ? -s.importoCents : s.importoCents }))
+    .sort((a, b) => a.data.localeCompare(b.data) || a.cents - b.cents);
+  const soglia = d.conto.sogliaCents;
+  let corrente = saldo, minimoCents = saldo, minimoData = oggi, sottoSogliaData = saldo < soglia ? oggi : null;
+  for (const e of eventi) {
+    corrente = somma(corrente, e.cents);
+    if (corrente < minimoCents) { minimoCents = corrente; minimoData = e.data; }
+    if (sottoSogliaData === null && corrente < soglia) sottoSogliaData = e.data;
+  }
+  return { ...base, saldoFineCents: corrente, minimoCents, minimoData, sogliaCents: soglia, sottoSogliaData, accantonabileCents: Math.max(0, minimoCents - soglia) };
+}
+// Costo mensile medio delle ricorrenze attive (le una tantum sono escluse).
+function costoMensile(d, oggi) {
+  let usciteCents = 0, entrateCents = 0;
+  for (const r of d.ricorrenze) {
+    if (r.ogniMesi === 0 || r.fine !== null && r.fine < oggi) continue;
+    const mensile = Math.round(r.importoCents / r.ogniMesi);
+    if (r.tipo === 'spesa') usciteCents = somma(usciteCents, mensile); else entrateCents = somma(entrateCents, mensile);
+  }
+  return { usciteCents, entrateCents };
+}
+// Prossima scadenza da pagare (né saltata né già pagata) da oggi in poi.
+function prossimaData(d, r, oggi) {
+  const fine = r.fine ?? shiftMonth(oggi, Math.max(12, r.ogniMesi * 2));
+  const pagate = new Set(d.movimenti.filter(m => m.serieId === r.id).map(m => m.chiave));
+  return dateRicorrenza(r, oggi, fine).find(k => !r.saltate.includes(k) && !pagate.has(k)) ?? null;
+}
+
+// ---- Report del mese (solo movimenti registrati) ----------------------------
 function movimentiDelMese(movimenti, mese, categoria = null) {
   return movimenti
     .filter(m => meseDi(m.data) === mese && (categoria === null || m.categoria === categoria))
     .sort((a, b) => b.data.localeCompare(a.data) || b.id.localeCompare(a.id));
 }
-// Risparmio = entrate − spese: comprende i versamenti (risparmio "versato") e ciò che resta "libero".
+// Saldo del mese = entrate + prelievi − spese − accantonamenti: la variazione del saldo disponibile.
 function riepilogoMese(movimenti, mese) {
-  let entrateCents = 0, speseCents = 0, versatiCents = 0;
+  let entrateCents = 0, speseCents = 0, versatiCents = 0, prelieviCents = 0;
   const perCategoria = new Map();
   for (const m of movimenti) {
     if (meseDi(m.data) !== mese) continue;
     if (m.tipo === 'entrata') entrateCents = somma(entrateCents, m.importoCents);
     else if (m.tipo === 'risparmio') versatiCents = somma(versatiCents, m.importoCents);
+    else if (m.tipo === 'prelievo') prelieviCents = somma(prelieviCents, m.importoCents);
     else {
       speseCents = somma(speseCents, m.importoCents);
       perCategoria.set(m.categoria, somma(perCategoria.get(m.categoria) ?? 0, m.importoCents));
     }
   }
-  const risparmioCents = entrateCents - speseCents;
   return {
-    mese, entrateCents, speseCents, versatiCents, risparmioCents,
-    liberoCents: risparmioCents - versatiCents,
-    tassoRisparmio: entrateCents > 0 ? risparmioCents / entrateCents : null,
+    mese, entrateCents, speseCents, versatiCents, prelieviCents,
+    saldoCents: entrateCents + prelieviCents - speseCents - versatiCents,
+    quotaRisparmio: entrateCents > 0 ? (entrateCents - speseCents) / entrateCents : null,
     categorie: [...perCategoria].map(([categoria, cents]) => ({ categoria, cents }))
       .sort((a, b) => b.cents - a.cents || a.categoria.localeCompare(b.categoria, 'it')),
   };
@@ -551,12 +843,12 @@ function riepilogoMese(movimenti, mese) {
 function andamentoMesi(movimenti, meseFinale, quanti = 6) {
   return Array.from({ length: quanti }, (_, i) => {
     const r = riepilogoMese(movimenti, spostaMese(meseFinale, i - quanti + 1));
-    return { mese: r.mese, speseCents: r.speseCents, risparmioCents: r.risparmioCents };
+    return { mese: r.mese, speseCents: r.speseCents, saldoCents: r.saldoCents };
   });
 }
 
 
-// Interfaccia a tre viste: Registra, Report, Impostazioni.
+// Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
 
 // Il bootstrap della shell sostituisce il body, non i metadati in head.
@@ -573,13 +865,14 @@ function syncThemeColorMetadata() {
 }
 syncThemeColorMetadata();
 
-const STORAGE_KEY = 'scadenzario.pwa.v4';
-// Le chiavi precedenti restano intatte dopo la migrazione: servono per il rollback.
-const LEGACY_KEYS = ['scadenzario.pwa.v3', 'scadenzario.pwa.v1'];
-// Stesso lock della versione precedente: migrazione e vecchie schede aperte restano serializzate.
+const STORAGE_KEY = 'scadenzario.pwa.v5';
+// Le chiavi precedenti restano intatte dopo la conversione: servono per il rollback.
+const LEGACY_KEYS = ['scadenzario.pwa.v4', 'scadenzario.pwa.v3', 'scadenzario.pwa.v1'];
+// Stesso lock delle versioni precedenti: conversione e vecchie schede aperte restano serializzate.
 const STORAGE_LOCK = 'scadenzario.pwa.v3.writer';
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
-const VISTE = [['registra', 'Registra'], ['report', 'Report'], ['impostazioni', 'Impostazioni']];
+const SCHEDE = [['home', 'Home'], ['registra', 'Registra'], ['scadenze', 'Scadenze'], ['report', 'Report']];
+const VISTE = [...SCHEDE.map(([v]) => v), 'impostazioni'];
 const LIMITE_BACKUP = 5 * 1024 * 1024;
 
 let dati = datiVuoti();
@@ -587,18 +880,21 @@ let storageBaseline = null;
 let storageRevision = 0;
 let insideStorageLock = 0;
 let storageBlocked = false;
-let vista = 'registra';
+let vista = 'home';
+let periodo = 3;
 let meseReport = meseDi(todayIso());
 let filtroCategoria = null;
-let ultimoEliminato = null;
+let modificaConto = false;
+let contoNegativo = false;
+let annullaUltima = null;
 let salvataggioInCorso = false;
-let focusImporto = true;
+let focusImporto = false;
 let importSession = 0;
 let updateRegistration = null;
 let reloadApproved = false;
 let deferredInstallPrompt = null;
 let toastTimer = null;
-const bozza = { tipo: 'spesa', categoria: { spesa: null, risparmio: null, entrata: null }, importo: '', data: null, nota: '', modificaId: null };
+const bozza = nuovaBozza();
 
 const app = document.querySelector('#app');
 const backupFileInput = document.querySelector('#backup-file');
@@ -626,10 +922,21 @@ function escapeHtml(value) {
 }
 const formatoPercento = new Intl.NumberFormat('it-IT', { style: 'percent', maximumFractionDigits: 0 });
 const formatoGiorno = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-function dataBreve(iso) { return formatoGiorno.format(new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))))); }
+const formatoGiornoAnno = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const utc = iso => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))));
+function dataBreve(iso) { return (iso.slice(0, 4) === todayIso().slice(0, 4) ? formatoGiorno : formatoGiornoAnno).format(utc(iso)); }
 function nuovoId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
   return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+function nuovaBozza() {
+  return { tipo: 'spesa', categoria: { spesa: null, entrata: null, risparmio: null }, importo: '', data: null, nota: '', fine: '',
+    ripete: 0, primaPagata: true, modificaId: null, modificaRicorrenzaId: null };
+}
+function resetBozza({ tieniTipo = true } = {}) {
+  const { tipo, categoria } = bozza;
+  Object.assign(bozza, nuovaBozza());
+  if (tieniTipo) Object.assign(bozza, { tipo, categoria });
 }
 
 function showToast(message, isError = false, azione = null) {
@@ -711,6 +1018,10 @@ function commit(cambia, { messaggio = null, azione = null, dopo = () => {}, erro
     if (messaggio) showToast(messaggio, false, azione);
   });
 }
+// Operazione annullabile dal toast: annulla(dati) riporta i dati come prima.
+function commitAnnullabile(cambia, annulla, messaggio, dopo = () => {}) {
+  return commit(cambia, { messaggio, azione: { action: 'annulla', label: 'Annulla' }, dopo: () => { annullaUltima = annulla; dopo(); } });
+}
 function loadSavedState() {
   const current = localStorage.getItem(STORAGE_KEY);
   storageBaseline = current;
@@ -727,21 +1038,21 @@ function loadSavedState() {
     const raw = localStorage.getItem(key);
     if (raw === null) continue;
     const parsed = JSON.parse(raw);
-    if (![1, 2, 3].includes(parsed?.schemaVersion)) throw new Error('Dati della versione precedente non riconosciuti. Nessun dato è stato modificato');
-    const migrati = migraDati(parsed, todayIso());
-    dati = migrati;
+    if (![1, 2, 3, 4].includes(parsed?.schemaVersion)) throw new Error('Dati della versione precedente non riconosciuti. Nessun dato è stato modificato');
+    const convertiti = migraDati(parsed, todayIso());
+    dati = convertiti;
     const esito = withStorageLock(() => {
       if (localStorage.getItem(STORAGE_KEY) !== null) {
         showStorageProblem('Un’altra scheda ha già convertito i dati. Ricarica la pagina: nulla è stato sovrascritto.');
         return false;
       }
-      try { dati = migrati; persist(); return true; }
+      try { dati = convertiti; persist(); return true; }
       catch (error) { showStorageProblem(`Conversione non salvata: ${error.message}. I dati precedenti sono intatti.`); return false; }
     });
     afterSave(esito, ok => {
       if (!ok) return;
       render();
-      showToast(`Dati precedenti convertiti: ${migrati.movimenti.length} movimenti. Scadenze e previsioni restano nel backup.`);
+      showToast(`Dati precedenti convertiti: ${convertiti.movimenti.length} movimenti e ${convertiti.ricorrenze.length} scadenze.`);
     });
     return;
   }
@@ -776,12 +1087,11 @@ async function restoreBackup(file) {
     if (parsed?.conflictDraft === true) throw new Error('è una copia di conflitto: confrontala a mano, non può sostituire i dati.');
     if (parsed?.app !== 'Scadenzario') throw new Error('non è un backup Scadenzario.');
     const nuovi = migraDati(parsed, todayIso());
-    const archivio = riepilogoArchivio(nuovi.archivioV3);
-    if (!window.confirm(`Il backup contiene ${nuovi.movimenti.length} movimenti${archivio ? ` e l’archivio di ${archivio.scadenze} scadenze` : ''}. Sostituire tutti i dati di questo browser?`)) return;
+    if (!window.confirm(`Il backup contiene ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze. Sostituire tutti i dati di questo browser?`)) return;
     await commit(() => nuovi, {
       messaggio: 'Backup ripristinato.',
       guardia: () => session === importSession && storageBaseline === expected,
-      dopo: () => { resetBozza(); vista = 'report'; meseReport = meseDi(todayIso()); filtroCategoria = null; },
+      dopo: () => { resetBozza({ tieniTipo: false }); vista = 'home'; meseReport = meseDi(todayIso()); filtroCategoria = null; annullaUltima = null; },
     });
   } catch (error) {
     if (session === importSession) showToast(`Backup non importato: ${error.message}`, true);
@@ -790,7 +1100,7 @@ async function restoreBackup(file) {
   }
 }
 function cancellaTutto() {
-  if (!window.confirm('Cancellare tutti i movimenti, le categorie e l’archivio da questo browser? Esporta prima un backup se ti serve.')) return;
+  if (!window.confirm('Cancellare tutti i movimenti, le scadenze, il saldo e l’archivio da questo browser? Esporta prima un backup se ti serve.')) return;
   if (window.prompt('Per confermare scrivi CANCELLA') !== 'CANCELLA') { showToast('Cancellazione annullata: nessun dato è stato eliminato.'); return; }
   const esito = withStorageLock(() => {
     const precedenti = dati;
@@ -804,103 +1114,258 @@ function cancellaTutto() {
   });
   afterSave(esito, ok => {
     if (!ok) return;
-    resetBozza(); vista = 'registra'; focusImporto = true; render(); showToast('Tutti i dati sono stati cancellati.');
+    resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; render(); showToast('Tutti i dati sono stati cancellati.');
   });
 }
 
 // ---- Registra -------------------------------------------------------------
-function resetBozza() {
-  bozza.importo = ''; bozza.data = null; bozza.nota = ''; bozza.modificaId = null;
-}
 function categoriaScelta(tipo) {
-  const elenco = dati.categorie[tipo];
-  const scelta = bozza.categoria[tipo];
-  if (scelta && (elenco.includes(scelta) || bozza.modificaId !== null)) return scelta;
+  const gruppo = gruppoCategoria(tipo), elenco = dati.categorie[gruppo];
+  const scelta = bozza.categoria[gruppo];
+  if (scelta && (elenco.includes(scelta) || bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null)) return scelta;
   return elenco[0];
 }
 function valoreCampo(selector) { return String(document.querySelector(selector)?.value ?? ''); }
-function erroreForm(message) {
-  const node = document.querySelector('#errore-movimento');
+function erroreForm(message, selector = '#errore-movimento', fuoco = '#importo') {
+  const node = document.querySelector(selector);
   if (node) node.textContent = message;
-  document.querySelector('#importo')?.focus();
+  document.querySelector(fuoco)?.focus();
+}
+function dopoSalvataggio(tipo, categoria) {
+  return () => { resetBozza(); bozza.tipo = tipo; bozza.categoria[gruppoCategoria(tipo)] = categoria; vista = 'registra'; focusImporto = true; };
 }
 function salvaMovimento() {
   if (salvataggioInCorso) return;
   const cents = leggiImporto(valoreCampo('#importo'));
   if (cents === null) { erroreForm('Inserisci un importo maggiore di zero, ad esempio 12,50.'); return; }
-  const tipo = bozza.tipo, categoria = categoriaScelta(tipo);
-  const nota = valoreCampo('#nota').trim();
-  const modifica = bozza.modificaId !== null;
-  const movimento = { id: modifica ? bozza.modificaId : nuovoId(), tipo, importoCents: cents, categoria, data: valoreCampo('#data') || todayIso() };
-  if (nota) movimento.nota = nota;
+  const oggi = todayIso(), tipo = bozza.tipo, categoria = categoriaScelta(tipo);
+  const nota = valoreCampo('#nota').trim(), data = valoreCampo('#data') || oggi;
+  let cambia, messaggio;
+  if (bozza.modificaRicorrenzaId !== null) {
+    const id = bozza.modificaRicorrenzaId;
+    cambia = d => modificaRicorrenza(d, id, { titolo: nota || categoria, importoCents: cents, categoria, fine: valoreCampo('#fine') || null }, oggi);
+    messaggio = `Scadenza aggiornata: ${nota || categoria} ${euro(cents)}`;
+  } else if (bozza.modificaId !== null) {
+    const movimento = { id: bozza.modificaId, tipo, importoCents: cents, categoria, data };
+    if (nota) movimento.nota = nota;
+    cambia = d => modificaMovimento(d, movimento, oggi);
+    messaggio = `Aggiornato: ${ETICHETTE_TIPO[tipo]} ${euro(cents)}`;
+  } else if (TIPI_RICORRENZA.includes(tipo) && (bozza.ripete > 0 || data > oggi)) {
+    // Ricorrente, oppure una tantum futura: diventa una scadenza programmata, non un movimento.
+    const ricorrenza = { id: nuovoId(), tipo, titolo: nota || categoria, importoCents: cents, categoria, inizio: data, ogniMesi: bozza.ripete, fine: bozza.ripete > 0 ? valoreCampo('#fine') || null : null, saltate: [] };
+    const pagaSubito = bozza.ripete > 0 && bozza.primaPagata && data <= oggi;
+    const idPagamento = nuovoId();
+    cambia = d => {
+      const conRicorrenza = aggiungiRicorrenza(d, ricorrenza, oggi);
+      return pagaSubito ? aggiungiMovimento(conRicorrenza, pagamentoDaScadenza(conRicorrenza, ricorrenza.id, data, oggi, idPagamento), oggi) : conRicorrenza;
+    };
+    messaggio = bozza.ripete > 0 ? `Scadenza creata: ${ricorrenza.titolo} ${euro(cents)}, ${etichettaCadenza(bozza.ripete).toLowerCase()}` : `Programmata per il ${dataBreve(data)}: ${ricorrenza.titolo} ${euro(cents)}`;
+  } else {
+    if (data > oggi) { erroreForm('Accantonamenti e prelievi non possono avere una data futura.', '#errore-movimento', '#data'); return; }
+    const movimento = { id: nuovoId(), tipo, importoCents: cents, categoria, data };
+    if (nota) movimento.nota = nota;
+    cambia = d => aggiungiMovimento(d, movimento, oggi);
+    messaggio = `Salvato: ${ETICHETTE_TIPO[tipo]} ${euro(cents)} · ${categoria}`;
+  }
   salvataggioInCorso = true;
-  const esito = commit(d => (modifica ? modificaMovimento : aggiungiMovimento)(d, movimento, todayIso()), {
-    messaggio: `${modifica ? 'Aggiornato' : 'Salvato'}: ${ETICHETTE_TIPO[tipo]} ${euro(cents)} · ${categoria}`,
-    dopo: () => { resetBozza(); bozza.categoria[tipo] = categoria; vista = 'registra'; focusImporto = true; },
-    errore: erroreForm,
-  });
+  const esito = commit(cambia, { messaggio, dopo: dopoSalvataggio(tipo, categoria), errore: erroreForm });
   afterSave(esito, () => { salvataggioInCorso = false; });
 }
 function apriModifica(id) {
   const m = dati.movimenti.find(x => x.id === id);
   if (!m) return;
+  resetBozza({ tieniTipo: false });
   Object.assign(bozza, { tipo: m.tipo, importo: importoPerCampo(m.importoCents), data: m.data, nota: m.nota ?? '', modificaId: m.id });
-  bozza.categoria[m.tipo] = m.categoria;
-  vista = 'registra';
-  focusImporto = true;
+  bozza.categoria[gruppoCategoria(m.tipo)] = m.categoria;
+  vista = 'registra'; focusImporto = true;
+  render();
+  window.scrollTo?.(0, 0);
+}
+function apriModificaRicorrenza(id) {
+  const r = dati.ricorrenze.find(x => x.id === id);
+  if (!r) return;
+  resetBozza({ tieniTipo: false });
+  Object.assign(bozza, { tipo: r.tipo, importo: importoPerCampo(r.importoCents), data: r.inizio, nota: r.titolo, fine: r.fine ?? '', ripete: r.ogniMesi, modificaRicorrenzaId: r.id });
+  bozza.categoria[r.tipo] = r.categoria;
+  vista = 'registra'; focusImporto = true;
   render();
   window.scrollTo?.(0, 0);
 }
 function elimina(id) {
   const m = dati.movimenti.find(x => x.id === id);
   if (!m) return;
-  commit(d => eliminaMovimento(d, id, todayIso()), {
-    messaggio: `Eliminato: ${ETICHETTE_TIPO[m.tipo]} ${euro(m.importoCents)}`,
-    azione: { action: 'ripristina', label: 'Annulla' },
-    dopo: () => { ultimoEliminato = m; if (bozza.modificaId === id) resetBozza(); },
-  });
+  commitAnnullabile(d => eliminaMovimento(d, id, todayIso()), d => aggiungiMovimento(d, m, todayIso()),
+    `Eliminato: ${ETICHETTE_TIPO[m.tipo]} ${euro(m.importoCents)}`, () => { if (bozza.modificaId === id) resetBozza(); });
 }
-function nuovaCategoria(tipo) {
-  const nome = window.prompt(`Nome della nuova categoria (${ETICHETTE_TIPO[tipo].toLowerCase()})`);
+function nuovaCategoria(gruppo) {
+  const etichette = { spesa: 'spese', entrata: 'entrate', risparmio: 'fondi di accantonamento' };
+  const nome = window.prompt(`Nome della nuova categoria (${etichette[gruppo]})`);
   if (nome === null || !nome.trim()) return;
-  commit(d => aggiungiCategoria(d, tipo, nome, todayIso()), {
+  commit(d => aggiungiCategoria(d, gruppo, nome, todayIso()), {
     messaggio: 'Categoria aggiunta.',
-    dopo: () => { bozza.categoria[tipo] = nome.trim().replace(/\s+/g, ' '); },
+    dopo: () => { bozza.categoria[gruppo] = nome.trim().replace(/\s+/g, ' '); },
   });
 }
 
+const segnoTipo = { spesa: '−', entrata: '+', risparmio: '−', prelievo: '+' };
 function listaMovimenti(elenco, vuoto) {
   if (!elenco.length) return `<p class="vuoto">${escapeHtml(vuoto)}</p>`;
-  const segno = { spesa: '−', entrata: '+', risparmio: '' };
-  return `<ul class="movimenti">${elenco.map(m => `<li class="movimento">
-    <button type="button" class="mov-apri" data-action="modifica" data-id="${escapeHtml(m.id)}" aria-label="Modifica: ${escapeHtml(ETICHETTE_TIPO[m.tipo])} ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">
-      <span class="mov-testo"><span class="mov-cat">${escapeHtml(m.categoria)}</span><span class="mov-dettaglio">${escapeHtml(dataBreve(m.data))}${m.tipo !== 'spesa' ? ` · ${escapeHtml(ETICHETTE_TIPO[m.tipo])}` : ''}${m.nota ? ` · ${escapeHtml(m.nota)}` : ''}</span></span>
-      <strong class="mov-importo mov-${escapeHtml(m.tipo)}">${segno[m.tipo]}${escapeHtml(euro(m.importoCents))}</strong>
+  return `<ul class="righe">${elenco.map(m => `<li class="riga">
+    <button type="button" class="riga-apri" data-action="modifica" data-id="${escapeHtml(m.id)}" aria-label="Modifica: ${escapeHtml(ETICHETTE_TIPO[m.tipo])} ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">
+      <span class="riga-testo"><span class="riga-titolo">${escapeHtml(m.categoria)}</span><span class="riga-dettaglio">${escapeHtml(dataBreve(m.data))}${m.tipo !== 'spesa' ? ` · ${escapeHtml(ETICHETTE_TIPO[m.tipo])}` : ''}${m.nota ? ` · ${escapeHtml(m.nota)}` : ''}</span></span>
+      <strong class="importo-${escapeHtml(m.tipo)}">${segnoTipo[m.tipo]}${escapeHtml(euro(m.importoCents))}</strong>
     </button>
-    <button type="button" class="icon-button mov-elimina" data-action="elimina" data-id="${escapeHtml(m.id)}" aria-label="Elimina ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">×</button>
+    <button type="button" class="icon-button riga-elimina" data-action="elimina" data-id="${escapeHtml(m.id)}" aria-label="Elimina ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">×</button>
   </li>`).join('')}</ul>`;
 }
-
+function chips(gruppo, scelta) {
+  const elenco = dati.categorie[gruppo].includes(scelta) ? dati.categorie[gruppo] : [...dati.categorie[gruppo], scelta];
+  return `${elenco.map(c => `<button type="button" class="chip" data-action="categoria" data-categoria="${escapeHtml(c)}" aria-pressed="${c === scelta}">${escapeHtml(c)}</button>`).join('')}<button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-gruppo="${gruppo}">+ Nuova</button>`;
+}
 function vistaRegistra() {
   const oggi = todayIso(), mese = meseDi(oggi);
-  const tipo = bozza.tipo, scelta = categoriaScelta(tipo);
-  const categorie = dati.categorie[tipo].includes(scelta) ? dati.categorie[tipo] : [...dati.categorie[tipo], scelta];
-  const inModifica = bozza.modificaId !== null;
-  const recenti = movimentiDelMese(dati.movimenti, mese).slice(0, 10);
-  return `<h1 class="visually-hidden">Registra un movimento</h1>
+  const { tipo } = bozza, gruppo = gruppoCategoria(tipo), scelta = categoriaScelta(tipo);
+  const inModifica = bozza.modificaId !== null, inModificaRicorrenza = bozza.modificaRicorrenzaId !== null;
+  const ricorrente = TIPI_RICORRENZA.includes(tipo) && !inModifica && (bozza.ripete > 0 || inModificaRicorrenza);
+  const fondo = tipo === 'risparmio' || tipo === 'prelievo';
+  const titolo = inModificaRicorrenza ? 'Modifica scadenza' : inModifica ? 'Modifica movimento' : 'Registra';
+  const toggle = inModifica || inModificaRicorrenza ? `<p class="tipo-fisso">${escapeHtml(ETICHETTE_TIPO[tipo])}</p>`
+    : `<div class="tipo-toggle" role="group" aria-label="Tipo di movimento">${[['spesa', 'Spesa'], ['entrata', 'Entrata'], ['risparmio', 'Accantona']].map(([t, etichetta]) => `<button type="button" class="tipo tipo-${t}" data-action="tipo" data-tipo="${t}" aria-pressed="${t === tipo || t === 'risparmio' && fondo}">${etichetta}</button>`).join('')}</div>
+      ${fondo ? `<div class="chips" role="group" aria-label="Verso del fondo"><button type="button" class="chip" data-action="tipo" data-tipo="risparmio" aria-pressed="${tipo === 'risparmio'}">Versa nel fondo</button><button type="button" class="chip" data-action="tipo" data-tipo="prelievo" aria-pressed="${tipo === 'prelievo'}">Preleva dal fondo</button></div>` : ''}`;
+  const ripetizione = TIPI_RICORRENZA.includes(tipo) && !inModifica && !inModificaRicorrenza
+    ? `<fieldset class="chips"><legend>Si ripete</legend>${CADENZE.map(([n, etichetta]) => `<button type="button" class="chip" data-action="ripete" data-mesi="${n}" aria-pressed="${n === bozza.ripete}">${etichetta}</button>`).join('')}</fieldset>`
+    : inModificaRicorrenza ? `<p class="nota-piccola">${escapeHtml(etichettaCadenza(bozza.ripete))} dal ${escapeHtml(dataBreve(bozza.data))}. Per cambiare data o cadenza, termina questa scadenza e creane una nuova.</p>` : '';
+  return `<h1 class="${inModifica || inModificaRicorrenza ? '' : 'visually-hidden'}">${titolo}</h1>
   <form id="form-movimento" class="card registra" novalidate autocomplete="off">
-    <div class="tipo-toggle" role="group" aria-label="Tipo di movimento">${TIPI.map(t => `<button type="button" class="tipo tipo-${t}" data-action="tipo" data-tipo="${t}" aria-pressed="${t === tipo}">${ETICHETTE_TIPO[t]}</button>`).join('')}</div>
+    ${toggle}
     <label class="campo-importo" for="importo"><span>Importo in €</span>
       <input id="importo" name="importo" inputmode="decimal" enterkeyhint="done" placeholder="0,00" value="${escapeHtml(bozza.importo)}" aria-describedby="errore-movimento" required></label>
-    <fieldset class="chips"><legend>Categoria</legend>${categorie.map(c => `<button type="button" class="chip" data-action="categoria" data-categoria="${escapeHtml(c)}" aria-pressed="${c === scelta}">${escapeHtml(c)}</button>`).join('')}<button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-tipo="${tipo}">+ Nuova</button></fieldset>
+    <fieldset class="chips"><legend>${fondo ? 'Fondo' : 'Categoria'}</legend>${chips(gruppo, scelta)}</fieldset>
+    ${ripetizione}
     <div class="riga-campi">
-      <label class="campo" for="data"><span>Data</span><input id="data" name="data" type="date" value="${escapeHtml(bozza.data ?? oggi)}" required></label>
-      <label class="campo" for="nota"><span>Nota (facoltativa)</span><input id="nota" name="nota" maxlength="200" enterkeyhint="done" value="${escapeHtml(bozza.nota)}"></label>
+      ${inModificaRicorrenza ? '' : `<label class="campo" for="data"><span>${ricorrente ? 'Prima scadenza' : 'Data'}</span><input id="data" name="data" type="date" value="${escapeHtml(bozza.data ?? oggi)}" required></label>`}
+      <label class="campo" for="nota"><span>${ricorrente ? 'Nome (es. Netflix, affitto)' : 'Nota (facoltativa)'}</span><input id="nota" name="nota" maxlength="${ricorrente ? 100 : 200}" enterkeyhint="done" value="${escapeHtml(bozza.nota)}"></label>
+      ${ricorrente ? `<label class="campo" for="fine"><span>Ultima scadenza (facoltativa)</span><input id="fine" name="fine" type="date" value="${escapeHtml(bozza.fine)}"></label>` : ''}
     </div>
+    ${ricorrente && !inModificaRicorrenza ? `<button type="button" class="chip chip-larga" data-action="prima-pagata" aria-pressed="${bozza.primaPagata}">${tipo === 'entrata' ? 'Prima entrata già incassata' : 'Prima scadenza già pagata'} (se la data è oggi o passata)</button>` : ''}
+    ${!ricorrente && TIPI_RICORRENZA.includes(tipo) && !inModifica ? '<p class="nota-piccola">Con una data futura diventa una scadenza programmata.</p>' : ''}
     <p class="errore" id="errore-movimento" role="alert"></p>
-    <div class="azioni"><button class="button primario" type="submit">${inModifica ? 'Aggiorna movimento' : 'Salva'}</button>${inModifica ? '<button class="button" type="button" data-action="annulla-modifica">Annulla modifica</button>' : ''}</div>
+    <div class="azioni"><button class="button primario" type="submit">${inModifica || inModificaRicorrenza ? 'Salva modifiche' : 'Salva'}</button>${inModifica || inModificaRicorrenza ? '<button class="button" type="button" data-action="annulla-modifica">Annulla modifica</button>' : ''}</div>
   </form>
-  <section class="card" aria-labelledby="titolo-recenti"><h2 id="titolo-recenti">Ultimi movimenti · ${escapeHtml(nomeMese(mese))}</h2>${listaMovimenti(recenti, 'Nessun movimento questo mese.')}</section>`;
+  <section class="card" aria-labelledby="titolo-recenti"><h2 id="titolo-recenti">Ultimi movimenti · ${escapeHtml(nomeMese(mese))}</h2>${listaMovimenti(movimentiDelMese(dati.movimenti, mese).slice(0, 10), 'Nessun movimento questo mese.')}</section>`;
+}
+
+// ---- Home -----------------------------------------------------------------
+function formConto(oggi) {
+  const attuale = saldoAttuale(dati);
+  const valore = attuale === null ? '' : importoPerCampo(Math.abs(attuale));
+  return `<form id="form-conto" class="form-conto" novalidate autocomplete="off">
+    <div class="riga-campi">
+      <label class="campo" for="saldo"><span>Saldo del conto oggi (€)</span><input id="saldo" inputmode="decimal" placeholder="es. 1.250,00" value="${escapeHtml(valore)}" aria-describedby="errore-conto" required></label>
+      <label class="campo" for="soglia"><span>Soglia minima da non superare (€)</span><input id="soglia" inputmode="decimal" placeholder="0" value="${dati.conto?.sogliaCents ? escapeHtml(importoPerCampo(dati.conto.sogliaCents)) : ''}"></label>
+    </div>
+    <button type="button" class="chip" data-action="saldo-negativo" aria-pressed="${contoNegativo}">Conto in rosso (saldo negativo)</button>
+    <input id="saldo-data" type="hidden" value="${escapeHtml(oggi)}">
+    <p class="errore" id="errore-conto" role="alert"></p>
+    <div class="azioni"><button class="button primario" type="submit">Salva saldo</button>${dati.conto ? '<button class="button" type="button" data-action="annulla-conto">Annulla</button>' : ''}</div>
+  </form>`;
+}
+function salvaConto() {
+  const oggi = todayIso();
+  let saldo = leggiImportoConSegno(valoreCampo('#saldo'));
+  if (saldo === null) { erroreForm('Inserisci il saldo del conto, ad esempio 1.250,00.', '#errore-conto', '#saldo'); return; }
+  if (contoNegativo && saldo !== 0) saldo = -Math.abs(saldo);
+  const testoSoglia = valoreCampo('#soglia').trim();
+  const soglia = testoSoglia === '' || leggiImportoConSegno(testoSoglia) === 0 ? 0 : leggiImporto(testoSoglia);
+  if (soglia === null) { erroreForm('Soglia minima non valida: lascia vuoto o inserisci un importo.', '#errore-conto', '#soglia'); return; }
+  commit(d => impostaConto(d, { saldoCents: saldo, data: oggi, sogliaCents: soglia }, oggi), {
+    messaggio: `Saldo impostato: ${euro(saldo)} al ${dataBreve(oggi)}.`,
+    dopo: () => { modificaConto = false; contoNegativo = false; },
+    errore: m => erroreForm(m, '#errore-conto', '#saldo'),
+  });
+}
+function righeScadenze(elenco) {
+  return `<ul class="righe">${elenco.map(s => `<li class="riga riga-scadenza${s.scaduta ? ' scaduta' : ''}">
+    <span class="riga-data">${escapeHtml(dataBreve(s.data))}</span>
+    <span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span><span class="riga-dettaglio">${s.scaduta ? 'Scaduta · ' : ''}${escapeHtml(s.categoria)}${s.ricorrente ? ' · ricorrente' : ''}</span></span>
+    <strong class="importo-${escapeHtml(s.tipo)}">${segnoTipo[s.tipo]}${escapeHtml(euro(s.importoCents))}</strong>
+    <span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button><button type="button" class="button piccolo" data-action="salta" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="Salta: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">Salta</button></span>
+  </li>`).join('')}</ul>`;
+}
+function vistaHome() {
+  const oggi = todayIso(), q = quadro(dati, oggi, periodo);
+  const fine = dataBreve(q.fine);
+  const scadute = q.scadenze.filter(s => s.scaduta), future = q.scadenze.filter(s => !s.scaduta);
+  let saldo;
+  if (!dati.conto || modificaConto) {
+    saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">${dati.conto ? 'Correggi il saldo' : 'Saldo del conto'}</h1>
+      <p class="nota-piccola">${dati.conto ? 'Inserisci il saldo che vedi oggi in banca: i movimenti già registrati oggi sono considerati inclusi.' : 'Inserisci una volta il saldo attuale del conto: da qui l’app lo aggiorna con entrate, uscite e accantonamenti.'}</p>${formConto(oggi)}</section>`;
+  } else {
+    const avviso = q.sottoSogliaData ? `<p class="avviso-riga" role="note"><strong>Attenzione:</strong> il saldo previsto scende sotto la soglia di ${escapeHtml(euro(q.sogliaCents))} il ${escapeHtml(dataBreve(q.sottoSogliaData))}.</p>` : '';
+    saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo">
+      <h1 id="titolo-saldo" class="etichetta">Saldo disponibile</h1>
+      <p class="saldo-grande${q.saldoCents < 0 ? ' negativo' : ''}">${escapeHtml(euro(q.saldoCents))}</p>
+      <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati. <button class="text-button" type="button" data-action="correggi-saldo">Correggi saldo</button></p>
+      <div class="cifre">
+        <div><span>Puoi accantonare</span><strong class="evidenza">${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${escapeHtml(fine)}</small></div>
+        <div><span>Saldo previsto al ${escapeHtml(fine)}</span><strong class="${q.saldoFineCents < 0 ? 'negativo' : ''}">${escapeHtml(euro(q.saldoFineCents))}</strong><small>punto più basso ${escapeHtml(euro(q.minimoCents))} il ${escapeHtml(dataBreve(q.minimoData))}</small></div>
+        <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
+      </div>
+      ${avviso}
+      ${q.accantonabileCents > 0 ? '<div class="azioni"><button class="button" type="button" data-action="accantona">Accantona una quota</button></div>' : ''}
+    </section>`;
+  }
+  return `${saldo}
+  <section class="card" aria-labelledby="titolo-scadenze">
+    <div class="intestazione"><h2 id="titolo-scadenze">Scadenze fino al ${escapeHtml(fine)}</h2>
+      <div class="chips periodo" role="group" aria-label="Periodo">${PERIODI.map(n => `<button type="button" class="chip" data-action="periodo" data-mesi="${n}" aria-pressed="${n === periodo}">${n === 12 ? '1 anno' : `${n} ${n === 1 ? 'mese' : 'mesi'}`}</button>`).join('')}</div>
+    </div>
+    <p class="totali">Uscite programmate <strong class="importo-spesa">${escapeHtml(euro(q.usciteCents))}</strong> · Entrate previste <strong class="importo-entrata">${escapeHtml(euro(q.entrateCents))}</strong></p>
+    ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}<h3>In arrivo</h3>` : ''}
+    ${future.length ? righeScadenze(future) : `<p class="vuoto">Nessuna scadenza in arrivo in questo periodo.</p>`}
+    <div class="azioni"><button class="button" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button></div>
+  </section>`;
+}
+function pagata(serieId, chiave) {
+  const oggi = todayIso(), id = nuovoId();
+  const r = dati.ricorrenze.find(x => x.id === serieId);
+  if (!r) return;
+  const pagamento = pagamentoDaScadenza(dati, serieId, chiave, oggi, id);
+  commitAnnullabile(d => aggiungiMovimento(d, pagamento, oggi), d => eliminaMovimento(d, id, todayIso()),
+    `${r.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${r.titolo} ${euro(pagamento.importoCents)} il ${dataBreve(pagamento.data)}. Importo o data diversi? Tocca il movimento per correggerlo.`);
+}
+function salta(serieId, chiave) {
+  const r = dati.ricorrenze.find(x => x.id === serieId);
+  if (!r) return;
+  commitAnnullabile(d => saltaScadenza(d, serieId, chiave, todayIso()), d => ripristinaScadenza(d, serieId, chiave, todayIso()),
+    `Saltata: ${r.titolo} del ${dataBreve(chiave)}.`);
+}
+
+// ---- Scadenze -------------------------------------------------------------
+function vistaScadenze() {
+  const oggi = todayIso(), costi = costoMensile(dati, oggi);
+  const aperteOggi = new Set(scadenzeAperte(dati, oggi, oggi).map(s => s.serieId));
+  const righe = dati.ricorrenze.map(r => ({ r, prossima: prossimaData(dati, r, oggi), arretrata: aperteOggi.has(r.id), pagamenti: dati.movimenti.some(m => m.serieId === r.id) }));
+  const attive = righe.filter(x => x.prossima !== null || x.arretrata).sort((a, b) => (a.prossima ?? oggi).localeCompare(b.prossima ?? oggi));
+  const concluse = righe.filter(x => x.prossima === null && !x.arretrata);
+  const riga = ({ r, prossima, arretrata, pagamenti }) => `<li class="riga riga-ricorrenza">
+    <span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span>
+      <span class="riga-dettaglio">${escapeHtml(r.categoria)} · ${escapeHtml(etichettaCadenza(r.ogniMesi))}${prossima ? ` · prossima ${escapeHtml(dataBreve(prossima))}` : ''}${arretrata ? ' · da confermare' : ''}${r.fine ? ` · fino al ${escapeHtml(dataBreve(r.fine))}` : ''}</span></span>
+    <strong class="importo-${escapeHtml(r.tipo)}">${segnoTipo[r.tipo]}${escapeHtml(euro(r.importoCents))}</strong>
+    <span class="riga-azioni"><button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button>${r.inizio <= oggi || pagamenti
+      ? `${prossima ? `<button type="button" class="button piccolo" data-action="termina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Termina ${escapeHtml(r.titolo)}">Termina</button>` : ''}`
+      : `<button type="button" class="button piccolo" data-action="elimina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Elimina ${escapeHtml(r.titolo)}">Elimina</button>`}</span>
+  </li>`;
+  return `<h1>Scadenze e abbonamenti</h1>
+  <section class="card cifre" aria-label="Costo medio mensile">
+    <div><span>Uscite ricorrenti</span><strong class="importo-spesa">${escapeHtml(euro(costi.usciteCents))}</strong><small>in media al mese</small></div>
+    <div><span>Entrate ricorrenti</span><strong class="importo-entrata">${escapeHtml(euro(costi.entrateCents))}</strong><small>in media al mese</small></div>
+  </section>
+  <section class="card" aria-labelledby="titolo-attive"><h2 id="titolo-attive">Attive (${attive.length})</h2>
+    ${attive.length ? `<ul class="righe">${attive.map(riga).join('')}</ul>` : '<p class="vuoto">Nessuna scadenza attiva.</p>'}
+    <div class="azioni"><button class="button primario" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button></div>
+  </section>
+  ${concluse.length ? `<details class="card"><summary>Concluse (${concluse.length})</summary><ul class="righe">${concluse.map(riga).join('')}</ul></details>` : ''}`;
 }
 
 // ---- Report ---------------------------------------------------------------
@@ -912,18 +1377,18 @@ function barreCategorie(r) {
     <div class="barra-traccia" aria-hidden="true"><div class="barra" style="width:${Math.max(1, c.cents / massimo * 100).toFixed(1)}%"></div></div>
   </li>`).join('')}</ul>`;
 }
-// Barra con estremo arrotondato sul dato e base piatta sullo zero.
 const arrotonda = v => Math.round(v * 10) / 10;
+// Barra con estremo arrotondato sul dato e base piatta sullo zero.
 function percorsoBarra(x0, w0, a, b) {
   const x = arrotonda(x0), w = arrotonda(w0), y0 = arrotonda(a), y1 = arrotonda(b);
   const h = Math.abs(y1 - y0);
   if (h < 0.5) return '';
-  const r = Math.min(4, h, w / 2), su = y1 < y0, dir = su ? 1 : -1;
+  const r = Math.min(4, h, w / 2), dir = y1 < y0 ? 1 : -1;
   return `M${x},${y0}V${arrotonda(y1 + dir * r)}Q${x},${y1} ${arrotonda(x + r)},${y1}H${arrotonda(x + w - r)}Q${arrotonda(x + w)},${y1} ${arrotonda(x + w)},${arrotonda(y1 + dir * r)}V${y0}Z`;
 }
 function graficoMesi(andamento) {
   const W = 320, H = 170, alto = 14, basso = 24, sinistra = 4, destra = 4;
-  const valori = andamento.flatMap(m => [m.speseCents, m.risparmioCents]);
+  const valori = andamento.flatMap(m => [m.speseCents, m.saldoCents]);
   const max = Math.max(1, ...valori), min = Math.min(0, ...valori);
   const scala = (H - alto - basso) / (max - min);
   const y = v => alto + (max - v) * scala;
@@ -931,17 +1396,17 @@ function graficoMesi(andamento) {
   const barre = andamento.map((m, i) => {
     const centro = sinistra + gruppo * i + gruppo / 2;
     const spese = percorsoBarra(centro - w - 1, w, zero, y(m.speseCents));
-    const risp = percorsoBarra(centro + 1, w, zero, y(m.risparmioCents));
-    const etichetta = `${nomeMese(m.mese)}: spese ${euro(m.speseCents)}, risparmio ${euro(m.risparmioCents)}`;
-    return `<g><title>${escapeHtml(etichetta)}</title>${spese ? `<path class="serie-spese" d="${spese}"/>` : ''}${risp ? `<path class="serie-risparmio" d="${risp}"/>` : ''}
-      <rect class="area-tocco" x="${(centro - gruppo / 2).toFixed(1)}" y="0" width="${gruppo.toFixed(1)}" height="${H}"/>
-      <text class="asse-testo${i === andamento.length - 1 ? ' corrente' : ''}" x="${centro.toFixed(1)}" y="${H - 6}" text-anchor="middle">${escapeHtml(nomeMeseBreve(m.mese))}</text></g>`;
+    const saldo = percorsoBarra(centro + 1, w, zero, y(m.saldoCents));
+    const etichetta = `${nomeMese(m.mese)}: spese ${euro(m.speseCents)}, saldo del mese ${euro(m.saldoCents)}`;
+    return `<g><title>${escapeHtml(etichetta)}</title>${spese ? `<path class="serie-spese" d="${spese}"/>` : ''}${saldo ? `<path class="serie-saldo" d="${saldo}"/>` : ''}
+      <rect class="area-tocco" x="${arrotonda(centro - gruppo / 2)}" y="0" width="${arrotonda(gruppo)}" height="${H}"/>
+      <text class="asse-testo${i === andamento.length - 1 ? ' corrente' : ''}" x="${arrotonda(centro)}" y="${H - 6}" text-anchor="middle">${escapeHtml(nomeMeseBreve(m.mese))}</text></g>`;
   }).join('');
-  const tabella = `<details class="tabella-valori"><summary>Mostra i valori</summary><table><thead><tr><th scope="col">Mese</th><th scope="col">Spese</th><th scope="col">Risparmio</th></tr></thead><tbody>${andamento.map(m => `<tr><th scope="row">${escapeHtml(nomeMese(m.mese))}</th><td>${escapeHtml(euro(m.speseCents))}</td><td>${escapeHtml(euro(m.risparmioCents))}</td></tr>`).join('')}</tbody></table></details>`;
-  return `<div class="legenda"><span><i class="campione serie-spese"></i>Spese</span><span><i class="campione serie-risparmio"></i>Risparmio</span></div>
-  <svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spese e risparmio degli ultimi 6 mesi; i valori sono nella tabella sotto">
+  const tabella = `<details class="tabella-valori"><summary>Mostra i valori</summary><table><thead><tr><th scope="col">Mese</th><th scope="col">Spese</th><th scope="col">Saldo del mese</th></tr></thead><tbody>${andamento.map(m => `<tr><th scope="row">${escapeHtml(nomeMese(m.mese))}</th><td>${escapeHtml(euro(m.speseCents))}</td><td>${escapeHtml(euro(m.saldoCents))}</td></tr>`).join('')}</tbody></table></details>`;
+  return `<div class="legenda"><span><i class="campione serie-spese"></i>Spese</span><span><i class="campione serie-saldo"></i>Saldo del mese</span></div>
+  <svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spese e saldo del mese negli ultimi 6 mesi; i valori sono nella tabella sotto">
     <text class="asse-testo" x="${sinistra}" y="10">${escapeHtml(euro(max))}</text>
-    <line class="asse-zero" x1="0" x2="${W}" y1="${zero.toFixed(1)}" y2="${zero.toFixed(1)}"/>${barre}
+    <line class="asse-zero" x1="0" x2="${W}" y1="${arrotonda(zero)}" y2="${arrotonda(zero)}"/>${barre}
   </svg>${tabella}`;
 }
 function vistaReport() {
@@ -951,7 +1416,7 @@ function vistaReport() {
   const categorieMese = [...new Set(delMese.map(m => m.categoria))].sort((a, b) => a.localeCompare(b, 'it'));
   if (filtroCategoria !== null && !categorieMese.includes(filtroCategoria)) filtroCategoria = null;
   const elenco = filtroCategoria === null ? delMese : delMese.filter(m => m.categoria === filtroCategoria);
-  const tasso = r.tassoRisparmio === null ? 'nessuna entrata registrata' : `${formatoPercento.format(r.tassoRisparmio)} delle entrate`;
+  const quota = r.quotaRisparmio === null ? 'nessuna entrata registrata' : `hai tenuto il ${formatoPercento.format(r.quotaRisparmio)} delle entrate`;
   return `<div class="mese-nav">
     <button class="icon-button" type="button" data-action="mese" data-delta="-1" aria-label="Mese precedente">‹</button>
     <h1>${escapeHtml(nomeMese(meseReport))}</h1>
@@ -959,14 +1424,14 @@ function vistaReport() {
   </div>
   ${meseReport !== corrente ? '<p class="centrato"><button class="text-button" type="button" data-action="mese-corrente">Torna al mese corrente</button></p>' : ''}
   <div class="report-griglia">
-    <section class="card kpi" aria-label="Totali del mese">
-      <div class="kpi-voce"><span>Entrate</span><strong>${escapeHtml(euro(r.entrateCents))}</strong></div>
-      <div class="kpi-voce"><span>Spese</span><strong>${escapeHtml(euro(r.speseCents))}</strong></div>
-      <div class="kpi-voce kpi-risparmio${r.risparmioCents < 0 ? ' negativo' : ''}"><span>Risparmio</span><strong>${escapeHtml(euro(r.risparmioCents))}</strong>
-        <small>${escapeHtml(tasso)} · versati ${escapeHtml(euro(r.versatiCents))} · liberi ${escapeHtml(euro(r.liberoCents))}</small></div>
+    <section class="card cifre kpi" aria-label="Totali del mese">
+      <div><span>Entrate</span><strong>${escapeHtml(euro(r.entrateCents))}</strong></div>
+      <div><span>Spese</span><strong>${escapeHtml(euro(r.speseCents))}</strong></div>
+      <div><span>Saldo del mese</span><strong class="${r.saldoCents < 0 ? 'negativo' : 'importo-entrata'}">${escapeHtml(euro(r.saldoCents))}</strong>
+        <small>${escapeHtml(quota)} · accantonati ${escapeHtml(euro(r.versatiCents))}${r.prelieviCents ? ` · prelevati ${escapeHtml(euro(r.prelieviCents))}` : ''}</small></div>
     </section>
     <section class="card" aria-labelledby="titolo-categorie"><h2 id="titolo-categorie">Spese per categoria</h2>${barreCategorie(r)}</section>
-    <section class="card" aria-labelledby="titolo-andamento"><h2 id="titolo-andamento">Spese e risparmio, ultimi 6 mesi</h2>${graficoMesi(andamentoMesi(dati.movimenti, meseReport))}</section>
+    <section class="card" aria-labelledby="titolo-andamento"><h2 id="titolo-andamento">Spese e saldo, ultimi 6 mesi</h2>${graficoMesi(andamentoMesi(dati.movimenti, meseReport))}</section>
     <section class="card" aria-labelledby="titolo-elenco"><h2 id="titolo-elenco">Movimenti del mese</h2>
       ${categorieMese.length > 1 ? `<div class="chips filtro" role="group" aria-label="Filtra per categoria"><button type="button" class="chip" data-action="filtra" data-categoria="" aria-pressed="${filtroCategoria === null}">Tutte</button>${categorieMese.map(c => `<button type="button" class="chip" data-action="filtra" data-categoria="${escapeHtml(c)}" aria-pressed="${c === filtroCategoria}">${escapeHtml(c)}</button>`).join('')}</div>` : ''}
       ${listaMovimenti(elenco, 'Nessun movimento in questo mese.')}
@@ -977,23 +1442,27 @@ function vistaReport() {
 // ---- Impostazioni ---------------------------------------------------------
 function vistaImpostazioni() {
   const archivio = riepilogoArchivio(dati.archivioV3);
-  const titoli = { spesa: 'Spese', risparmio: 'Risparmi', entrata: 'Entrate' };
+  const titoli = { spesa: 'Spese', entrata: 'Entrate', risparmio: 'Fondi di accantonamento' };
   return `<h1>Impostazioni</h1>
+  <section class="card" aria-labelledby="titolo-conto"><h2 id="titolo-conto">Saldo del conto</h2>
+    ${dati.conto ? `<p>Saldo di riferimento ${escapeHtml(euro(dati.conto.saldoCents))} al ${escapeHtml(dataBreve(dati.conto.data))}, soglia minima ${escapeHtml(euro(dati.conto.sogliaCents))}.</p>` : '<p>Saldo non ancora impostato.</p>'}
+    <div class="azioni"><button class="button" type="button" data-action="correggi-saldo">${dati.conto ? 'Correggi saldo o soglia' : 'Imposta il saldo'}</button></div>
+  </section>
   <section class="card" aria-labelledby="titolo-profilo"><h2 id="titolo-profilo">Profilo</h2>
     <form id="form-profilo" class="riga-form" novalidate><label class="campo" for="profilo-nome"><span>Nome (facoltativo)</span><input id="profilo-nome" maxlength="60" autocomplete="name" value="${escapeHtml(dati.profilo?.nome ?? '')}"></label><button class="button" type="submit">Salva nome</button></form>
   </section>
-  <section class="card" aria-labelledby="titolo-cat"><h2 id="titolo-cat">Categorie</h2>${TIPI.map(t => `<h3>${titoli[t]}</h3>
-    <ul class="chips">${dati.categorie[t].map(c => `<li class="chip chip-statica">${escapeHtml(c)}${dati.categorie[t].length > 1 ? `<button type="button" class="chip-x" data-action="rimuovi-categoria" data-tipo="${t}" data-categoria="${escapeHtml(c)}" aria-label="Rimuovi ${escapeHtml(c)}">×</button>` : ''}</li>`).join('')}<li><button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-tipo="${t}">+ Aggiungi</button></li></ul>`).join('')}
-    <p class="nota-piccola">Togliere una categoria non modifica i movimenti già registrati.</p>
+  <section class="card" aria-labelledby="titolo-cat"><h2 id="titolo-cat">Categorie</h2>${GRUPPI_CATEGORIE.map(g => `<h3>${titoli[g]}</h3>
+    <ul class="chips">${dati.categorie[g].map(c => `<li class="chip chip-statica">${escapeHtml(c)}${dati.categorie[g].length > 1 ? `<button type="button" class="chip-x" data-action="rimuovi-categoria" data-gruppo="${g}" data-categoria="${escapeHtml(c)}" aria-label="Rimuovi ${escapeHtml(c)}">×</button>` : ''}</li>`).join('')}<li><button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-gruppo="${g}">+ Aggiungi</button></li></ul>`).join('')}
+    <p class="nota-piccola">Togliere una categoria non modifica movimenti e scadenze già registrati.</p>
   </section>
   <section class="card" aria-labelledby="titolo-backup"><h2 id="titolo-backup">Backup</h2>
     <p>I dati restano solo in questo browser: esporta un backup di tanto in tanto.</p>
     <div class="azioni"><button class="button primario" type="button" data-action="esporta">Esporta backup JSON</button><button class="button" type="button" data-action="scegli-backup">Ripristina da backup</button></div>
-    ${archivio ? `<p class="nota-piccola">Il backup comprende anche l’archivio del vecchio Scadenzario: ${archivio.scadenze} scadenze e ${archivio.entratePreviste} entrate previste.</p>` : ''}
+    ${archivio ? `<p class="nota-piccola">Il backup comprende anche l’archivio originale del vecchio Scadenzario (${archivio.scadenze} scadenze, ${archivio.entratePreviste} entrate previste).</p>` : ''}
   </section>
   ${deferredInstallPrompt ? '<section class="card"><h2>Installa</h2><p>Aggiungi Scadenzario alla schermata iniziale per usarlo anche offline.</p><button class="button" type="button" data-action="installa">Installa l’app</button></section>' : ''}
   <section class="card pericolo" aria-labelledby="titolo-reset"><h2 id="titolo-reset">Cancella tutti i dati</h2>
-    <p>Elimina movimenti, categorie e archivio da questo browser. Ti verrà chiesta una doppia conferma.</p>
+    <p>Elimina movimenti, scadenze, saldo e archivio da questo browser. Ti verrà chiesta una doppia conferma.</p>
     <button class="button distruttivo" type="button" data-action="cancella-tutto">Cancella tutti i dati</button>
   </section>
   <p class="nota-piccola centrato">Versione ${escapeHtml(CLIENT_SHELL)}</p>`;
@@ -1005,9 +1474,9 @@ function salvaProfilo() {
 
 // ---- Shell ----------------------------------------------------------------
 function render() {
-  const contenuto = vista === 'report' ? vistaReport() : vista === 'impostazioni' ? vistaImpostazioni() : vistaRegistra();
-  app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}</header>
-  <nav class="schede" aria-label="Viste">${VISTE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${etichetta}</button>`).join('')}</nav>
+  const contenuto = { home: vistaHome, registra: vistaRegistra, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
+  app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
+  <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${etichetta}</button>`).join('')}</nav>
   <main class="contenuto vista-${vista}">${contenuto}</main>`;
   if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();
   focusImporto = false;
@@ -1015,36 +1484,74 @@ function render() {
 function renderFatalError(error) {
   app.innerHTML = `<main class="contenuto"><section class="card"><h1>Non riesco ad aprire i dati</h1><p>${escapeHtml(error.message)}.</p><p>I dati salvati non sono stati modificati.</p><button class="button primario" type="button" data-action="scegli-backup">Ripristina da backup</button></section></main>`;
 }
+function vai(destinazione) {
+  vista = destinazione;
+  focusImporto = destinazione === 'registra';
+  render();
+  window.scrollTo?.(0, 0);
+}
 
 function handleClick(event) {
   const button = event.target.closest?.('[data-action]');
   if (!button) return;
-  const { action, id, tipo, categoria, vista: destinazione, delta } = button.dataset;
+  const { action, id, tipo, categoria, gruppo, chiave, vista: destinazione, delta, mesi } = button.dataset;
   switch (action) {
     case 'vista':
-      if (VISTE.some(([v]) => v === destinazione)) { vista = destinazione; focusImporto = destinazione === 'registra'; render(); }
+      if (VISTE.includes(destinazione)) {
+        if (destinazione !== 'registra' && (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null)) resetBozza();
+        vai(destinazione);
+      }
       break;
     case 'tipo':
-      if (TIPI.includes(tipo)) { bozza.tipo = tipo; focusImporto = !bozza.importo; render(); }
+      if (TIPI.includes(tipo)) { bozza.tipo = tipo; if (!TIPI_RICORRENZA.includes(tipo)) bozza.ripete = 0; focusImporto = !bozza.importo; render(); }
       break;
     case 'categoria':
-      bozza.categoria[bozza.tipo] = categoria; focusImporto = !bozza.importo; render();
+      bozza.categoria[gruppoCategoria(bozza.tipo)] = categoria; focusImporto = !bozza.importo; render();
       break;
-    case 'nuova-categoria': nuovaCategoria(TIPI.includes(tipo) ? tipo : bozza.tipo); break;
+    case 'ripete':
+      bozza.ripete = CADENZE.some(([n]) => n === Number(mesi)) ? Number(mesi) : 0; render();
+      break;
+    case 'prima-pagata': bozza.primaPagata = !bozza.primaPagata; render(); break;
+    case 'nuova-categoria': nuovaCategoria(GRUPPI_CATEGORIE.includes(gruppo) ? gruppo : gruppoCategoria(bozza.tipo)); break;
     case 'rimuovi-categoria':
-      if (TIPI.includes(tipo)) commit(d => rimuoviCategoria(d, tipo, categoria, todayIso()), { messaggio: 'Categoria rimossa.' });
+      if (GRUPPI_CATEGORIE.includes(gruppo)) commit(d => rimuoviCategoria(d, gruppo, categoria, todayIso()), { messaggio: 'Categoria rimossa.' });
       break;
     case 'annulla-modifica': resetBozza(); focusImporto = true; render(); break;
     case 'modifica': apriModifica(id); break;
     case 'elimina': elimina(id); break;
-    case 'ripristina':
-      if (ultimoEliminato) {
-        const m = ultimoEliminato;
-        ultimoEliminato = null;
+    case 'annulla':
+      if (annullaUltima) {
+        const annulla = annullaUltima;
+        annullaUltima = null;
         toastElement.hidden = true;
-        commit(d => aggiungiMovimento(d, m, todayIso()), { messaggio: 'Movimento ripristinato.' });
+        commit(d => annulla(d), { messaggio: 'Operazione annullata.' });
       }
       break;
+    case 'periodo': if (PERIODI.includes(Number(mesi))) { periodo = Number(mesi); render(); } break;
+    case 'pagata': pagata(id, chiave); break;
+    case 'salta': salta(id, chiave); break;
+    case 'correggi-saldo': modificaConto = true; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#saldo')?.focus(); break;
+    case 'annulla-conto': modificaConto = false; contoNegativo = false; render(); break;
+    case 'saldo-negativo': contoNegativo = !contoNegativo; render(); break;
+    case 'accantona':
+      resetBozza({ tieniTipo: false }); bozza.tipo = 'risparmio'; vai('registra');
+      break;
+    case 'nuova-scadenza':
+      resetBozza({ tieniTipo: false }); bozza.ripete = 1; bozza.primaPagata = false; vai('registra');
+      break;
+    case 'modifica-ricorrenza': apriModificaRicorrenza(id); break;
+    case 'termina-ricorrenza': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r && window.confirm(`Terminare «${r.titolo}»? Le scadenze future spariscono; pagamenti e storico restano.`)) {
+        commit(d => terminaRicorrenza(d, id, todayIso()), { messaggio: `Terminata: ${r.titolo}.` });
+      }
+      break;
+    }
+    case 'elimina-ricorrenza': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r) commitAnnullabile(d => eliminaRicorrenza(d, id, todayIso()), d => aggiungiRicorrenza(d, r, todayIso()), `Eliminata: ${r.titolo}.`);
+      break;
+    }
     case 'mese': meseReport = spostaMese(meseReport, Number(delta) < 0 ? -1 : 1); render(); break;
     case 'mese-corrente': meseReport = meseDi(todayIso()); render(); break;
     case 'filtra': filtroCategoria = categoria ? categoria : null; render(); break;
@@ -1069,6 +1576,7 @@ function handleClick(event) {
 function handleSubmit(event) {
   event.preventDefault();
   if (event.target.id === 'form-movimento') salvaMovimento();
+  else if (event.target.id === 'form-conto') salvaConto();
   else if (event.target.id === 'form-profilo') salvaProfilo();
 }
 function handleInput(event) {
@@ -1076,6 +1584,7 @@ function handleInput(event) {
   if (id === 'importo') bozza.importo = event.target.value;
   else if (id === 'data') bozza.data = event.target.value || null;
   else if (id === 'nota') bozza.nota = event.target.value;
+  else if (id === 'fine') bozza.fine = event.target.value;
 }
 
 function showUpdateReady(registration = updateRegistration) {

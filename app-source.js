@@ -1,6 +1,6 @@
-import { SCHEMA_MOVIMENTI, TIPI, ETICHETTE_TIPO, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio } from './movimenti.js';
+import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale } from './movimenti.js';
 
-// Interfaccia a tre viste: Registra, Report, Impostazioni.
+// Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
 
 // Il bootstrap della shell sostituisce il body, non i metadati in head.
@@ -17,13 +17,14 @@ function syncThemeColorMetadata() {
 }
 syncThemeColorMetadata();
 
-const STORAGE_KEY = 'scadenzario.pwa.v4';
-// Le chiavi precedenti restano intatte dopo la migrazione: servono per il rollback.
-const LEGACY_KEYS = ['scadenzario.pwa.v3', 'scadenzario.pwa.v1'];
-// Stesso lock della versione precedente: migrazione e vecchie schede aperte restano serializzate.
+const STORAGE_KEY = 'scadenzario.pwa.v5';
+// Le chiavi precedenti restano intatte dopo la conversione: servono per il rollback.
+const LEGACY_KEYS = ['scadenzario.pwa.v4', 'scadenzario.pwa.v3', 'scadenzario.pwa.v1'];
+// Stesso lock delle versioni precedenti: conversione e vecchie schede aperte restano serializzate.
 const STORAGE_LOCK = 'scadenzario.pwa.v3.writer';
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
-const VISTE = [['registra', 'Registra'], ['report', 'Report'], ['impostazioni', 'Impostazioni']];
+const SCHEDE = [['home', 'Home'], ['registra', 'Registra'], ['scadenze', 'Scadenze'], ['report', 'Report']];
+const VISTE = [...SCHEDE.map(([v]) => v), 'impostazioni'];
 const LIMITE_BACKUP = 5 * 1024 * 1024;
 
 let dati = datiVuoti();
@@ -31,18 +32,21 @@ let storageBaseline = null;
 let storageRevision = 0;
 let insideStorageLock = 0;
 let storageBlocked = false;
-let vista = 'registra';
+let vista = 'home';
+let periodo = 3;
 let meseReport = meseDi(todayIso());
 let filtroCategoria = null;
-let ultimoEliminato = null;
+let modificaConto = false;
+let contoNegativo = false;
+let annullaUltima = null;
 let salvataggioInCorso = false;
-let focusImporto = true;
+let focusImporto = false;
 let importSession = 0;
 let updateRegistration = null;
 let reloadApproved = false;
 let deferredInstallPrompt = null;
 let toastTimer = null;
-const bozza = { tipo: 'spesa', categoria: { spesa: null, risparmio: null, entrata: null }, importo: '', data: null, nota: '', modificaId: null };
+const bozza = nuovaBozza();
 
 const app = document.querySelector('#app');
 const backupFileInput = document.querySelector('#backup-file');
@@ -70,10 +74,21 @@ function escapeHtml(value) {
 }
 const formatoPercento = new Intl.NumberFormat('it-IT', { style: 'percent', maximumFractionDigits: 0 });
 const formatoGiorno = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-function dataBreve(iso) { return formatoGiorno.format(new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))))); }
+const formatoGiornoAnno = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const utc = iso => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))));
+function dataBreve(iso) { return (iso.slice(0, 4) === todayIso().slice(0, 4) ? formatoGiorno : formatoGiornoAnno).format(utc(iso)); }
 function nuovoId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
   return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+function nuovaBozza() {
+  return { tipo: 'spesa', categoria: { spesa: null, entrata: null, risparmio: null }, importo: '', data: null, nota: '', fine: '',
+    ripete: 0, primaPagata: true, modificaId: null, modificaRicorrenzaId: null };
+}
+function resetBozza({ tieniTipo = true } = {}) {
+  const { tipo, categoria } = bozza;
+  Object.assign(bozza, nuovaBozza());
+  if (tieniTipo) Object.assign(bozza, { tipo, categoria });
 }
 
 function showToast(message, isError = false, azione = null) {
@@ -155,6 +170,10 @@ function commit(cambia, { messaggio = null, azione = null, dopo = () => {}, erro
     if (messaggio) showToast(messaggio, false, azione);
   });
 }
+// Operazione annullabile dal toast: annulla(dati) riporta i dati come prima.
+function commitAnnullabile(cambia, annulla, messaggio, dopo = () => {}) {
+  return commit(cambia, { messaggio, azione: { action: 'annulla', label: 'Annulla' }, dopo: () => { annullaUltima = annulla; dopo(); } });
+}
 function loadSavedState() {
   const current = localStorage.getItem(STORAGE_KEY);
   storageBaseline = current;
@@ -171,21 +190,21 @@ function loadSavedState() {
     const raw = localStorage.getItem(key);
     if (raw === null) continue;
     const parsed = JSON.parse(raw);
-    if (![1, 2, 3].includes(parsed?.schemaVersion)) throw new Error('Dati della versione precedente non riconosciuti. Nessun dato è stato modificato');
-    const migrati = migraDati(parsed, todayIso());
-    dati = migrati;
+    if (![1, 2, 3, 4].includes(parsed?.schemaVersion)) throw new Error('Dati della versione precedente non riconosciuti. Nessun dato è stato modificato');
+    const convertiti = migraDati(parsed, todayIso());
+    dati = convertiti;
     const esito = withStorageLock(() => {
       if (localStorage.getItem(STORAGE_KEY) !== null) {
         showStorageProblem('Un’altra scheda ha già convertito i dati. Ricarica la pagina: nulla è stato sovrascritto.');
         return false;
       }
-      try { dati = migrati; persist(); return true; }
+      try { dati = convertiti; persist(); return true; }
       catch (error) { showStorageProblem(`Conversione non salvata: ${error.message}. I dati precedenti sono intatti.`); return false; }
     });
     afterSave(esito, ok => {
       if (!ok) return;
       render();
-      showToast(`Dati precedenti convertiti: ${migrati.movimenti.length} movimenti. Scadenze e previsioni restano nel backup.`);
+      showToast(`Dati precedenti convertiti: ${convertiti.movimenti.length} movimenti e ${convertiti.ricorrenze.length} scadenze.`);
     });
     return;
   }
@@ -220,12 +239,11 @@ async function restoreBackup(file) {
     if (parsed?.conflictDraft === true) throw new Error('è una copia di conflitto: confrontala a mano, non può sostituire i dati.');
     if (parsed?.app !== 'Scadenzario') throw new Error('non è un backup Scadenzario.');
     const nuovi = migraDati(parsed, todayIso());
-    const archivio = riepilogoArchivio(nuovi.archivioV3);
-    if (!window.confirm(`Il backup contiene ${nuovi.movimenti.length} movimenti${archivio ? ` e l’archivio di ${archivio.scadenze} scadenze` : ''}. Sostituire tutti i dati di questo browser?`)) return;
+    if (!window.confirm(`Il backup contiene ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze. Sostituire tutti i dati di questo browser?`)) return;
     await commit(() => nuovi, {
       messaggio: 'Backup ripristinato.',
       guardia: () => session === importSession && storageBaseline === expected,
-      dopo: () => { resetBozza(); vista = 'report'; meseReport = meseDi(todayIso()); filtroCategoria = null; },
+      dopo: () => { resetBozza({ tieniTipo: false }); vista = 'home'; meseReport = meseDi(todayIso()); filtroCategoria = null; annullaUltima = null; },
     });
   } catch (error) {
     if (session === importSession) showToast(`Backup non importato: ${error.message}`, true);
@@ -234,7 +252,7 @@ async function restoreBackup(file) {
   }
 }
 function cancellaTutto() {
-  if (!window.confirm('Cancellare tutti i movimenti, le categorie e l’archivio da questo browser? Esporta prima un backup se ti serve.')) return;
+  if (!window.confirm('Cancellare tutti i movimenti, le scadenze, il saldo e l’archivio da questo browser? Esporta prima un backup se ti serve.')) return;
   if (window.prompt('Per confermare scrivi CANCELLA') !== 'CANCELLA') { showToast('Cancellazione annullata: nessun dato è stato eliminato.'); return; }
   const esito = withStorageLock(() => {
     const precedenti = dati;
@@ -248,103 +266,258 @@ function cancellaTutto() {
   });
   afterSave(esito, ok => {
     if (!ok) return;
-    resetBozza(); vista = 'registra'; focusImporto = true; render(); showToast('Tutti i dati sono stati cancellati.');
+    resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; render(); showToast('Tutti i dati sono stati cancellati.');
   });
 }
 
 // ---- Registra -------------------------------------------------------------
-function resetBozza() {
-  bozza.importo = ''; bozza.data = null; bozza.nota = ''; bozza.modificaId = null;
-}
 function categoriaScelta(tipo) {
-  const elenco = dati.categorie[tipo];
-  const scelta = bozza.categoria[tipo];
-  if (scelta && (elenco.includes(scelta) || bozza.modificaId !== null)) return scelta;
+  const gruppo = gruppoCategoria(tipo), elenco = dati.categorie[gruppo];
+  const scelta = bozza.categoria[gruppo];
+  if (scelta && (elenco.includes(scelta) || bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null)) return scelta;
   return elenco[0];
 }
 function valoreCampo(selector) { return String(document.querySelector(selector)?.value ?? ''); }
-function erroreForm(message) {
-  const node = document.querySelector('#errore-movimento');
+function erroreForm(message, selector = '#errore-movimento', fuoco = '#importo') {
+  const node = document.querySelector(selector);
   if (node) node.textContent = message;
-  document.querySelector('#importo')?.focus();
+  document.querySelector(fuoco)?.focus();
+}
+function dopoSalvataggio(tipo, categoria) {
+  return () => { resetBozza(); bozza.tipo = tipo; bozza.categoria[gruppoCategoria(tipo)] = categoria; vista = 'registra'; focusImporto = true; };
 }
 function salvaMovimento() {
   if (salvataggioInCorso) return;
   const cents = leggiImporto(valoreCampo('#importo'));
   if (cents === null) { erroreForm('Inserisci un importo maggiore di zero, ad esempio 12,50.'); return; }
-  const tipo = bozza.tipo, categoria = categoriaScelta(tipo);
-  const nota = valoreCampo('#nota').trim();
-  const modifica = bozza.modificaId !== null;
-  const movimento = { id: modifica ? bozza.modificaId : nuovoId(), tipo, importoCents: cents, categoria, data: valoreCampo('#data') || todayIso() };
-  if (nota) movimento.nota = nota;
+  const oggi = todayIso(), tipo = bozza.tipo, categoria = categoriaScelta(tipo);
+  const nota = valoreCampo('#nota').trim(), data = valoreCampo('#data') || oggi;
+  let cambia, messaggio;
+  if (bozza.modificaRicorrenzaId !== null) {
+    const id = bozza.modificaRicorrenzaId;
+    cambia = d => modificaRicorrenza(d, id, { titolo: nota || categoria, importoCents: cents, categoria, fine: valoreCampo('#fine') || null }, oggi);
+    messaggio = `Scadenza aggiornata: ${nota || categoria} ${euro(cents)}`;
+  } else if (bozza.modificaId !== null) {
+    const movimento = { id: bozza.modificaId, tipo, importoCents: cents, categoria, data };
+    if (nota) movimento.nota = nota;
+    cambia = d => modificaMovimento(d, movimento, oggi);
+    messaggio = `Aggiornato: ${ETICHETTE_TIPO[tipo]} ${euro(cents)}`;
+  } else if (TIPI_RICORRENZA.includes(tipo) && (bozza.ripete > 0 || data > oggi)) {
+    // Ricorrente, oppure una tantum futura: diventa una scadenza programmata, non un movimento.
+    const ricorrenza = { id: nuovoId(), tipo, titolo: nota || categoria, importoCents: cents, categoria, inizio: data, ogniMesi: bozza.ripete, fine: bozza.ripete > 0 ? valoreCampo('#fine') || null : null, saltate: [] };
+    const pagaSubito = bozza.ripete > 0 && bozza.primaPagata && data <= oggi;
+    const idPagamento = nuovoId();
+    cambia = d => {
+      const conRicorrenza = aggiungiRicorrenza(d, ricorrenza, oggi);
+      return pagaSubito ? aggiungiMovimento(conRicorrenza, pagamentoDaScadenza(conRicorrenza, ricorrenza.id, data, oggi, idPagamento), oggi) : conRicorrenza;
+    };
+    messaggio = bozza.ripete > 0 ? `Scadenza creata: ${ricorrenza.titolo} ${euro(cents)}, ${etichettaCadenza(bozza.ripete).toLowerCase()}` : `Programmata per il ${dataBreve(data)}: ${ricorrenza.titolo} ${euro(cents)}`;
+  } else {
+    if (data > oggi) { erroreForm('Accantonamenti e prelievi non possono avere una data futura.', '#errore-movimento', '#data'); return; }
+    const movimento = { id: nuovoId(), tipo, importoCents: cents, categoria, data };
+    if (nota) movimento.nota = nota;
+    cambia = d => aggiungiMovimento(d, movimento, oggi);
+    messaggio = `Salvato: ${ETICHETTE_TIPO[tipo]} ${euro(cents)} · ${categoria}`;
+  }
   salvataggioInCorso = true;
-  const esito = commit(d => (modifica ? modificaMovimento : aggiungiMovimento)(d, movimento, todayIso()), {
-    messaggio: `${modifica ? 'Aggiornato' : 'Salvato'}: ${ETICHETTE_TIPO[tipo]} ${euro(cents)} · ${categoria}`,
-    dopo: () => { resetBozza(); bozza.categoria[tipo] = categoria; vista = 'registra'; focusImporto = true; },
-    errore: erroreForm,
-  });
+  const esito = commit(cambia, { messaggio, dopo: dopoSalvataggio(tipo, categoria), errore: erroreForm });
   afterSave(esito, () => { salvataggioInCorso = false; });
 }
 function apriModifica(id) {
   const m = dati.movimenti.find(x => x.id === id);
   if (!m) return;
+  resetBozza({ tieniTipo: false });
   Object.assign(bozza, { tipo: m.tipo, importo: importoPerCampo(m.importoCents), data: m.data, nota: m.nota ?? '', modificaId: m.id });
-  bozza.categoria[m.tipo] = m.categoria;
-  vista = 'registra';
-  focusImporto = true;
+  bozza.categoria[gruppoCategoria(m.tipo)] = m.categoria;
+  vista = 'registra'; focusImporto = true;
+  render();
+  window.scrollTo?.(0, 0);
+}
+function apriModificaRicorrenza(id) {
+  const r = dati.ricorrenze.find(x => x.id === id);
+  if (!r) return;
+  resetBozza({ tieniTipo: false });
+  Object.assign(bozza, { tipo: r.tipo, importo: importoPerCampo(r.importoCents), data: r.inizio, nota: r.titolo, fine: r.fine ?? '', ripete: r.ogniMesi, modificaRicorrenzaId: r.id });
+  bozza.categoria[r.tipo] = r.categoria;
+  vista = 'registra'; focusImporto = true;
   render();
   window.scrollTo?.(0, 0);
 }
 function elimina(id) {
   const m = dati.movimenti.find(x => x.id === id);
   if (!m) return;
-  commit(d => eliminaMovimento(d, id, todayIso()), {
-    messaggio: `Eliminato: ${ETICHETTE_TIPO[m.tipo]} ${euro(m.importoCents)}`,
-    azione: { action: 'ripristina', label: 'Annulla' },
-    dopo: () => { ultimoEliminato = m; if (bozza.modificaId === id) resetBozza(); },
-  });
+  commitAnnullabile(d => eliminaMovimento(d, id, todayIso()), d => aggiungiMovimento(d, m, todayIso()),
+    `Eliminato: ${ETICHETTE_TIPO[m.tipo]} ${euro(m.importoCents)}`, () => { if (bozza.modificaId === id) resetBozza(); });
 }
-function nuovaCategoria(tipo) {
-  const nome = window.prompt(`Nome della nuova categoria (${ETICHETTE_TIPO[tipo].toLowerCase()})`);
+function nuovaCategoria(gruppo) {
+  const etichette = { spesa: 'spese', entrata: 'entrate', risparmio: 'fondi di accantonamento' };
+  const nome = window.prompt(`Nome della nuova categoria (${etichette[gruppo]})`);
   if (nome === null || !nome.trim()) return;
-  commit(d => aggiungiCategoria(d, tipo, nome, todayIso()), {
+  commit(d => aggiungiCategoria(d, gruppo, nome, todayIso()), {
     messaggio: 'Categoria aggiunta.',
-    dopo: () => { bozza.categoria[tipo] = nome.trim().replace(/\s+/g, ' '); },
+    dopo: () => { bozza.categoria[gruppo] = nome.trim().replace(/\s+/g, ' '); },
   });
 }
 
+const segnoTipo = { spesa: '−', entrata: '+', risparmio: '−', prelievo: '+' };
 function listaMovimenti(elenco, vuoto) {
   if (!elenco.length) return `<p class="vuoto">${escapeHtml(vuoto)}</p>`;
-  const segno = { spesa: '−', entrata: '+', risparmio: '' };
-  return `<ul class="movimenti">${elenco.map(m => `<li class="movimento">
-    <button type="button" class="mov-apri" data-action="modifica" data-id="${escapeHtml(m.id)}" aria-label="Modifica: ${escapeHtml(ETICHETTE_TIPO[m.tipo])} ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">
-      <span class="mov-testo"><span class="mov-cat">${escapeHtml(m.categoria)}</span><span class="mov-dettaglio">${escapeHtml(dataBreve(m.data))}${m.tipo !== 'spesa' ? ` · ${escapeHtml(ETICHETTE_TIPO[m.tipo])}` : ''}${m.nota ? ` · ${escapeHtml(m.nota)}` : ''}</span></span>
-      <strong class="mov-importo mov-${escapeHtml(m.tipo)}">${segno[m.tipo]}${escapeHtml(euro(m.importoCents))}</strong>
+  return `<ul class="righe">${elenco.map(m => `<li class="riga">
+    <button type="button" class="riga-apri" data-action="modifica" data-id="${escapeHtml(m.id)}" aria-label="Modifica: ${escapeHtml(ETICHETTE_TIPO[m.tipo])} ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">
+      <span class="riga-testo"><span class="riga-titolo">${escapeHtml(m.categoria)}</span><span class="riga-dettaglio">${escapeHtml(dataBreve(m.data))}${m.tipo !== 'spesa' ? ` · ${escapeHtml(ETICHETTE_TIPO[m.tipo])}` : ''}${m.nota ? ` · ${escapeHtml(m.nota)}` : ''}</span></span>
+      <strong class="importo-${escapeHtml(m.tipo)}">${segnoTipo[m.tipo]}${escapeHtml(euro(m.importoCents))}</strong>
     </button>
-    <button type="button" class="icon-button mov-elimina" data-action="elimina" data-id="${escapeHtml(m.id)}" aria-label="Elimina ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">×</button>
+    <button type="button" class="icon-button riga-elimina" data-action="elimina" data-id="${escapeHtml(m.id)}" aria-label="Elimina ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">×</button>
   </li>`).join('')}</ul>`;
 }
-
+function chips(gruppo, scelta) {
+  const elenco = dati.categorie[gruppo].includes(scelta) ? dati.categorie[gruppo] : [...dati.categorie[gruppo], scelta];
+  return `${elenco.map(c => `<button type="button" class="chip" data-action="categoria" data-categoria="${escapeHtml(c)}" aria-pressed="${c === scelta}">${escapeHtml(c)}</button>`).join('')}<button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-gruppo="${gruppo}">+ Nuova</button>`;
+}
 function vistaRegistra() {
   const oggi = todayIso(), mese = meseDi(oggi);
-  const tipo = bozza.tipo, scelta = categoriaScelta(tipo);
-  const categorie = dati.categorie[tipo].includes(scelta) ? dati.categorie[tipo] : [...dati.categorie[tipo], scelta];
-  const inModifica = bozza.modificaId !== null;
-  const recenti = movimentiDelMese(dati.movimenti, mese).slice(0, 10);
-  return `<h1 class="visually-hidden">Registra un movimento</h1>
+  const { tipo } = bozza, gruppo = gruppoCategoria(tipo), scelta = categoriaScelta(tipo);
+  const inModifica = bozza.modificaId !== null, inModificaRicorrenza = bozza.modificaRicorrenzaId !== null;
+  const ricorrente = TIPI_RICORRENZA.includes(tipo) && !inModifica && (bozza.ripete > 0 || inModificaRicorrenza);
+  const fondo = tipo === 'risparmio' || tipo === 'prelievo';
+  const titolo = inModificaRicorrenza ? 'Modifica scadenza' : inModifica ? 'Modifica movimento' : 'Registra';
+  const toggle = inModifica || inModificaRicorrenza ? `<p class="tipo-fisso">${escapeHtml(ETICHETTE_TIPO[tipo])}</p>`
+    : `<div class="tipo-toggle" role="group" aria-label="Tipo di movimento">${[['spesa', 'Spesa'], ['entrata', 'Entrata'], ['risparmio', 'Accantona']].map(([t, etichetta]) => `<button type="button" class="tipo tipo-${t}" data-action="tipo" data-tipo="${t}" aria-pressed="${t === tipo || t === 'risparmio' && fondo}">${etichetta}</button>`).join('')}</div>
+      ${fondo ? `<div class="chips" role="group" aria-label="Verso del fondo"><button type="button" class="chip" data-action="tipo" data-tipo="risparmio" aria-pressed="${tipo === 'risparmio'}">Versa nel fondo</button><button type="button" class="chip" data-action="tipo" data-tipo="prelievo" aria-pressed="${tipo === 'prelievo'}">Preleva dal fondo</button></div>` : ''}`;
+  const ripetizione = TIPI_RICORRENZA.includes(tipo) && !inModifica && !inModificaRicorrenza
+    ? `<fieldset class="chips"><legend>Si ripete</legend>${CADENZE.map(([n, etichetta]) => `<button type="button" class="chip" data-action="ripete" data-mesi="${n}" aria-pressed="${n === bozza.ripete}">${etichetta}</button>`).join('')}</fieldset>`
+    : inModificaRicorrenza ? `<p class="nota-piccola">${escapeHtml(etichettaCadenza(bozza.ripete))} dal ${escapeHtml(dataBreve(bozza.data))}. Per cambiare data o cadenza, termina questa scadenza e creane una nuova.</p>` : '';
+  return `<h1 class="${inModifica || inModificaRicorrenza ? '' : 'visually-hidden'}">${titolo}</h1>
   <form id="form-movimento" class="card registra" novalidate autocomplete="off">
-    <div class="tipo-toggle" role="group" aria-label="Tipo di movimento">${TIPI.map(t => `<button type="button" class="tipo tipo-${t}" data-action="tipo" data-tipo="${t}" aria-pressed="${t === tipo}">${ETICHETTE_TIPO[t]}</button>`).join('')}</div>
+    ${toggle}
     <label class="campo-importo" for="importo"><span>Importo in €</span>
       <input id="importo" name="importo" inputmode="decimal" enterkeyhint="done" placeholder="0,00" value="${escapeHtml(bozza.importo)}" aria-describedby="errore-movimento" required></label>
-    <fieldset class="chips"><legend>Categoria</legend>${categorie.map(c => `<button type="button" class="chip" data-action="categoria" data-categoria="${escapeHtml(c)}" aria-pressed="${c === scelta}">${escapeHtml(c)}</button>`).join('')}<button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-tipo="${tipo}">+ Nuova</button></fieldset>
+    <fieldset class="chips"><legend>${fondo ? 'Fondo' : 'Categoria'}</legend>${chips(gruppo, scelta)}</fieldset>
+    ${ripetizione}
     <div class="riga-campi">
-      <label class="campo" for="data"><span>Data</span><input id="data" name="data" type="date" value="${escapeHtml(bozza.data ?? oggi)}" required></label>
-      <label class="campo" for="nota"><span>Nota (facoltativa)</span><input id="nota" name="nota" maxlength="200" enterkeyhint="done" value="${escapeHtml(bozza.nota)}"></label>
+      ${inModificaRicorrenza ? '' : `<label class="campo" for="data"><span>${ricorrente ? 'Prima scadenza' : 'Data'}</span><input id="data" name="data" type="date" value="${escapeHtml(bozza.data ?? oggi)}" required></label>`}
+      <label class="campo" for="nota"><span>${ricorrente ? 'Nome (es. Netflix, affitto)' : 'Nota (facoltativa)'}</span><input id="nota" name="nota" maxlength="${ricorrente ? 100 : 200}" enterkeyhint="done" value="${escapeHtml(bozza.nota)}"></label>
+      ${ricorrente ? `<label class="campo" for="fine"><span>Ultima scadenza (facoltativa)</span><input id="fine" name="fine" type="date" value="${escapeHtml(bozza.fine)}"></label>` : ''}
     </div>
+    ${ricorrente && !inModificaRicorrenza ? `<button type="button" class="chip chip-larga" data-action="prima-pagata" aria-pressed="${bozza.primaPagata}">${tipo === 'entrata' ? 'Prima entrata già incassata' : 'Prima scadenza già pagata'} (se la data è oggi o passata)</button>` : ''}
+    ${!ricorrente && TIPI_RICORRENZA.includes(tipo) && !inModifica ? '<p class="nota-piccola">Con una data futura diventa una scadenza programmata.</p>' : ''}
     <p class="errore" id="errore-movimento" role="alert"></p>
-    <div class="azioni"><button class="button primario" type="submit">${inModifica ? 'Aggiorna movimento' : 'Salva'}</button>${inModifica ? '<button class="button" type="button" data-action="annulla-modifica">Annulla modifica</button>' : ''}</div>
+    <div class="azioni"><button class="button primario" type="submit">${inModifica || inModificaRicorrenza ? 'Salva modifiche' : 'Salva'}</button>${inModifica || inModificaRicorrenza ? '<button class="button" type="button" data-action="annulla-modifica">Annulla modifica</button>' : ''}</div>
   </form>
-  <section class="card" aria-labelledby="titolo-recenti"><h2 id="titolo-recenti">Ultimi movimenti · ${escapeHtml(nomeMese(mese))}</h2>${listaMovimenti(recenti, 'Nessun movimento questo mese.')}</section>`;
+  <section class="card" aria-labelledby="titolo-recenti"><h2 id="titolo-recenti">Ultimi movimenti · ${escapeHtml(nomeMese(mese))}</h2>${listaMovimenti(movimentiDelMese(dati.movimenti, mese).slice(0, 10), 'Nessun movimento questo mese.')}</section>`;
+}
+
+// ---- Home -----------------------------------------------------------------
+function formConto(oggi) {
+  const attuale = saldoAttuale(dati);
+  const valore = attuale === null ? '' : importoPerCampo(Math.abs(attuale));
+  return `<form id="form-conto" class="form-conto" novalidate autocomplete="off">
+    <div class="riga-campi">
+      <label class="campo" for="saldo"><span>Saldo del conto oggi (€)</span><input id="saldo" inputmode="decimal" placeholder="es. 1.250,00" value="${escapeHtml(valore)}" aria-describedby="errore-conto" required></label>
+      <label class="campo" for="soglia"><span>Soglia minima da non superare (€)</span><input id="soglia" inputmode="decimal" placeholder="0" value="${dati.conto?.sogliaCents ? escapeHtml(importoPerCampo(dati.conto.sogliaCents)) : ''}"></label>
+    </div>
+    <button type="button" class="chip" data-action="saldo-negativo" aria-pressed="${contoNegativo}">Conto in rosso (saldo negativo)</button>
+    <input id="saldo-data" type="hidden" value="${escapeHtml(oggi)}">
+    <p class="errore" id="errore-conto" role="alert"></p>
+    <div class="azioni"><button class="button primario" type="submit">Salva saldo</button>${dati.conto ? '<button class="button" type="button" data-action="annulla-conto">Annulla</button>' : ''}</div>
+  </form>`;
+}
+function salvaConto() {
+  const oggi = todayIso();
+  let saldo = leggiImportoConSegno(valoreCampo('#saldo'));
+  if (saldo === null) { erroreForm('Inserisci il saldo del conto, ad esempio 1.250,00.', '#errore-conto', '#saldo'); return; }
+  if (contoNegativo && saldo !== 0) saldo = -Math.abs(saldo);
+  const testoSoglia = valoreCampo('#soglia').trim();
+  const soglia = testoSoglia === '' || leggiImportoConSegno(testoSoglia) === 0 ? 0 : leggiImporto(testoSoglia);
+  if (soglia === null) { erroreForm('Soglia minima non valida: lascia vuoto o inserisci un importo.', '#errore-conto', '#soglia'); return; }
+  commit(d => impostaConto(d, { saldoCents: saldo, data: oggi, sogliaCents: soglia }, oggi), {
+    messaggio: `Saldo impostato: ${euro(saldo)} al ${dataBreve(oggi)}.`,
+    dopo: () => { modificaConto = false; contoNegativo = false; },
+    errore: m => erroreForm(m, '#errore-conto', '#saldo'),
+  });
+}
+function righeScadenze(elenco) {
+  return `<ul class="righe">${elenco.map(s => `<li class="riga riga-scadenza${s.scaduta ? ' scaduta' : ''}">
+    <span class="riga-data">${escapeHtml(dataBreve(s.data))}</span>
+    <span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span><span class="riga-dettaglio">${s.scaduta ? 'Scaduta · ' : ''}${escapeHtml(s.categoria)}${s.ricorrente ? ' · ricorrente' : ''}</span></span>
+    <strong class="importo-${escapeHtml(s.tipo)}">${segnoTipo[s.tipo]}${escapeHtml(euro(s.importoCents))}</strong>
+    <span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button><button type="button" class="button piccolo" data-action="salta" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="Salta: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">Salta</button></span>
+  </li>`).join('')}</ul>`;
+}
+function vistaHome() {
+  const oggi = todayIso(), q = quadro(dati, oggi, periodo);
+  const fine = dataBreve(q.fine);
+  const scadute = q.scadenze.filter(s => s.scaduta), future = q.scadenze.filter(s => !s.scaduta);
+  let saldo;
+  if (!dati.conto || modificaConto) {
+    saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">${dati.conto ? 'Correggi il saldo' : 'Saldo del conto'}</h1>
+      <p class="nota-piccola">${dati.conto ? 'Inserisci il saldo che vedi oggi in banca: i movimenti già registrati oggi sono considerati inclusi.' : 'Inserisci una volta il saldo attuale del conto: da qui l’app lo aggiorna con entrate, uscite e accantonamenti.'}</p>${formConto(oggi)}</section>`;
+  } else {
+    const avviso = q.sottoSogliaData ? `<p class="avviso-riga" role="note"><strong>Attenzione:</strong> il saldo previsto scende sotto la soglia di ${escapeHtml(euro(q.sogliaCents))} il ${escapeHtml(dataBreve(q.sottoSogliaData))}.</p>` : '';
+    saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo">
+      <h1 id="titolo-saldo" class="etichetta">Saldo disponibile</h1>
+      <p class="saldo-grande${q.saldoCents < 0 ? ' negativo' : ''}">${escapeHtml(euro(q.saldoCents))}</p>
+      <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati. <button class="text-button" type="button" data-action="correggi-saldo">Correggi saldo</button></p>
+      <div class="cifre">
+        <div><span>Puoi accantonare</span><strong class="evidenza">${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${escapeHtml(fine)}</small></div>
+        <div><span>Saldo previsto al ${escapeHtml(fine)}</span><strong class="${q.saldoFineCents < 0 ? 'negativo' : ''}">${escapeHtml(euro(q.saldoFineCents))}</strong><small>punto più basso ${escapeHtml(euro(q.minimoCents))} il ${escapeHtml(dataBreve(q.minimoData))}</small></div>
+        <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
+      </div>
+      ${avviso}
+      ${q.accantonabileCents > 0 ? '<div class="azioni"><button class="button" type="button" data-action="accantona">Accantona una quota</button></div>' : ''}
+    </section>`;
+  }
+  return `${saldo}
+  <section class="card" aria-labelledby="titolo-scadenze">
+    <div class="intestazione"><h2 id="titolo-scadenze">Scadenze fino al ${escapeHtml(fine)}</h2>
+      <div class="chips periodo" role="group" aria-label="Periodo">${PERIODI.map(n => `<button type="button" class="chip" data-action="periodo" data-mesi="${n}" aria-pressed="${n === periodo}">${n === 12 ? '1 anno' : `${n} ${n === 1 ? 'mese' : 'mesi'}`}</button>`).join('')}</div>
+    </div>
+    <p class="totali">Uscite programmate <strong class="importo-spesa">${escapeHtml(euro(q.usciteCents))}</strong> · Entrate previste <strong class="importo-entrata">${escapeHtml(euro(q.entrateCents))}</strong></p>
+    ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}<h3>In arrivo</h3>` : ''}
+    ${future.length ? righeScadenze(future) : `<p class="vuoto">Nessuna scadenza in arrivo in questo periodo.</p>`}
+    <div class="azioni"><button class="button" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button></div>
+  </section>`;
+}
+function pagata(serieId, chiave) {
+  const oggi = todayIso(), id = nuovoId();
+  const r = dati.ricorrenze.find(x => x.id === serieId);
+  if (!r) return;
+  const pagamento = pagamentoDaScadenza(dati, serieId, chiave, oggi, id);
+  commitAnnullabile(d => aggiungiMovimento(d, pagamento, oggi), d => eliminaMovimento(d, id, todayIso()),
+    `${r.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${r.titolo} ${euro(pagamento.importoCents)} il ${dataBreve(pagamento.data)}. Importo o data diversi? Tocca il movimento per correggerlo.`);
+}
+function salta(serieId, chiave) {
+  const r = dati.ricorrenze.find(x => x.id === serieId);
+  if (!r) return;
+  commitAnnullabile(d => saltaScadenza(d, serieId, chiave, todayIso()), d => ripristinaScadenza(d, serieId, chiave, todayIso()),
+    `Saltata: ${r.titolo} del ${dataBreve(chiave)}.`);
+}
+
+// ---- Scadenze -------------------------------------------------------------
+function vistaScadenze() {
+  const oggi = todayIso(), costi = costoMensile(dati, oggi);
+  const aperteOggi = new Set(scadenzeAperte(dati, oggi, oggi).map(s => s.serieId));
+  const righe = dati.ricorrenze.map(r => ({ r, prossima: prossimaData(dati, r, oggi), arretrata: aperteOggi.has(r.id), pagamenti: dati.movimenti.some(m => m.serieId === r.id) }));
+  const attive = righe.filter(x => x.prossima !== null || x.arretrata).sort((a, b) => (a.prossima ?? oggi).localeCompare(b.prossima ?? oggi));
+  const concluse = righe.filter(x => x.prossima === null && !x.arretrata);
+  const riga = ({ r, prossima, arretrata, pagamenti }) => `<li class="riga riga-ricorrenza">
+    <span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span>
+      <span class="riga-dettaglio">${escapeHtml(r.categoria)} · ${escapeHtml(etichettaCadenza(r.ogniMesi))}${prossima ? ` · prossima ${escapeHtml(dataBreve(prossima))}` : ''}${arretrata ? ' · da confermare' : ''}${r.fine ? ` · fino al ${escapeHtml(dataBreve(r.fine))}` : ''}</span></span>
+    <strong class="importo-${escapeHtml(r.tipo)}">${segnoTipo[r.tipo]}${escapeHtml(euro(r.importoCents))}</strong>
+    <span class="riga-azioni"><button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button>${r.inizio <= oggi || pagamenti
+      ? `${prossima ? `<button type="button" class="button piccolo" data-action="termina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Termina ${escapeHtml(r.titolo)}">Termina</button>` : ''}`
+      : `<button type="button" class="button piccolo" data-action="elimina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Elimina ${escapeHtml(r.titolo)}">Elimina</button>`}</span>
+  </li>`;
+  return `<h1>Scadenze e abbonamenti</h1>
+  <section class="card cifre" aria-label="Costo medio mensile">
+    <div><span>Uscite ricorrenti</span><strong class="importo-spesa">${escapeHtml(euro(costi.usciteCents))}</strong><small>in media al mese</small></div>
+    <div><span>Entrate ricorrenti</span><strong class="importo-entrata">${escapeHtml(euro(costi.entrateCents))}</strong><small>in media al mese</small></div>
+  </section>
+  <section class="card" aria-labelledby="titolo-attive"><h2 id="titolo-attive">Attive (${attive.length})</h2>
+    ${attive.length ? `<ul class="righe">${attive.map(riga).join('')}</ul>` : '<p class="vuoto">Nessuna scadenza attiva.</p>'}
+    <div class="azioni"><button class="button primario" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button></div>
+  </section>
+  ${concluse.length ? `<details class="card"><summary>Concluse (${concluse.length})</summary><ul class="righe">${concluse.map(riga).join('')}</ul></details>` : ''}`;
 }
 
 // ---- Report ---------------------------------------------------------------
@@ -356,18 +529,18 @@ function barreCategorie(r) {
     <div class="barra-traccia" aria-hidden="true"><div class="barra" style="width:${Math.max(1, c.cents / massimo * 100).toFixed(1)}%"></div></div>
   </li>`).join('')}</ul>`;
 }
-// Barra con estremo arrotondato sul dato e base piatta sullo zero.
 const arrotonda = v => Math.round(v * 10) / 10;
+// Barra con estremo arrotondato sul dato e base piatta sullo zero.
 function percorsoBarra(x0, w0, a, b) {
   const x = arrotonda(x0), w = arrotonda(w0), y0 = arrotonda(a), y1 = arrotonda(b);
   const h = Math.abs(y1 - y0);
   if (h < 0.5) return '';
-  const r = Math.min(4, h, w / 2), su = y1 < y0, dir = su ? 1 : -1;
+  const r = Math.min(4, h, w / 2), dir = y1 < y0 ? 1 : -1;
   return `M${x},${y0}V${arrotonda(y1 + dir * r)}Q${x},${y1} ${arrotonda(x + r)},${y1}H${arrotonda(x + w - r)}Q${arrotonda(x + w)},${y1} ${arrotonda(x + w)},${arrotonda(y1 + dir * r)}V${y0}Z`;
 }
 function graficoMesi(andamento) {
   const W = 320, H = 170, alto = 14, basso = 24, sinistra = 4, destra = 4;
-  const valori = andamento.flatMap(m => [m.speseCents, m.risparmioCents]);
+  const valori = andamento.flatMap(m => [m.speseCents, m.saldoCents]);
   const max = Math.max(1, ...valori), min = Math.min(0, ...valori);
   const scala = (H - alto - basso) / (max - min);
   const y = v => alto + (max - v) * scala;
@@ -375,17 +548,17 @@ function graficoMesi(andamento) {
   const barre = andamento.map((m, i) => {
     const centro = sinistra + gruppo * i + gruppo / 2;
     const spese = percorsoBarra(centro - w - 1, w, zero, y(m.speseCents));
-    const risp = percorsoBarra(centro + 1, w, zero, y(m.risparmioCents));
-    const etichetta = `${nomeMese(m.mese)}: spese ${euro(m.speseCents)}, risparmio ${euro(m.risparmioCents)}`;
-    return `<g><title>${escapeHtml(etichetta)}</title>${spese ? `<path class="serie-spese" d="${spese}"/>` : ''}${risp ? `<path class="serie-risparmio" d="${risp}"/>` : ''}
-      <rect class="area-tocco" x="${(centro - gruppo / 2).toFixed(1)}" y="0" width="${gruppo.toFixed(1)}" height="${H}"/>
-      <text class="asse-testo${i === andamento.length - 1 ? ' corrente' : ''}" x="${centro.toFixed(1)}" y="${H - 6}" text-anchor="middle">${escapeHtml(nomeMeseBreve(m.mese))}</text></g>`;
+    const saldo = percorsoBarra(centro + 1, w, zero, y(m.saldoCents));
+    const etichetta = `${nomeMese(m.mese)}: spese ${euro(m.speseCents)}, saldo del mese ${euro(m.saldoCents)}`;
+    return `<g><title>${escapeHtml(etichetta)}</title>${spese ? `<path class="serie-spese" d="${spese}"/>` : ''}${saldo ? `<path class="serie-saldo" d="${saldo}"/>` : ''}
+      <rect class="area-tocco" x="${arrotonda(centro - gruppo / 2)}" y="0" width="${arrotonda(gruppo)}" height="${H}"/>
+      <text class="asse-testo${i === andamento.length - 1 ? ' corrente' : ''}" x="${arrotonda(centro)}" y="${H - 6}" text-anchor="middle">${escapeHtml(nomeMeseBreve(m.mese))}</text></g>`;
   }).join('');
-  const tabella = `<details class="tabella-valori"><summary>Mostra i valori</summary><table><thead><tr><th scope="col">Mese</th><th scope="col">Spese</th><th scope="col">Risparmio</th></tr></thead><tbody>${andamento.map(m => `<tr><th scope="row">${escapeHtml(nomeMese(m.mese))}</th><td>${escapeHtml(euro(m.speseCents))}</td><td>${escapeHtml(euro(m.risparmioCents))}</td></tr>`).join('')}</tbody></table></details>`;
-  return `<div class="legenda"><span><i class="campione serie-spese"></i>Spese</span><span><i class="campione serie-risparmio"></i>Risparmio</span></div>
-  <svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spese e risparmio degli ultimi 6 mesi; i valori sono nella tabella sotto">
+  const tabella = `<details class="tabella-valori"><summary>Mostra i valori</summary><table><thead><tr><th scope="col">Mese</th><th scope="col">Spese</th><th scope="col">Saldo del mese</th></tr></thead><tbody>${andamento.map(m => `<tr><th scope="row">${escapeHtml(nomeMese(m.mese))}</th><td>${escapeHtml(euro(m.speseCents))}</td><td>${escapeHtml(euro(m.saldoCents))}</td></tr>`).join('')}</tbody></table></details>`;
+  return `<div class="legenda"><span><i class="campione serie-spese"></i>Spese</span><span><i class="campione serie-saldo"></i>Saldo del mese</span></div>
+  <svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spese e saldo del mese negli ultimi 6 mesi; i valori sono nella tabella sotto">
     <text class="asse-testo" x="${sinistra}" y="10">${escapeHtml(euro(max))}</text>
-    <line class="asse-zero" x1="0" x2="${W}" y1="${zero.toFixed(1)}" y2="${zero.toFixed(1)}"/>${barre}
+    <line class="asse-zero" x1="0" x2="${W}" y1="${arrotonda(zero)}" y2="${arrotonda(zero)}"/>${barre}
   </svg>${tabella}`;
 }
 function vistaReport() {
@@ -395,7 +568,7 @@ function vistaReport() {
   const categorieMese = [...new Set(delMese.map(m => m.categoria))].sort((a, b) => a.localeCompare(b, 'it'));
   if (filtroCategoria !== null && !categorieMese.includes(filtroCategoria)) filtroCategoria = null;
   const elenco = filtroCategoria === null ? delMese : delMese.filter(m => m.categoria === filtroCategoria);
-  const tasso = r.tassoRisparmio === null ? 'nessuna entrata registrata' : `${formatoPercento.format(r.tassoRisparmio)} delle entrate`;
+  const quota = r.quotaRisparmio === null ? 'nessuna entrata registrata' : `hai tenuto il ${formatoPercento.format(r.quotaRisparmio)} delle entrate`;
   return `<div class="mese-nav">
     <button class="icon-button" type="button" data-action="mese" data-delta="-1" aria-label="Mese precedente">‹</button>
     <h1>${escapeHtml(nomeMese(meseReport))}</h1>
@@ -403,14 +576,14 @@ function vistaReport() {
   </div>
   ${meseReport !== corrente ? '<p class="centrato"><button class="text-button" type="button" data-action="mese-corrente">Torna al mese corrente</button></p>' : ''}
   <div class="report-griglia">
-    <section class="card kpi" aria-label="Totali del mese">
-      <div class="kpi-voce"><span>Entrate</span><strong>${escapeHtml(euro(r.entrateCents))}</strong></div>
-      <div class="kpi-voce"><span>Spese</span><strong>${escapeHtml(euro(r.speseCents))}</strong></div>
-      <div class="kpi-voce kpi-risparmio${r.risparmioCents < 0 ? ' negativo' : ''}"><span>Risparmio</span><strong>${escapeHtml(euro(r.risparmioCents))}</strong>
-        <small>${escapeHtml(tasso)} · versati ${escapeHtml(euro(r.versatiCents))} · liberi ${escapeHtml(euro(r.liberoCents))}</small></div>
+    <section class="card cifre kpi" aria-label="Totali del mese">
+      <div><span>Entrate</span><strong>${escapeHtml(euro(r.entrateCents))}</strong></div>
+      <div><span>Spese</span><strong>${escapeHtml(euro(r.speseCents))}</strong></div>
+      <div><span>Saldo del mese</span><strong class="${r.saldoCents < 0 ? 'negativo' : 'importo-entrata'}">${escapeHtml(euro(r.saldoCents))}</strong>
+        <small>${escapeHtml(quota)} · accantonati ${escapeHtml(euro(r.versatiCents))}${r.prelieviCents ? ` · prelevati ${escapeHtml(euro(r.prelieviCents))}` : ''}</small></div>
     </section>
     <section class="card" aria-labelledby="titolo-categorie"><h2 id="titolo-categorie">Spese per categoria</h2>${barreCategorie(r)}</section>
-    <section class="card" aria-labelledby="titolo-andamento"><h2 id="titolo-andamento">Spese e risparmio, ultimi 6 mesi</h2>${graficoMesi(andamentoMesi(dati.movimenti, meseReport))}</section>
+    <section class="card" aria-labelledby="titolo-andamento"><h2 id="titolo-andamento">Spese e saldo, ultimi 6 mesi</h2>${graficoMesi(andamentoMesi(dati.movimenti, meseReport))}</section>
     <section class="card" aria-labelledby="titolo-elenco"><h2 id="titolo-elenco">Movimenti del mese</h2>
       ${categorieMese.length > 1 ? `<div class="chips filtro" role="group" aria-label="Filtra per categoria"><button type="button" class="chip" data-action="filtra" data-categoria="" aria-pressed="${filtroCategoria === null}">Tutte</button>${categorieMese.map(c => `<button type="button" class="chip" data-action="filtra" data-categoria="${escapeHtml(c)}" aria-pressed="${c === filtroCategoria}">${escapeHtml(c)}</button>`).join('')}</div>` : ''}
       ${listaMovimenti(elenco, 'Nessun movimento in questo mese.')}
@@ -421,23 +594,27 @@ function vistaReport() {
 // ---- Impostazioni ---------------------------------------------------------
 function vistaImpostazioni() {
   const archivio = riepilogoArchivio(dati.archivioV3);
-  const titoli = { spesa: 'Spese', risparmio: 'Risparmi', entrata: 'Entrate' };
+  const titoli = { spesa: 'Spese', entrata: 'Entrate', risparmio: 'Fondi di accantonamento' };
   return `<h1>Impostazioni</h1>
+  <section class="card" aria-labelledby="titolo-conto"><h2 id="titolo-conto">Saldo del conto</h2>
+    ${dati.conto ? `<p>Saldo di riferimento ${escapeHtml(euro(dati.conto.saldoCents))} al ${escapeHtml(dataBreve(dati.conto.data))}, soglia minima ${escapeHtml(euro(dati.conto.sogliaCents))}.</p>` : '<p>Saldo non ancora impostato.</p>'}
+    <div class="azioni"><button class="button" type="button" data-action="correggi-saldo">${dati.conto ? 'Correggi saldo o soglia' : 'Imposta il saldo'}</button></div>
+  </section>
   <section class="card" aria-labelledby="titolo-profilo"><h2 id="titolo-profilo">Profilo</h2>
     <form id="form-profilo" class="riga-form" novalidate><label class="campo" for="profilo-nome"><span>Nome (facoltativo)</span><input id="profilo-nome" maxlength="60" autocomplete="name" value="${escapeHtml(dati.profilo?.nome ?? '')}"></label><button class="button" type="submit">Salva nome</button></form>
   </section>
-  <section class="card" aria-labelledby="titolo-cat"><h2 id="titolo-cat">Categorie</h2>${TIPI.map(t => `<h3>${titoli[t]}</h3>
-    <ul class="chips">${dati.categorie[t].map(c => `<li class="chip chip-statica">${escapeHtml(c)}${dati.categorie[t].length > 1 ? `<button type="button" class="chip-x" data-action="rimuovi-categoria" data-tipo="${t}" data-categoria="${escapeHtml(c)}" aria-label="Rimuovi ${escapeHtml(c)}">×</button>` : ''}</li>`).join('')}<li><button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-tipo="${t}">+ Aggiungi</button></li></ul>`).join('')}
-    <p class="nota-piccola">Togliere una categoria non modifica i movimenti già registrati.</p>
+  <section class="card" aria-labelledby="titolo-cat"><h2 id="titolo-cat">Categorie</h2>${GRUPPI_CATEGORIE.map(g => `<h3>${titoli[g]}</h3>
+    <ul class="chips">${dati.categorie[g].map(c => `<li class="chip chip-statica">${escapeHtml(c)}${dati.categorie[g].length > 1 ? `<button type="button" class="chip-x" data-action="rimuovi-categoria" data-gruppo="${g}" data-categoria="${escapeHtml(c)}" aria-label="Rimuovi ${escapeHtml(c)}">×</button>` : ''}</li>`).join('')}<li><button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-gruppo="${g}">+ Aggiungi</button></li></ul>`).join('')}
+    <p class="nota-piccola">Togliere una categoria non modifica movimenti e scadenze già registrati.</p>
   </section>
   <section class="card" aria-labelledby="titolo-backup"><h2 id="titolo-backup">Backup</h2>
     <p>I dati restano solo in questo browser: esporta un backup di tanto in tanto.</p>
     <div class="azioni"><button class="button primario" type="button" data-action="esporta">Esporta backup JSON</button><button class="button" type="button" data-action="scegli-backup">Ripristina da backup</button></div>
-    ${archivio ? `<p class="nota-piccola">Il backup comprende anche l’archivio del vecchio Scadenzario: ${archivio.scadenze} scadenze e ${archivio.entratePreviste} entrate previste.</p>` : ''}
+    ${archivio ? `<p class="nota-piccola">Il backup comprende anche l’archivio originale del vecchio Scadenzario (${archivio.scadenze} scadenze, ${archivio.entratePreviste} entrate previste).</p>` : ''}
   </section>
   ${deferredInstallPrompt ? '<section class="card"><h2>Installa</h2><p>Aggiungi Scadenzario alla schermata iniziale per usarlo anche offline.</p><button class="button" type="button" data-action="installa">Installa l’app</button></section>' : ''}
   <section class="card pericolo" aria-labelledby="titolo-reset"><h2 id="titolo-reset">Cancella tutti i dati</h2>
-    <p>Elimina movimenti, categorie e archivio da questo browser. Ti verrà chiesta una doppia conferma.</p>
+    <p>Elimina movimenti, scadenze, saldo e archivio da questo browser. Ti verrà chiesta una doppia conferma.</p>
     <button class="button distruttivo" type="button" data-action="cancella-tutto">Cancella tutti i dati</button>
   </section>
   <p class="nota-piccola centrato">Versione ${escapeHtml(CLIENT_SHELL)}</p>`;
@@ -449,9 +626,9 @@ function salvaProfilo() {
 
 // ---- Shell ----------------------------------------------------------------
 function render() {
-  const contenuto = vista === 'report' ? vistaReport() : vista === 'impostazioni' ? vistaImpostazioni() : vistaRegistra();
-  app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}</header>
-  <nav class="schede" aria-label="Viste">${VISTE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${etichetta}</button>`).join('')}</nav>
+  const contenuto = { home: vistaHome, registra: vistaRegistra, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
+  app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
+  <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${etichetta}</button>`).join('')}</nav>
   <main class="contenuto vista-${vista}">${contenuto}</main>`;
   if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();
   focusImporto = false;
@@ -459,36 +636,74 @@ function render() {
 function renderFatalError(error) {
   app.innerHTML = `<main class="contenuto"><section class="card"><h1>Non riesco ad aprire i dati</h1><p>${escapeHtml(error.message)}.</p><p>I dati salvati non sono stati modificati.</p><button class="button primario" type="button" data-action="scegli-backup">Ripristina da backup</button></section></main>`;
 }
+function vai(destinazione) {
+  vista = destinazione;
+  focusImporto = destinazione === 'registra';
+  render();
+  window.scrollTo?.(0, 0);
+}
 
 function handleClick(event) {
   const button = event.target.closest?.('[data-action]');
   if (!button) return;
-  const { action, id, tipo, categoria, vista: destinazione, delta } = button.dataset;
+  const { action, id, tipo, categoria, gruppo, chiave, vista: destinazione, delta, mesi } = button.dataset;
   switch (action) {
     case 'vista':
-      if (VISTE.some(([v]) => v === destinazione)) { vista = destinazione; focusImporto = destinazione === 'registra'; render(); }
+      if (VISTE.includes(destinazione)) {
+        if (destinazione !== 'registra' && (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null)) resetBozza();
+        vai(destinazione);
+      }
       break;
     case 'tipo':
-      if (TIPI.includes(tipo)) { bozza.tipo = tipo; focusImporto = !bozza.importo; render(); }
+      if (TIPI.includes(tipo)) { bozza.tipo = tipo; if (!TIPI_RICORRENZA.includes(tipo)) bozza.ripete = 0; focusImporto = !bozza.importo; render(); }
       break;
     case 'categoria':
-      bozza.categoria[bozza.tipo] = categoria; focusImporto = !bozza.importo; render();
+      bozza.categoria[gruppoCategoria(bozza.tipo)] = categoria; focusImporto = !bozza.importo; render();
       break;
-    case 'nuova-categoria': nuovaCategoria(TIPI.includes(tipo) ? tipo : bozza.tipo); break;
+    case 'ripete':
+      bozza.ripete = CADENZE.some(([n]) => n === Number(mesi)) ? Number(mesi) : 0; render();
+      break;
+    case 'prima-pagata': bozza.primaPagata = !bozza.primaPagata; render(); break;
+    case 'nuova-categoria': nuovaCategoria(GRUPPI_CATEGORIE.includes(gruppo) ? gruppo : gruppoCategoria(bozza.tipo)); break;
     case 'rimuovi-categoria':
-      if (TIPI.includes(tipo)) commit(d => rimuoviCategoria(d, tipo, categoria, todayIso()), { messaggio: 'Categoria rimossa.' });
+      if (GRUPPI_CATEGORIE.includes(gruppo)) commit(d => rimuoviCategoria(d, gruppo, categoria, todayIso()), { messaggio: 'Categoria rimossa.' });
       break;
     case 'annulla-modifica': resetBozza(); focusImporto = true; render(); break;
     case 'modifica': apriModifica(id); break;
     case 'elimina': elimina(id); break;
-    case 'ripristina':
-      if (ultimoEliminato) {
-        const m = ultimoEliminato;
-        ultimoEliminato = null;
+    case 'annulla':
+      if (annullaUltima) {
+        const annulla = annullaUltima;
+        annullaUltima = null;
         toastElement.hidden = true;
-        commit(d => aggiungiMovimento(d, m, todayIso()), { messaggio: 'Movimento ripristinato.' });
+        commit(d => annulla(d), { messaggio: 'Operazione annullata.' });
       }
       break;
+    case 'periodo': if (PERIODI.includes(Number(mesi))) { periodo = Number(mesi); render(); } break;
+    case 'pagata': pagata(id, chiave); break;
+    case 'salta': salta(id, chiave); break;
+    case 'correggi-saldo': modificaConto = true; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#saldo')?.focus(); break;
+    case 'annulla-conto': modificaConto = false; contoNegativo = false; render(); break;
+    case 'saldo-negativo': contoNegativo = !contoNegativo; render(); break;
+    case 'accantona':
+      resetBozza({ tieniTipo: false }); bozza.tipo = 'risparmio'; vai('registra');
+      break;
+    case 'nuova-scadenza':
+      resetBozza({ tieniTipo: false }); bozza.ripete = 1; bozza.primaPagata = false; vai('registra');
+      break;
+    case 'modifica-ricorrenza': apriModificaRicorrenza(id); break;
+    case 'termina-ricorrenza': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r && window.confirm(`Terminare «${r.titolo}»? Le scadenze future spariscono; pagamenti e storico restano.`)) {
+        commit(d => terminaRicorrenza(d, id, todayIso()), { messaggio: `Terminata: ${r.titolo}.` });
+      }
+      break;
+    }
+    case 'elimina-ricorrenza': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r) commitAnnullabile(d => eliminaRicorrenza(d, id, todayIso()), d => aggiungiRicorrenza(d, r, todayIso()), `Eliminata: ${r.titolo}.`);
+      break;
+    }
     case 'mese': meseReport = spostaMese(meseReport, Number(delta) < 0 ? -1 : 1); render(); break;
     case 'mese-corrente': meseReport = meseDi(todayIso()); render(); break;
     case 'filtra': filtroCategoria = categoria ? categoria : null; render(); break;
@@ -513,6 +728,7 @@ function handleClick(event) {
 function handleSubmit(event) {
   event.preventDefault();
   if (event.target.id === 'form-movimento') salvaMovimento();
+  else if (event.target.id === 'form-conto') salvaConto();
   else if (event.target.id === 'form-profilo') salvaProfilo();
 }
 function handleInput(event) {
@@ -520,6 +736,7 @@ function handleInput(event) {
   if (id === 'importo') bozza.importo = event.target.value;
   else if (id === 'data') bozza.data = event.target.value || null;
   else if (id === 'nota') bozza.nota = event.target.value;
+  else if (id === 'fine') bozza.fine = event.target.value;
 }
 
 function showUpdateReady(registration = updateRegistration) {

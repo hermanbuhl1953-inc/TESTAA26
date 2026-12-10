@@ -1,6 +1,6 @@
 # Scadenzario
 
-PWA per registrare spese, entrate e risparmi in pochi secondi e vedere il report del mese. Funziona offline e salva i dati solo nel browser (localStorage). HTML, CSS e JavaScript vanilla, nessuna dipendenza.
+PWA per tenere sotto controllo saldo del conto, scadenze, abbonamenti, uscite ed entrate, e per capire quanto si può accantonare. Funziona offline e salva i dati solo nel browser (localStorage). HTML, CSS e JavaScript vanilla, nessuna dipendenza.
 
 ## Avvio
 
@@ -14,32 +14,40 @@ Il service worker si attiva solo in HTTPS o su localhost.
 
 ## Viste
 
-- **Registra**: importo in primo piano, tipo (spesa, risparmio, entrata), categoria a chip, data di oggi preselezionata, nota facoltativa. Invio con Enter. Sotto ci sono gli ultimi 10 movimenti del mese: un tocco sulla riga per modificarla, × per eliminarla (con Annulla).
-- **Report**: mese con frecce. Entrate, Spese e Risparmio con la percentuale sulle entrate. Spese per categoria, grafico SVG degli ultimi 6 mesi (spese e risparmio) e movimenti filtrabili per categoria.
-- **Impostazioni**: nome profilo, categorie, backup JSON (esporta e ripristina), cancellazione dei dati con doppia conferma.
+- **Home**: saldo disponibile; quanto puoi accantonare senza scendere sotto la soglia minima; saldo previsto e punto più basso; totale nei fondi. Sotto, le scadenze programmate (per default 3 mesi; 1, 3, 6 o 12 mesi) con **Pagata/Incassata** e **Salta**. Le scadute non confermate stanno in "Da confermare".
+- **Registra**: spesa, entrata o accantonamento (versa o preleva da un fondo). Si ripete: mai, ogni 1, 2, 3, 6 o 12 mesi. Con una data futura e "Mai" diventa una scadenza programmata. Invio con Enter. Sotto, gli ultimi 10 movimenti del mese: tocca per modificare, × per eliminare (con Annulla).
+- **Scadenze**: abbonamenti e ricorrenze attive con prossima data e costo medio mensile; modifica (nome, importo, categoria, fine), termina, elimina.
+- **Report**: mese con frecce. Entrate, Spese e **Saldo del mese** (entrate + prelievi − spese − accantonamenti). Spese per categoria, grafico SVG di 6 mesi, movimenti filtrabili.
+- **Impostazioni** (icona ⚙): saldo e soglia, nome profilo, categorie e fondi, backup JSON, cancellazione con doppia conferma.
 
-**Risparmio = entrate − spese.** Comprende i risparmi *versati* (movimenti di tipo risparmio) e quelli *liberi* (il resto), mostrati separatamente.
+## Regole del saldo
+
+- Il saldo inserito vale a fine giornata. I movimenti già registrati quel giorno sono considerati inclusi; quelli successivi lo aggiornano.
+- Una scadenza cambia il saldo solo quando la confermi con Pagata. Il pagamento è collegato alla scadenza e si può correggere (importo e data) toccandolo.
+- Nella proiezione le scadute non confermate contano oggi; nello stesso giorno le uscite precedono le entrate (stima prudente).
+- Quota accantonabile = punto più basso previsto nel periodo − soglia minima.
+- Un accantonamento toglie dal saldo disponibile e aumenta il suo fondo; un prelievo fa il contrario e non può superare il fondo.
 
 ## File
 
 | File | Ruolo |
 |---|---|
-| `movimenti.js` | Modello puro v4: validazione, migrazione, report. |
-| `planning.js` | Motore della versione precedente: valida i dati v1–v3 durante la migrazione. |
+| `movimenti.js` | Modello puro v5: conto, movimenti, ricorrenze, fondi, quadro del saldo, migrazione, report. |
+| `planning.js` | Motore delle ricorrenze (fine mese, bisestili, regole) e validatore dei dati v1–v3. |
 | `app-source.js` | Interfaccia e salvataggio. Da qui si modifica l'app. |
 | `index.html`, `styles.css` | Shell e stile (tema chiaro e scuro dal sistema). |
 | `scripts/build-shell.mjs` | Genera `app.js`, `assets/shell/runtime-*.js`, `index.html` autosufficiente e `service-worker.js` con gli hash della release. |
-| `scripts/service-worker.template.js` | Sorgente del worker: cache sigillata `scadenzario-shell-v16`. |
+| `scripts/service-worker.template.js` | Sorgente del worker: cache sigillata `scadenzario-shell-v17`. |
 | `scripts/build-pages.mjs` | Crea `site/` per GitHub Pages. |
 
 `app.js`, `service-worker.js` e lo script incorporato in `index.html` sono generati: non modificarli a mano.
 
 ## Dati
 
-- Chiave `scadenzario.pwa.v4`: `{ schemaVersion: 4, profilo, categorie, movimenti[], archivioV3 }`.
-- Movimento: `{ id, tipo: "spesa" | "risparmio" | "entrata", importoCents, categoria, data, nota? }`. Gli importi sono centesimi interi.
-- **Migrazione**: al primo avvio i dati `scadenzario.pwa.v3` (o `v1`) vengono convertiti. I pagamenti e gli incassi effettivi diventano movimenti. Scadenze, previsioni, ricorrenze, saldo e riserva restano invariati in `archivioV3` e nel backup. Le chiavi vecchie non vengono toccate.
-- Il ripristino accetta backup v1, v2, v3 e v4, li valida e chiede conferma prima di sostituire i dati.
+- Chiave `scadenzario.pwa.v5`: `{ schemaVersion: 5, profilo, categorie {spesa, entrata, risparmio}, conto, movimenti[], ricorrenze[], archivioV3 }`.
+- Conto: `{ saldoCents, data, sogliaCents, inclusi[] }`. Movimento: `{ id, tipo: spesa|entrata|risparmio|prelievo, importoCents, categoria, data, nota?, serieId?, chiave? }`. Ricorrenza: `{ id, tipo: spesa|entrata, titolo, importoCents, categoria, inizio, ogniMesi, fine, saltate[] }`. Importi in centesimi interi.
+- **Migrazione**: al primo avvio vengono convertiti i dati `v4`, `v3` o `v1`. Dal vecchio Scadenzario tornano attivi pagamenti effettivi, scadenze, entrate previste, saldo e riserva (che diventa la soglia). Restano solo nell'archivio originale `archivioV3`, incluso nel backup: serie archiviate, promemoria senza importo e date spostate a mano. Le chiavi vecchie non vengono toccate.
+- Il ripristino accetta backup v1–v5, li valida e chiede conferma prima di sostituire i dati.
 - Protezioni: `escapeHtml` su ogni valore mostrato, Web Lock per le scritture, blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce.
 
 ## Archivio

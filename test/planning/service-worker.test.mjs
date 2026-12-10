@@ -1,5 +1,5 @@
 // Service worker: cache sigillata, installazione atomica, aggiornamento solo con consenso, offline completo.
-// Ripresi da test/ui/shell-coherence.test.mjs (archiviato); cambia solo la versione della cache (v16).
+// Ripresi da test/ui/shell-coherence.test.mjs (archiviato); cambia solo la versione della cache (v17).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -86,7 +86,7 @@ test('quota cache durante install: acquisizione parziale rimossa, legacy ancora 
   const originalOpen = caches.open.bind(caches);
   caches.open = async name => {
     const cache = await originalOpen(name);
-    if (name.startsWith('scadenzario-shell-v16-')) cache.put = async () => { throw new Error('quota cache'); };
+    if (name.startsWith('scadenzario-shell-v17-')) cache.put = async () => { throw new Error('quota cache'); };
     return cache;
   };
   const sw = workerVM(worker, caches, releaseFetch); await assert.rejects(sw.lifecycle('install'), /quota cache/);
