@@ -274,15 +274,15 @@ test('acqua alla gola: nuovo impegno, quota del mese, accantona e annulla, pagam
   h.invia('form-impegno');
   assert.match(h.node('#errore-impegno').textContent, /data di scadenza futura/);
   assert.equal(h.api.dati.ricorrenze.length, 0);
-  h.node('#impegno-data').value = '2027-05-18';
+  h.node('#impegno-data').value = '2027-04-18';
   h.click('ripete-impegno', { mesi: '12' });
   h.invia('form-impegno');
   const [r] = h.api.dati.ricorrenze;
   assert.equal(r.fondo, 'Assicurazione auto'); assert.equal(r.ogniMesi, 12); assert.equal(r.importoCents, 60000);
-  // 6 mesi (nov→mag): 100 € al mese. Cambio intenzionale: la card «Questo mese» è diventata «Quanto versare»
+  // 6 quote (nov→apr, mese della scadenza compreso): 100 € al mese. Cambio intenzionale: la card «Questo mese» è diventata «Quanto versare»
   // (spese del mese + quote), senza spese ricorrenti il totale coincide con la quota.
   assert.match(h.testo(), /Quanto versare a Novembre 2026 › Totale da versare: 100,00 € Spese del mese 0,00 € Accantonamento per le scadenze future 100,00 €/);
-  assert.match(h.testo(), /Assicurazione auto per il 18 mag 2027 · 6 quote rimaste 100,00 €/);
+  assert.match(h.testo(), /Assicurazione auto per il 18 apr 2027 · 6 quote rimaste 100,00 €/);
   assert.match(h.testo(), /Assicurazione auto 600,00 €/);
   h.click('vista', { vista: 'home' });
   assert.match(h.testo(), /questo mese metti da parte ancora 100,00 €/);
@@ -296,7 +296,7 @@ test('acqua alla gola: nuovo impegno, quota del mese, accantona e annulla, pagam
   assert.match(h.testo(), /Quote di questo mese accantonate/);
   assert.match(h.testo(), /Nel fondo 100,00 € su 600,00 €/);
   // Pagata in anticipo: 100 € dal fondo, 500 € dal saldo; annullare toglie anche il prelievo.
-  h.click('pagata', { id: r.id, chiave: '2027-05-18' });
+  h.click('pagata', { id: r.id, chiave: '2027-04-18' });
   assert.match(testoPiano(h.toast()), /dal fondo 100,00 €, dal saldo 500,00 €/);
   assert.equal(modello.fondi(h.api.dati.movimenti).find(f => f.nome === 'Assicurazione auto')?.cents ?? 0, 0);
   h.click('annulla');
@@ -319,22 +319,25 @@ test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fat
     h.click('nuova-entrata'); h.click('categoria', { categoria: 'Stipendio' });
     h.registra(stipendio, { data: '2026-11-27', nota: 'Stipendio' });
     h.click('vista', { vista: 'acqua' });
-    h.node('#impegno-nome').value = 'Bollo'; h.node('#impegno-importo').value = '300'; h.node('#impegno-data').value = '2027-02-10'; h.node('#impegno-gia').value = '';
+    h.node('#impegno-nome').value = 'Bollo'; h.node('#impegno-importo').value = '300'; h.node('#impegno-data').value = '2027-01-10'; h.node('#impegno-gia').value = '';
     h.invia('form-impegno');
     return h;
   };
   const h = prova('2000');
-  // Novembre: affitto 800 + bollo 300/3 = 900.
+  // Novembre: affitto 800 + bollo 300/3 (nov, dic, gen) = 900.
   assert.match(h.testo(), /Totale da versare: 900,00 € Spese del mese 800,00 € Accantonamento per le scadenze future 100,00 €/);
   assert.match(h.testo(), /Fattibile : entrate previste 2000,00 €, ti restano 1100,00 €/);
   assert.match(h.testo(), /Resta 900,00 €/);
-  // Mese precedente non disponibile; avanti fino a febbraio: il bollo si paga dal fondo.
+  // Mese precedente non disponibile; avanti fino a gennaio: ultima quota, poi il bollo si paga dal fondo.
   h.click('mese-acqua', { delta: '-1' });
   assert.match(h.testo(), /Quanto versare a Novembre 2026/);
-  for (let i = 0; i < 3; i += 1) h.click('mese-acqua', { delta: '1' });
-  assert.match(h.testo(), /Quanto versare a Febbraio 2027/);
-  assert.match(h.testo(), /Totale da versare: 800,00 €/);
-  assert.match(h.testo(), /Bollo scade il 10 feb 2027: la paghi dal fondo 0,00 €/);
+  for (let i = 0; i < 2; i += 1) h.click('mese-acqua', { delta: '1' });
+  assert.match(h.testo(), /Quanto versare a Gennaio 2027/);
+  assert.match(h.testo(), /Totale da versare: 900,00 €/);
+  assert.match(h.testo(), /Bollo scade il 10 gen 2027: ultima quota 100,00 €/);
+  // Febbraio: nuovo ciclo per gennaio 2028, 12 quote da 25 €.
+  h.click('mese-acqua', { delta: '1' });
+  assert.match(h.testo(), /Totale da versare: 825,00 €/);
   assert.match(h.testo(), /Previsione: presuppone/);
   h.click('mese-acqua-corrente');
   assert.match(h.testo(), /Quanto versare a Novembre 2026/);
@@ -342,6 +345,31 @@ test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fat
   const basso = prova('500');
   assert.match(basso.testo(), /Totale da versare: 900,00 € Spese del mese 800,00 € Accantonamento per le scadenze future 100,00 €/);
   assert.match(basso.testo(), /Attenzione: non fattibile con le entrate attuali . Entrate previste 500,00 €, mancano 400,00 €/);
+  // Entrate che coprono solo le spese fisse: suggerito «Solo spese fisse».
+  assert.match(prova('850').testo(), /le entrate coprono solo le spese fisse . Entrate previste 850,00 €, per accantonare tutto mancano 50,00 €/);
+
+  // Scelta del mese: solo spese fisse → totale 800, nulla da accantonare, quote dopo più alte; annullabile.
+  assert.match(h.testo(), /Cosa fai questo mese\? Spese \+ accantonamento 900,00 € · accantona 100,00 € ora Solo spese fisse 800,00 €/);
+  assert.match(h.testo(), /Il mese prossimo le quote passano da 100,00 € a 150,00 €/);
+  h.click('scelta-mese', { modo: 'solo-spese' });
+  assert.deepEqual([...h.api.dati.soloSpese], ['2026-11']);
+  assert.match(h.testo(), /Totale da versare: 800,00 €/);
+  assert.match(h.testo(), /Questo mese: solo spese fisse \(800,00 €\). Nei fondi restano 0,00 €/);
+  assert.match(h.testo(), /Rimandato: questo mese solo spese fisse/);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /questo mese paghi solo le spese fisse/);
+  assert.doesNotMatch(h.testo(), /metti da parte ancora/);
+  h.click('annulla');
+  assert.equal(h.api.dati.soloSpese, undefined);
+  // Di nuovo solo spese, poi «Ho cambiato idea»: toglie la scelta e accantona in un solo passo.
+  h.click('vista', { vista: 'acqua' });
+  h.click('scelta-mese', { modo: 'solo-spese' });
+  h.click('scelta-mese', { modo: 'accantona' });
+  assert.equal(h.api.dati.soloSpese, undefined);
+  assert.match(testoPiano(h.toast()), /Accantonati 100,00 €/);
+  assert.match(h.testo(), /Le tue scelte Mese Scelta Versato Nei fondi Novembre 2026 Spese \+ accantonamento 100,00 € 100,00 €/);
+  h.click('annulla');
+  assert.deepEqual([...h.api.dati.soloSpese], ['2026-11'], 'annullare ripristina anche la scelta precedente');
 });
 
 test('acqua alla gola: nome impegno con HTML escapato', () => {

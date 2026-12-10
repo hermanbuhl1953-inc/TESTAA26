@@ -191,6 +191,13 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
 .esito-ko::before { content: "! "; font-weight: 700; }
 .mese-nav h2 { margin: 0; text-align: center; }
 .icon-button[disabled] { opacity: .35; cursor: default; }
+.scelta-mese { display: grid; gap: .5rem; margin-top: .5rem; }
+.scelta-mese .button { display: grid; gap: .15rem; justify-items: start; text-align: left; min-height: 56px; padding: .5rem .9rem; }
+.scelta-mese .button span { font-weight: 400; font-size: .85rem; }
+.tabella-storico { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.tabella-storico th, .tabella-storico td { padding: .4rem .3rem; border-bottom: 1px solid var(--linea); text-align: left; }
+.tabella-storico .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (min-width: 600px) { .scelta-mese { grid-template-columns: 1fr 1fr; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .legenda { display: flex; gap: 1rem; font-size: .88rem; color: var(--testo-2); margin-bottom: .4rem; }
 .legenda span { display: inline-flex; align-items: center; gap: .35rem; }

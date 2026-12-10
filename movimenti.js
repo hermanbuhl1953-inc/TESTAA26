@@ -109,7 +109,10 @@ function validaConto(c, oggi) {
 }
 export function validaDati(d, oggi) {
   verifica(oggetto(d) && d.schemaVersion === SCHEMA_MOVIMENTI, 'Versione dati non supportata.');
-  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3'].includes(k)), 'Campo dati non supportato.');
+  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese'].includes(k)), 'Campo dati non supportato.');
+  // Facoltativo: mesi (AAAA-MM) in cui si è scelto di pagare solo le spese fisse, senza accantonare.
+  verifica(d.soloSpese === undefined || Array.isArray(d.soloSpese) && d.soloSpese.length <= MAX_ELEMENTI && new Set(d.soloSpese).size === d.soloSpese.length
+    && d.soloSpese.every(m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && m <= oggi.slice(0, 7)), 'Elenco dei mesi «solo spese fisse» non valido.');
   verifica(d.profilo === null || oggetto(d.profilo) && Object.keys(d.profilo).length === 1 && testo(d.profilo.nome, 60), 'Profilo non valido.');
   validaCategorie(d.categorie);
   validaConto(d.conto, oggi);
@@ -265,7 +268,7 @@ export function migraDati(grezzo, oggi) {
   let d;
   if (grezzo.schemaVersion === SCHEMA_MOVIMENTI) {
     d = copia({ schemaVersion: SCHEMA_MOVIMENTI, profilo: grezzo.profilo ?? null, categorie: grezzo.categorie, conto: grezzo.conto ?? null,
-      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null });
+      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null, ...(grezzo.soloSpese === undefined ? {} : { soloSpese: grezzo.soloSpese }) });
     // Dati v5 salvati prima del confronto con la banca: l'ultimo controllo è la data del saldo.
     if (oggetto(d.conto) && d.conto.verificato === undefined) d.conto.verificato = d.conto.data;
   } else if (grezzo.schemaVersion === 4) {
@@ -567,30 +570,39 @@ function versatoNelMese(movimenti, fondo, mese) {
   for (const m of movimenti) if (m.categoria === fondo && m.tipo === 'risparmio' && meseDi(m.data) === mese) cents = somma(cents, m.importoCents);
   return cents;
 }
+export function meseSoloSpese(d, mese) { return (d.soloSpese ?? []).includes(mese); }
 function aperteDi(d, r, oggi, fine) {
   const da = d.conto ? giornoDopo(d.conto.data) : oggi;
   const pagate = new Set(d.movimenti.filter(m => m.serieId === r.id).map(m => m.chiave));
   return dateRicorrenza(r, da < oggi ? da : oggi, fine).filter(k => !r.saltate.includes(k) && !pagate.has(k));
 }
 // Simulazione per cicli: per ogni scadenza la quota è (importo − fondo a inizio ciclo) / mesi rimasti,
-// arrotondata al centesimo per eccesso. Il mese corrente tiene conto di quanto già versato.
+// arrotondata al centesimo per eccesso. Il mese della scadenza conta come mese di quota (es. 180 € da
+// gennaio a settembre = 9 quote da 20 €). Il mese corrente tiene conto di quanto già versato.
+// Se nel mese corrente si è scelto «solo spese fisse», da questo mese non si accantona altro:
+// il fondo resta e le quote si ridistribuiscono sui mesi successivi.
 // Le quote dei mesi successivi sono previste il giorno 1 del mese.
 export function simulaImpegno(d, r, oggi, fine) {
   const eventi = [], cicli = [];
   const meseOggi = meseDi(oggi);
   let fondo = saldoFondo(d.movimenti, r.fondo);
   const versatoOra = versatoNelMese(d.movimenti, r.fondo, meseOggi);
-  let mese = meseOggi, primo = true;
+  // Si riparte dal mese prossimo se questo mese è «solo spese fisse» o se l'impegno è già stato pagato
+  // questo mese (non si ricomincia ad accantonare nello stesso mese in cui si è pagata la spesa grossa).
+  const salta = meseSoloSpese(d, meseOggi) || d.movimenti.some(m => m.serieId === r.id && meseDi(m.chiave) === meseOggi);
+  let mese = salta ? spostaMese(meseOggi, 1) : meseOggi, primo = true;
   for (const chiave of aperteDi(d, r, oggi, fine)) {
     const importo = importoOccorrenza(r, chiave);
-    const mesi = Math.max(1, mesiTra(mese, meseDi(chiave)));
+    // Scadenza (o scaduta) prima del primo mese utile: nessuna quota, si paga con quel che c'è nel fondo.
+    const mesi = mesiTra(mese, meseDi(chiave)) + 1;
     // Base del ciclo: fondo a inizio mese (mai negativa, anche dopo un prelievo per un pagamento del mese).
-    const base = Math.max(0, primo ? fondo - versatoOra : fondo);
-    const quota = Math.ceil(Math.max(0, importo - base) / mesi);
-    const ciclo = { chiave, importoCents: importo, mesi, quotaCents: quota, fondoInizialeCents: fondo, daVersareOraCents: 0 };
+    const base = Math.max(0, primo && !salta ? fondo - versatoOra : fondo);
+    const quota = mesi < 1 ? 0 : Math.ceil(Math.max(0, importo - base) / mesi);
+    const ciclo = { chiave, importoCents: importo, mesi: Math.max(1, mesi), quotaCents: quota, fondoInizialeCents: fondo, daVersareOraCents: 0,
+      quotaOraCents: primo ? (salta ? versatoOra : quota) : 0 };
     for (let i = 0; i < mesi; i += 1) {
       const mancano = Math.max(0, importo - fondo);
-      const corrente = primo && i === 0;
+      const corrente = primo && i === 0 && !salta;
       const data = corrente ? oggi : `${spostaMese(mese, i)}-01`;
       if (data > fine || data > chiave && !corrente) break;
       const versa = Math.min(corrente ? Math.max(0, quota - versatoOra) : quota, mancano);
@@ -612,19 +624,23 @@ export function pianoAccantonamenti(d, oggi) {
   const meseOggi = meseDi(oggi), orizzonte = shiftMonth(oggi, 24);
   const impegni = [];
   let quotaMeseCents = 0, versatoMeseCents = 0, daVersareCents = 0, regimeCents = 0;
+  const soloSpese = meseSoloSpese(d, meseOggi);
   for (const r of d.ricorrenze.filter(x => x.fondo)) {
     const { cicli } = simulaImpegno(d, r, oggi, orizzonte);
     const fondoCents = saldoFondo(d.movimenti, r.fondo);
     const versato = versatoNelMese(d.movimenti, r.fondo, meseOggi);
     const ciclo = cicli[0] ?? null;
+    // quotaCents: quota del ciclo (quella dei mesi a venire); quotaMeseCents: quota di questo mese
+    // (uguale, salvo «solo spese fisse»: allora vale quanto già versato nel mese).
     const voce = { ricorrenza: r, fondoCents, versatoMeseCents: versato, prossima: ciclo?.chiave ?? null, importoCents: ciclo?.importoCents ?? r.importoCents,
-      mesi: ciclo?.mesi ?? null, quotaCents: ciclo?.quotaCents ?? 0, daVersareCents: ciclo?.daVersareOraCents ?? 0 };
+      mesi: ciclo?.mesi ?? null, quotaCents: ciclo?.quotaCents ?? 0, quotaMeseCents: ciclo?.quotaOraCents ?? 0, daVersareCents: ciclo?.daVersareOraCents ?? 0 };
     voce.mancanoCents = ciclo ? Math.max(0, voce.importoCents - fondoCents) : 0;
-    voce.stato = !ciclo ? 'concluso' : voce.mancanoCents === 0 ? 'coperto' : ciclo.chiave < oggi || ciclo.mesi === 1 ? 'urgente' : voce.daVersareCents === 0 ? 'in-linea' : 'da-versare';
+    voce.stato = !ciclo ? 'concluso' : voce.mancanoCents === 0 ? 'coperto' : ciclo.chiave < oggi || mesiTra(meseOggi, meseDi(ciclo.chiave)) <= 1 ? 'urgente'
+      : soloSpese ? 'rimandato' : voce.daVersareCents === 0 ? 'in-linea' : 'da-versare';
     impegni.push(voce);
     if (ciclo) {
-      quotaMeseCents = somma(quotaMeseCents, voce.quotaCents);
-      versatoMeseCents = somma(versatoMeseCents, Math.min(versato, voce.quotaCents));
+      quotaMeseCents = somma(quotaMeseCents, voce.quotaMeseCents);
+      versatoMeseCents = somma(versatoMeseCents, Math.min(versato, voce.quotaMeseCents));
       daVersareCents = somma(daVersareCents, voce.daVersareCents);
     }
     if (r.ogniMesi > 0 && (r.fine === null || r.fine >= oggi)) regimeCents = somma(regimeCents, Math.ceil(r.importoCents / r.ogniMesi));
@@ -649,7 +665,7 @@ export function pianoAccantonamenti(d, oggi) {
   }
   // Candidati: scadenze di spesa grosse o poco frequenti non ancora preparate.
   const candidati = d.ricorrenze.filter(r => r.tipo === 'spesa' && !r.fondo && r.importoCents >= SOGLIA_SPESA_GROSSA && (r.ogniMesi === 0 || r.ogniMesi >= 3) && prossimaData(d, r, oggi) !== null);
-  return { impegni, quotaMeseCents, versatoMeseCents, daVersareCents, regimeCents, margineCents, mesiPesanti, candidati };
+  return { impegni, quotaMeseCents, versatoMeseCents, daVersareCents, regimeCents, margineCents, mesiPesanti, candidati, soloSpese };
 }
 // ---- Quanto versare nel mese: spese del mese + quote per le scadenze future ----
 // Mese selezionabile: dal mese corrente fino a 11 mesi dopo. Il calcolo dipende solo da scadenze,
@@ -674,6 +690,7 @@ export function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
       if (r.saltate.includes(chiave)) continue;
       const pagamento = pagamenti.get(`${r.id}@${chiave}`);
       const pagata = pagamento !== undefined || nelSaldo(chiave);
+      if (pagata && chiave < inizio) continue; // dei mesi precedenti restano solo le scadute da pagare
       spese.push({ serieId: r.id, titolo: r.titolo, chiave, importoCents: pagamento?.importoCents ?? importoOccorrenza(r, chiave), pagata, scaduta: !pagata && chiave < oggi, mensile: r.ogniMesi === 1, scoperto: false });
     }
   }
@@ -693,15 +710,16 @@ export function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
     let voce;
     if (corrente) {
       const v = piano.impegni.find(x => x.ricorrenza.id === r.id);
-      if (!v || v.stato === 'concluso') continue;
-      voce = { quotaCents: v.quotaCents, versatoCents: Math.min(v.versatoMeseCents, v.quotaCents), prossima: v.prossima, importoCents: v.importoCents };
+      // Scaduta nei mesi passati: niente quota, la parte non coperta dal fondo è già tra le spese del mese.
+      if (!v || v.stato === 'concluso' || v.prossima < inizio) continue;
+      voce = { quotaCents: v.quotaMeseCents, versatoCents: Math.min(v.versatoMeseCents, v.quotaMeseCents), prossima: v.prossima, importoCents: v.importoCents };
     } else {
       const quota = eventi.filter(e => e.quota && meseDi(e.data) === mese).reduce((t, e) => somma(t, -e.cents), 0);
       const ciclo = cicli.find(c => c.chiave >= inizio);
       if (!ciclo) continue;
       voce = { quotaCents: quota, versatoCents: 0, prossima: ciclo.chiave, importoCents: ciclo.importoCents };
     }
-    accantonamenti.push({ serieId: r.id, titolo: r.titolo, fondo: r.fondo, ...voce, rateRimaste: Math.max(1, mesiTra(mese, meseDi(voce.prossima))) });
+    accantonamenti.push({ serieId: r.id, titolo: r.titolo, fondo: r.fondo, ...voce, rateRimaste: Math.max(1, mesiTra(mese, meseDi(voce.prossima)) + 1) });
   }
   spese.sort((a, b) => a.chiave.localeCompare(b.chiave) || a.titolo.localeCompare(b.titolo, 'it'));
   accantonamenti.sort((a, b) => a.prossima.localeCompare(b.prossima));
@@ -721,9 +739,9 @@ export function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
   }
   const fattibilita = !conEntrate
     ? { stato: 'senza-entrate', entrateCents: null, scartoCents: null }
-    : { stato: entrateCents >= totaleCents ? 'fattibile' : 'non-fattibile', entrateCents, scartoCents: entrateCents - totaleCents };
+    : { stato: entrateCents >= totaleCents ? 'fattibile' : entrateCents >= speseCents ? 'solo-spese' : 'non-fattibile', entrateCents, scartoCents: entrateCents - totaleCents };
   return {
-    mese, corrente, spese, accantonamenti, speseCents, spesePagateCents, accantonamentoCents, accantonatoCents, totaleCents,
+    mese, corrente, soloSpese: corrente && meseSoloSpese(d, mese), spese, accantonamenti, speseCents, spesePagateCents, accantonamentoCents, accantonatoCents, totaleCents,
     restaCents: Math.max(0, totaleCents - spesePagateCents - accantonatoCents), fattibilita,
   };
 }
@@ -766,6 +784,36 @@ export function accantonaQuote(d, oggi, prefissoId, soloId = null) {
   return conValidazione(d, oggi, next => {
     for (const v of voci) next.movimenti.push({ id: `${prefissoId}:${v.ricorrenza.id}`.slice(0, 200), tipo: 'risparmio', importoCents: v.daVersareCents, categoria: v.ricorrenza.fondo, data: oggi, nota: `Quota per ${v.ricorrenza.titolo}`.slice(0, 200) });
   });
+}
+// Scelta del mese corrente: «solo spese fisse» (niente accantonamento, il fondo resta com'è e le quote
+// successive aumentano) oppure di nuovo «spese + accantonamento».
+export function scegliSoloSpese(d, oggi, attiva) {
+  const mese = meseDi(oggi);
+  return conValidazione(d, oggi, next => {
+    const altri = (next.soloSpese ?? []).filter(m => m !== mese);
+    if (attiva) next.soloSpese = [...altri, mese].sort(); else if (altri.length) next.soloSpese = altri; else delete next.soloSpese;
+  });
+}
+// Storico del piano: per ogni mese quanto è entrato nei fondi degli impegni, quanto ne è uscito,
+// il saldo dei fondi a fine mese e la scelta fatta.
+export function storicoPiano(d, oggi, n = 12) {
+  const fondi = new Set(d.ricorrenze.filter(r => r.fondo).map(r => r.fondo));
+  const movimenti = d.movimenti.filter(m => fondi.has(m.categoria) && (m.tipo === 'risparmio' || m.tipo === 'prelievo'));
+  if (!fondi.size) return [];
+  const meseOggi = meseDi(oggi);
+  const primo = [...movimenti.map(m => meseDi(m.data)), ...(d.soloSpese ?? []), meseOggi].sort()[0];
+  const da = mesiTra(primo, meseOggi) >= n ? spostaMese(meseOggi, 1 - n) : primo;
+  let saldo = movimenti.filter(m => meseDi(m.data) < da).reduce((t, m) => somma(t, m.tipo === 'risparmio' ? m.importoCents : -m.importoCents), 0);
+  const righe = [];
+  for (let mese = da; mese <= meseOggi; mese = spostaMese(mese, 1)) {
+    const delMese = movimenti.filter(m => meseDi(m.data) === mese);
+    const versatoCents = delMese.filter(m => m.tipo === 'risparmio').reduce((t, m) => somma(t, m.importoCents), 0);
+    const prelevatoCents = delMese.filter(m => m.tipo === 'prelievo').reduce((t, m) => somma(t, m.importoCents), 0);
+    saldo = somma(saldo, versatoCents - prelevatoCents);
+    const scelta = meseSoloSpese(d, mese) ? 'solo-spese' : versatoCents > 0 ? 'accantonato' : mese === meseOggi ? 'da-fare' : 'nessuno';
+    righe.push({ mese, scelta, versatoCents, prelevatoCents, saldoFondiCents: saldo });
+  }
+  return righe;
 }
 // Conferma del pagamento di qualsiasi scadenza; per un impegno preleva dal fondo quanto serve (fino al disponibile nel fondo).
 export function pagaScadenza(d, id, chiave, oggi, idMovimento) {

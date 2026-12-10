@@ -1,4 +1,4 @@
-import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO } from './movimenti.js';
+import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano } from './movimenti.js';
 
 // Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
@@ -563,11 +563,12 @@ function pagata(serieId, chiave) {
 function rigaPianoHome(oggi) {
   if (!dati.ricorrenze.some(r => r.fondo)) return '';
   const p = pianoAccantonamenti(dati, oggi);
+  if (p.soloSpese) return `<p class="nota-piccola">Acqua alla gola: questo mese paghi solo le spese fisse, il fondo resta com’è. <button class="text-button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></p>`;
   if (p.daVersareCents === 0) return `<p class="nota-piccola">Acqua alla gola: quota del mese accantonata (${escapeHtml(euro(p.versatoMeseCents))}). <button class="text-button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></p>`;
   return `<p class="avviso-riga" role="note"><strong>Acqua alla gola:</strong> questo mese metti da parte ancora ${escapeHtml(euro(p.daVersareCents))} per le spese grosse in arrivo.</p>
     <div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button><button class="button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></div>`;
 }
-const STATI_IMPEGNO = { coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
+const STATI_IMPEGNO = { rimandato: 'Rimandato: questo mese solo spese fisse', coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
 function vistaAcqua() {
   const oggi = todayIso(), p = pianoAccantonamenti(dati, oggi), meseOggi = meseDi(oggi);
   const attivi = p.impegni.filter(v => v.stato !== 'concluso');
@@ -613,6 +614,7 @@ function vistaAcqua() {
   ${attivi.length ? `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">I tuoi impegni (${attivi.length})</h2><ul class="impegni">${righeImpegni}</ul></section>` : '<section class="card"><p class="vuoto">Nessun impegno ancora. Aggiungi le spese grosse dell’anno: assicurazioni, tasse, bollo, manutenzioni, regali di Natale.</p></section>'}
   ${candidati}
   ${mesiPesanti}
+  ${tabellaStorico(oggi)}
   ${form}`;
 }
 // Card «Quanto versare»: spese del mese + quote per le scadenze future, con la verifica sulle entrate.
@@ -638,15 +640,13 @@ function cardVersamento(oggi, p) {
     ? '<p class="nota-piccola">Aggiungi le entrate ricorrenti (es. lo stipendio) per sapere se è fattibile. <button class="text-button" type="button" data-action="nuova-entrata">+ Entrata ricorrente</button></p>'
     : fa.stato === 'fattibile'
       ? `<p class="esito esito-ok" role="status"><strong>Fattibile</strong>: entrate previste ${escapeHtml(euro(fa.entrateCents))}, ti restano ${escapeHtml(euro(fa.scartoCents))}.</p>`
-      : `<p class="esito esito-ko" role="status"><strong>Attenzione: non fattibile con le entrate attuali</strong>. Entrate previste ${escapeHtml(euro(fa.entrateCents))}, mancano ${escapeHtml(euro(-fa.scartoCents))}. Rivedi gli importi, sposta una scadenza o usa i risparmi.</p>`;
+      : fa.stato === 'solo-spese'
+        ? `<p class="esito esito-ko" role="status"><strong>Attenzione: le entrate coprono solo le spese fisse</strong>. Entrate previste ${escapeHtml(euro(fa.entrateCents))}, per accantonare tutto mancano ${escapeHtml(euro(-fa.scartoCents))}. Puoi scegliere «Solo spese fisse» e recuperare nei mesi successivi.</p>`
+        : `<p class="esito esito-ko" role="status"><strong>Attenzione: non fattibile con le entrate attuali</strong>. Entrate previste ${escapeHtml(euro(fa.entrateCents))}, mancano ${escapeHtml(euro(-fa.scartoCents))}. Rivedi gli importi, sposta una scadenza o usa i risparmi.</p>`;
   const avanzamento = f.corrente
     ? `<p class="nota-piccola">Già fatto: pagati ${escapeHtml(euro(f.spesePagateCents))}, accantonati ${escapeHtml(euro(f.accantonatoCents))}. <strong>Resta ${escapeHtml(euro(f.restaCents))}</strong>.</p>`
     : '<p class="nota-piccola">Previsione: presuppone che nei mesi precedenti tu segua il piano.</p>';
-  const libero = saldoAttuale(dati) === null ? null : saldoAttuale(dati) - dati.conto.sogliaCents;
-  const azione = f.corrente && p.daVersareCents > 0
-    ? `${libero !== null && p.daVersareCents > libero ? `<p class="avviso-riga" role="note"><strong>Acqua alla gola:</strong> oggi il saldo sopra la soglia è ${escapeHtml(euro(Math.max(0, libero)))}: accantona quello che puoi e completa dopo l’entrata.</p>` : ''}
-      <div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button></div>`
-    : f.corrente && f.accantonamentoCents ? '<p class="nota-piccola">✓ Quote di questo mese accantonate.</p>' : '';
+  const azione = f.corrente ? sceltaDelMese(oggi, f, p) : '';
   return `<section class="card saldo-card" aria-labelledby="titolo-versare">
     <div class="mese-nav">
       <button class="icon-button" type="button" data-action="mese-acqua" data-delta="-1" aria-label="Mese precedente" ${distanza <= 0 ? 'disabled' : ''}>‹</button>
@@ -666,6 +666,62 @@ function cardVersamento(oggi, p) {
     ${azione}
     ${meseAcqua !== meseOggi ? '<p class="centrato"><button class="text-button" type="button" data-action="mese-acqua-corrente">Torna al mese corrente</button></p>' : ''}
   </section>`;
+}
+// Scelta del mese corrente: «Spese + accantonamento» oppure «Solo spese fisse». Mostra prima della scelta
+// quanto salirebbero le quote del mese prossimo, così la decisione è informata.
+function sceltaDelMese(oggi, f, p) {
+  if (!dati.ricorrenze.some(r => r.fondo)) return '';
+  const prossimo = spostaMese(meseDi(oggi), 1);
+  const pieno = f.soloSpese ? scegliSoloSpese(dati, oggi, false) : dati;
+  const saltato = f.soloSpese ? dati : scegliSoloSpese(dati, oggi, true);
+  const completo = fabbisognoMese(pieno, oggi), soloSpese = fabbisognoMese(saltato, oggi);
+  const dopoPieno = fabbisognoMese(pieno, oggi, prossimo).accantonamentoCents, dopoSalto = fabbisognoMese(saltato, oggi, prossimo).accantonamentoCents;
+  const fondiCents = p.impegni.reduce((t, v) => t + v.fondoCents, 0);
+  const effetto = `Il mese prossimo le quote passano da ${escapeHtml(euro(dopoPieno))} a ${escapeHtml(euro(dopoSalto))}.`;
+  if (f.soloSpese) {
+    return `<p class="esito" role="status"><strong>Questo mese: solo spese fisse</strong> (${escapeHtml(euro(f.speseCents))}). Nei fondi restano ${escapeHtml(euro(fondiCents))}. ${effetto}</p>
+      <div class="azioni"><button class="button" type="button" data-action="scelta-mese" data-modo="accantona">Ho cambiato idea: spese + accantonamento (${escapeHtml(euro(completo.totaleCents))})</button></div>`;
+  }
+  if (p.daVersareCents === 0) return completo.accantonamentoCents ? '<p class="nota-piccola">✓ Quote di questo mese accantonate.</p>' : '';
+  const libero = saldoAttuale(dati) === null ? null : saldoAttuale(dati) - dati.conto.sogliaCents;
+  return `<h3>Cosa fai questo mese?</h3>
+    ${libero !== null && p.daVersareCents > libero ? `<p class="avviso-riga" role="note"><strong>Acqua alla gola:</strong> oggi il saldo sopra la soglia è ${escapeHtml(euro(Math.max(0, libero)))}.</p>` : ''}
+    <div class="scelta-mese">
+      <button class="button primario" type="button" data-action="scelta-mese" data-modo="accantona"><strong>Spese + accantonamento</strong><span>${escapeHtml(euro(completo.totaleCents))} · accantona ${escapeHtml(euro(p.daVersareCents))} ora</span></button>
+      <button class="button" type="button" data-action="scelta-mese" data-modo="solo-spese"><strong>Solo spese fisse</strong><span>${escapeHtml(euro(soloSpese.totaleCents))} · il fondo resta, quote dopo più alte</span></button>
+    </div>
+    <p class="nota-piccola">Se scegli solo le spese fisse: ${effetto}</p>`;
+}
+function sceltaMese(modo) {
+  const oggi = todayIso();
+  if (modo === 'solo-spese') {
+    commitAnnullabile(d => scegliSoloSpese(d, oggi, true), d => scegliSoloSpese(d, todayIso(), false),
+      'Questo mese solo spese fisse: il fondo resta, le quote si ridistribuiscono sui mesi successivi.');
+    return;
+  }
+  const eraSaltato = (dati.soloSpese ?? []).includes(meseDi(oggi));
+  if (eraSaltato) {
+    const ripristinato = scegliSoloSpese(dati, oggi, false);
+    if (pianoAccantonamenti(ripristinato, oggi).daVersareCents === 0) {
+      commit(d => scegliSoloSpese(d, oggi, false), { messaggio: 'Questo mese torni ad accantonare.' });
+      return;
+    }
+  }
+  const prefisso = nuovoId();
+  const totale = pianoAccantonamenti(eraSaltato ? scegliSoloSpese(dati, oggi, false) : dati, oggi).daVersareCents;
+  commitAnnullabile(d => accantonaQuote(eraSaltato ? scegliSoloSpese(d, oggi, false) : d, oggi, prefisso),
+    d => { const senza = { ...d, movimenti: d.movimenti.filter(m => !m.id.startsWith(`${prefisso}:`)) }; return eraSaltato ? scegliSoloSpese(senza, todayIso(), true) : senza; },
+    `Accantonati ${euro(totale)} nei fondi del piano.`);
+}
+// Storico come nello schema: per ogni mese la scelta fatta e il saldo dei fondi a fine mese.
+const SCELTE = { accantonato: 'Spese + accantonamento', 'solo-spese': 'Solo spese fisse', nessuno: 'Nessun accantonamento', 'da-fare': 'Da scegliere' };
+function tabellaStorico(oggi) {
+  const righe = storicoPiano(dati, oggi);
+  if (righe.length < 2 && !righe.some(r => r.versatoCents || r.scelta === 'solo-spese')) return '';
+  return `<section class="card" aria-labelledby="titolo-storico"><h2 id="titolo-storico">Le tue scelte</h2>
+    <table class="tabella-storico"><thead><tr><th scope="col">Mese</th><th scope="col">Scelta</th><th scope="col" class="num">Versato</th><th scope="col" class="num">Nei fondi</th></tr></thead>
+    <tbody>${righe.map(r => `<tr><th scope="row">${escapeHtml(nomeMese(r.mese))}</th><td>${escapeHtml(SCELTE[r.scelta])}</td><td class="num">${escapeHtml(euro(r.versatoCents))}</td><td class="num">${escapeHtml(euro(r.saldoFondiCents))}</td></tr>`).join('')}</tbody></table>
+    <p class="nota-piccola">«Nei fondi» è il totale messo da parte per gli impegni a fine mese, al netto di quanto usato per pagarli.</p></section>`;
 }
 function salvaImpegno() {
   const oggi = todayIso();
@@ -904,6 +960,7 @@ function handleClick(event) {
       if (n >= 0 && n < MESI_FABBISOGNO) { meseAcqua = prossimo; render(); }
       break;
     }
+    case 'scelta-mese': if (['accantona', 'solo-spese'].includes(button.dataset.modo)) sceltaMese(button.dataset.modo); break;
     case 'mese-acqua-corrente': meseAcqua = meseDi(todayIso()); render(); break;
     case 'accantona-piano': accantonaPiano(); break;
     case 'accantona-impegno': accantonaPiano(id); break;
