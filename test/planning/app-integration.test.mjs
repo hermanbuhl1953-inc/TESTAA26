@@ -279,8 +279,10 @@ test('acqua alla gola: nuovo impegno, quota del mese, accantona e annulla, pagam
   h.invia('form-impegno');
   const [r] = h.api.dati.ricorrenze;
   assert.equal(r.fondo, 'Assicurazione auto'); assert.equal(r.ogniMesi, 12); assert.equal(r.importoCents, 60000);
-  // 6 mesi (nov→mag): 100 € al mese.
-  assert.match(h.testo(), /Da mettere da parte 100,00 € Già accantonato 0,00 € Mancano 100,00 €/);
+  // 6 mesi (nov→mag): 100 € al mese. Cambio intenzionale: la card «Questo mese» è diventata «Quanto versare»
+  // (spese del mese + quote), senza spese ricorrenti il totale coincide con la quota.
+  assert.match(h.testo(), /Quanto versare a Novembre 2026 › Totale da versare: 100,00 € Spese del mese 0,00 € Accantonamento per le scadenze future 100,00 €/);
+  assert.match(h.testo(), /Assicurazione auto per il 18 mag 2027 · 6 quote rimaste 100,00 €/);
   assert.match(h.testo(), /Assicurazione auto 600,00 €/);
   h.click('vista', { vista: 'home' });
   assert.match(h.testo(), /questo mese metti da parte ancora 100,00 €/);
@@ -291,7 +293,7 @@ test('acqua alla gola: nuovo impegno, quota del mese, accantona e annulla, pagam
   assert.equal(modello.saldoAttuale(h.api.dati), 300000);
   h.click('vista', { vista: 'acqua' });
   h.click('accantona-impegno', { id: r.id });
-  assert.match(h.testo(), /quota del mese|Sei in linea con il piano/);
+  assert.match(h.testo(), /Quote di questo mese accantonate/);
   assert.match(h.testo(), /Nel fondo 100,00 € su 600,00 €/);
   // Pagata in anticipo: 100 € dal fondo, 500 € dal saldo; annullare toglie anche il prelievo.
   h.click('pagata', { id: r.id, chiave: '2027-05-18' });
@@ -305,6 +307,41 @@ test('acqua alla gola: nuovo impegno, quota del mese, accantona e annulla, pagam
   assert.match(h.testo(), /Da preparare/);
   h.click('prepara-impegno', { id: r.id });
   assert.ok(h.api.dati.ricorrenze[0].fondo);
+});
+
+test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fattibilità', () => {
+  const prova = stipendio => {
+    const h = harness();
+    h.saldo('3000');
+    // Affitto 800 € dal 20/11, ogni mese; stipendio dal 27/11.
+    h.click('nuova-scadenza'); h.click('categoria', { categoria: 'Casa' });
+    h.registra('800', { data: '2026-11-20', nota: 'Affitto' });
+    h.click('nuova-entrata'); h.click('categoria', { categoria: 'Stipendio' });
+    h.registra(stipendio, { data: '2026-11-27', nota: 'Stipendio' });
+    h.click('vista', { vista: 'acqua' });
+    h.node('#impegno-nome').value = 'Bollo'; h.node('#impegno-importo').value = '300'; h.node('#impegno-data').value = '2027-02-10'; h.node('#impegno-gia').value = '';
+    h.invia('form-impegno');
+    return h;
+  };
+  const h = prova('2000');
+  // Novembre: affitto 800 + bollo 300/3 = 900.
+  assert.match(h.testo(), /Totale da versare: 900,00 € Spese del mese 800,00 € Accantonamento per le scadenze future 100,00 €/);
+  assert.match(h.testo(), /Fattibile : entrate previste 2000,00 €, ti restano 1100,00 €/);
+  assert.match(h.testo(), /Resta 900,00 €/);
+  // Mese precedente non disponibile; avanti fino a febbraio: il bollo si paga dal fondo.
+  h.click('mese-acqua', { delta: '-1' });
+  assert.match(h.testo(), /Quanto versare a Novembre 2026/);
+  for (let i = 0; i < 3; i += 1) h.click('mese-acqua', { delta: '1' });
+  assert.match(h.testo(), /Quanto versare a Febbraio 2027/);
+  assert.match(h.testo(), /Totale da versare: 800,00 €/);
+  assert.match(h.testo(), /Bollo scade il 10 feb 2027: la paghi dal fondo 0,00 €/);
+  assert.match(h.testo(), /Previsione: presuppone/);
+  h.click('mese-acqua-corrente');
+  assert.match(h.testo(), /Quanto versare a Novembre 2026/);
+  // Stipendio basso: stesso importo da versare, verdetto diverso con lo scostamento.
+  const basso = prova('500');
+  assert.match(basso.testo(), /Totale da versare: 900,00 € Spese del mese 800,00 € Accantonamento per le scadenze future 100,00 €/);
+  assert.match(basso.testo(), /Attenzione: non fattibile con le entrate attuali . Entrate previste 500,00 €, mancano 400,00 €/);
 });
 
 test('acqua alla gola: nome impegno con HTML escapato', () => {

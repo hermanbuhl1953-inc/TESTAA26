@@ -11,7 +11,7 @@ import {
   movimentiDelMese, spostaMese, nomeMese, riepilogoArchivio, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza,
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
-  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra,
+  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -400,4 +400,85 @@ test('mesi: confine d’anno e nomi in italiano', () => {
   assert.equal(spostaMese('2026-01', -1), '2025-12');
   assert.equal(spostaMese('2026-12', 1), '2027-01');
   assert.equal(nomeMese('2026-12'), 'Dicembre 2026');
+});
+
+// ---- Quanto versare nel mese: spese del mese + quote, entrate solo per la fattibilità ----
+// Scenario: oggi 18/11/2026, affitto 800 €/mese il 5, assicurazione 600 € il 15/05/2027 (impegno, 6 mesi).
+function scenarioVersamento({ stipendioCents = 180000, conStipendio = true } = {}) {
+  let d = impostaConto(datiVuoti(), { saldoCents: 300000, data: '2026-11-01', sogliaCents: 0 }, oggi);
+  d = aggiungiRicorrenza(d, ric({ id: 'affitto', titolo: 'Affitto', importoCents: 80000, categoria: 'Casa', inizio: '2026-11-05' }), oggi);
+  if (conStipendio) d = aggiungiRicorrenza(d, ric({ id: 'stip', tipo: 'entrata', titolo: 'Stipendio', importoCents: stipendioCents, categoria: 'Stipendio', inizio: '2026-11-27' }), oggi);
+  return aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Trasporti', inizio: '2027-05-15', ogniMesi: 12 }, oggi);
+}
+
+test('quanto versare: spese mensili + quota per la spesa futura tra 6 mesi, con dettaglio', () => {
+  const f = fabbisognoMese(scenarioVersamento(), oggi);
+  assert.equal(f.mese, '2026-11'); assert.equal(f.corrente, true);
+  // L'affitto del 5/11 è dopo il saldo inserito (1/11) e non è confermato: scaduto, da pagare ora.
+  assert.deepEqual(f.spese.map(v => [v.titolo, v.importoCents, v.scaduta, v.pagata]), [['Affitto', 80000, true, false]]);
+  assert.deepEqual(f.accantonamenti.map(v => [v.titolo, v.quotaCents, v.rateRimaste, v.prossima]), [['Assicurazione', 10000, 6, '2027-05-15']]);
+  assert.equal(f.speseCents, 80000); assert.equal(f.accantonamentoCents, 10000); assert.equal(f.totaleCents, 90000);
+  assert.equal(f.restaCents, 90000);
+  // Pagato l'affitto e accantonata la quota: totale invariato, resta zero.
+  let d = pagaScadenza(scenarioVersamento(), 'affitto', '2026-11-05', oggi, 'p1');
+  d = accantonaQuote(d, oggi, 'q');
+  const dopo = fabbisognoMese(d, oggi);
+  assert.equal(dopo.totaleCents, 90000); assert.equal(dopo.spesePagateCents, 80000); assert.equal(dopo.accantonatoCents, 10000); assert.equal(dopo.restaCents, 0);
+  // Mese fuori intervallo rifiutato.
+  assert.throws(() => fabbisognoMese(d, oggi, '2026-10'), /quello corrente/);
+  assert.throws(() => fabbisognoMese(d, oggi, spostaMese('2026-11', MESI_FABBISOGNO)), /quello corrente/);
+});
+
+test('quanto versare: ricalcolo mese per mese su mesi rimasti e accantonato effettivo', () => {
+  // Mese futuro scelto: presuppone il piano rispettato. Maggio: scadenza coperta, si paga dal fondo.
+  const d0 = scenarioVersamento();
+  assert.equal(fabbisognoMese(d0, oggi, '2027-01').accantonamentoCents, 10000);
+  assert.equal(fabbisognoMese(d0, oggi, '2027-01').accantonamenti[0].rateRimaste, 4);
+  const maggio = fabbisognoMese(d0, oggi, '2027-05');
+  assert.equal(maggio.accantonamentoCents, 0); assert.equal(maggio.speseCents, 80000);
+  // Giugno: ricomincia il ciclo per maggio 2028, 11 quote.
+  assert.equal(fabbisognoMese(d0, oggi, '2027-06').accantonamenti[0].quotaCents, Math.ceil(60000 / 11));
+  // Passa a dicembre dopo aver versato a novembre: quota invariata (500 € in 5 mesi).
+  const versato = accantonaQuote(d0, oggi, 'q');
+  assert.equal(fabbisognoMese(versato, '2026-12-03').accantonamentoCents, 10000);
+  assert.equal(fabbisognoMese(versato, '2026-12-03').accantonamenti[0].rateRimaste, 5);
+  // Passa a dicembre senza aver versato: la quota sale (600 € in 5 mesi).
+  assert.equal(fabbisognoMese(d0, '2026-12-03').accantonamentoCents, 12000);
+  // Accantonamento parziale (250 € già da parte): (600 − 250) / 5.
+  const parziale = aggiungiMovimento(d0, { id: 'g', tipo: 'risparmio', importoCents: 25000, categoria: 'Assicurazione', data: '2026-11-10' }, oggi);
+  assert.equal(fabbisognoMese(parziale, '2026-12-03').accantonamentoCents, 7000);
+});
+
+test('quanto versare: impegno nel mese non coperto dal fondo diventa spesa del mese; scadenza grossa fuori piano conta intera', () => {
+  let d = scenarioVersamento();
+  d = aggiungiImpegno(d, { id: 'tari', titolo: 'TARI', importoCents: 20000, categoria: 'Casa', inizio: '2026-11-30', ogniMesi: 0 }, oggi);
+  d = aggiungiRicorrenza(d, ric({ id: 'bollo', titolo: 'Bollo', importoCents: 25000, categoria: 'Trasporti', inizio: '2026-11-25', ogniMesi: 12 }), oggi);
+  const f = fabbisognoMese(d, oggi);
+  // TARI questo mese: la quota (200 €) è già l'intero importo; non è doppiata tra le spese.
+  assert.deepEqual(f.accantonamenti.map(v => [v.titolo, v.quotaCents]), [['TARI', 20000], ['Assicurazione', 10000]]);
+  assert.deepEqual(f.spese.map(v => v.titolo), ['Affitto', 'Bollo']);
+  assert.equal(f.totaleCents, 80000 + 25000 + 20000 + 10000);
+  // A dicembre, TARI scaduta e non pagata con il fondo vuoto: tutto l'importo va versato subito (e pagato dal fondo).
+  const dic = fabbisognoMese(d, '2026-12-03');
+  const tari = dic.accantonamenti.find(v => v.titolo === 'TARI');
+  assert.equal(tari.quotaCents, 20000); assert.equal(tari.prossima, '2026-11-30');
+  // Pagata in parte dal fondo (50 €): i restanti 150 € escono dal saldo, nulla resta da versare per TARI.
+  let p = aggiungiMovimento(d, { id: 'g', tipo: 'risparmio', importoCents: 5000, categoria: 'TARI', data: '2026-11-10' }, oggi);
+  p = pagaScadenza(p, 'tari', '2026-11-30', '2026-11-30', 'pt');
+  assert.equal(fabbisognoMese(p, '2026-12-03').accantonamenti.some(v => v.titolo === 'TARI'), false);
+});
+
+test('fattibilità: le entrate non cambiano il versamento necessario, solo il verdetto', () => {
+  const ricco = fabbisognoMese(scenarioVersamento({ stipendioCents: 200000 }), oggi, '2026-12');
+  const povero = fabbisognoMese(scenarioVersamento({ stipendioCents: 50000 }), oggi, '2026-12');
+  const senza = fabbisognoMese(scenarioVersamento({ conStipendio: false }), oggi, '2026-12');
+  for (const f of [povero, senza]) {
+    assert.equal(f.totaleCents, ricco.totaleCents); assert.equal(f.speseCents, ricco.speseCents); assert.equal(f.accantonamentoCents, ricco.accantonamentoCents);
+  }
+  assert.equal(ricco.totaleCents, 90000);
+  assert.deepEqual(ricco.fattibilita, { stato: 'fattibile', entrateCents: 200000, scartoCents: 110000 });
+  assert.deepEqual(povero.fattibilita, { stato: 'non-fattibile', entrateCents: 50000, scartoCents: -40000 });
+  assert.deepEqual(senza.fattibilita, { stato: 'senza-entrate', entrateCents: null, scartoCents: null });
+  // Esattamente uguale: fattibile.
+  assert.equal(fabbisognoMese(scenarioVersamento({ stipendioCents: 90000 }), oggi, '2026-12').fattibilita.stato, 'fattibile');
 });

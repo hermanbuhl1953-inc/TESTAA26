@@ -180,6 +180,18 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
 .impegno-testa { display: flex; justify-content: space-between; gap: .5rem; font-variant-numeric: tabular-nums; }
 .impegno .riga-azioni { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 .barra-fondo { background: var(--serie-saldo); }
+/* Quanto versare: dettaglio voci ed esito della verifica sulle entrate (testo + icona, mai solo colore). */
+.saldo-card h3 { margin: .9rem 0 .3rem; font-size: .95rem; }
+.dettaglio-voci { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.dettaglio-voci li { display: flex; justify-content: space-between; gap: .75rem; font-variant-numeric: tabular-nums; }
+.dettaglio-voci strong { white-space: nowrap; }
+.esito { margin: .75rem 0 0; padding: .6rem .75rem; border-radius: 8px; border: 1px solid var(--linea); }
+.esito-ok::before { content: "✓ "; font-weight: 700; }
+.esito-ko { border: 2px solid var(--serie-spese); }
+.esito-ko::before { content: "! "; font-weight: 700; }
+.mese-nav h2 { margin: 0; text-align: center; }
+.icon-button[disabled] { opacity: .35; cursor: default; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .legenda { display: flex; gap: 1rem; font-size: .88rem; color: var(--testo-2); margin-bottom: .4rem; }
 .legenda span { display: inline-flex; align-items: center; gap: .35rem; }
 .campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }

@@ -1,22 +1,22 @@
 {
-  "shell": "1a7bf43b1168f7f9e5e7",
-  "runtime": "./assets/shell/runtime-50de322b208936075672.js",
+  "shell": "d83404aa90c17d9e5439",
+  "runtime": "./assets/shell/runtime-ab8acc498d6b10b4ee96.js",
   "files": [
     {
       "path": "./index.html",
-      "sha256": "2dc618dd8e74d945e7f3066aa15d2e34560760d29c26ea915ccd40b4765fd5bd"
+      "sha256": "e971e9787938125b4fb122d4fcaced68cf0a27a2d70c2eb0fdce42e79d866955"
     },
     {
       "path": "./app.js",
-      "sha256": "50de322b208936075672fdc2baebac25fae374d60ff4f7c912b6cd03871ea41a"
+      "sha256": "ab8acc498d6b10b4ee96d72330e7ac742ad0187057aab1da301b25229604ecc1"
     },
     {
-      "path": "./assets/shell/runtime-50de322b208936075672.js",
-      "sha256": "50de322b208936075672fdc2baebac25fae374d60ff4f7c912b6cd03871ea41a"
+      "path": "./assets/shell/runtime-ab8acc498d6b10b4ee96.js",
+      "sha256": "ab8acc498d6b10b4ee96d72330e7ac742ad0187057aab1da301b25229604ecc1"
     },
     {
       "path": "./styles.css",
-      "sha256": "7b8d00da69fa5cd636f5a125c7c0ae48a0ed6ba5db7ac6e3a82c275e5f8d7882"
+      "sha256": "d5efe2fa4fca0c536934b8054b9d7de7860da4f687bba44cb497288bcb68f7e9"
     },
     {
       "path": "./planning.js",
@@ -24,7 +24,7 @@
     },
     {
       "path": "./movimenti.js",
-      "sha256": "a5958ffbc2e4937a095a79e9ade0abb6fe581f5fbd0354849cb7a66db12a8e54"
+      "sha256": "cac95805abf3319d5fbf2f5702c8398231027414cfbb71f6d167936b3e793f28"
     },
     {
       "path": "./manifest.webmanifest",
@@ -43,5 +43,5 @@
       "sha256": "30998c80710334d4df0b51cc8f707ccbb638d9bf5a65ca87477414978fcf2b9a"
     }
   ],
-  "id": "1e404bbe98f12f4f64d2"
+  "id": "622b15ba4cdf2ad33f23"
 }
