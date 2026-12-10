@@ -1,47 +1,35 @@
 // Generato da build-shell: cache sigillata, mai aggiornata asset per asset.
 const RELEASE = {
-  "shell": "9ace8716c9120a57222f",
-  "runtime": "./assets/shell/runtime-05f64c0855bcfbfcea0c.js",
+  "shell": "e329e6ac9a1ff78c245f",
+  "runtime": "./assets/shell/runtime-f479b2152014d3a91d46.js",
   "files": [
     {
       "path": "./index.html",
-      "sha256": "7d45b9dfc82a787316f515f1c62bf2dab6385a845102cf9a4b046d8243b2d187"
+      "sha256": "dea2cf3829ea4b44e35bad8957731eafd124a1d0c2922e6bb7b4e8b6685f5d9f"
     },
     {
       "path": "./app.js",
-      "sha256": "05f64c0855bcfbfcea0c385b04b1e9d8e6f3ce86e2cf1e770d29c26d1b0324a6"
+      "sha256": "f479b2152014d3a91d46a9e8405ceec5cb7b43e9bb7db3f498f0aa85ce115ec7"
     },
     {
-      "path": "./assets/shell/runtime-05f64c0855bcfbfcea0c.js",
-      "sha256": "05f64c0855bcfbfcea0c385b04b1e9d8e6f3ce86e2cf1e770d29c26d1b0324a6"
+      "path": "./assets/shell/runtime-f479b2152014d3a91d46.js",
+      "sha256": "f479b2152014d3a91d46a9e8405ceec5cb7b43e9bb7db3f498f0aa85ce115ec7"
     },
     {
       "path": "./styles.css",
-      "sha256": "639b3bb0785165e095e99edccd42f30abc295c7981ee58ff285b8efcf413109b"
+      "sha256": "5ddbfce5f6e8a76ade153cdc84a8d9546bb897088cc3d9d05d189e4ea33df1b7"
     },
     {
       "path": "./planning.js",
       "sha256": "2f304f5c75bf1a28c2e831488200fd1134ae150bb146b8532e53eac42a27b542"
     },
     {
-      "path": "./radar.js",
-      "sha256": "82d6cbfa5263cfb88bb113cf09595058f0703cef1fae3196ce68acf9a2f3f139"
+      "path": "./movimenti.js",
+      "sha256": "4d0819a878a6f8d577e96bc746393d8324acda71566666125c501d35406fef45"
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "e88e0722fa4538bad8a6bff90bb083b8d69a0953123d9dad52db34f8a4516540"
-    },
-    {
-      "path": "./assets/catalog/deadlines.json",
-      "sha256": "243c8dfda8d228e61afe9fc7076c2af24d0969146e58b3fd0dd2defb9819756c"
-    },
-    {
-      "path": "./assets/catalog/benefits.json",
-      "sha256": "b05639550debe7ebd30cf92dad40842a0f8391b1242ac0b1e930e3eeb4ba3704"
-    },
-    {
-      "path": "./assets/catalog/source-monitoring.json",
-      "sha256": "b52cbb2adecc431e69ac55fa0d1b6e8d6b12768b0170e979f8925a2b95d9dbb6"
+      "sha256": "14464c757ed81111fca0baff321736486b0d4722cc1fadf29ac5547bd1e42222"
     },
     {
       "path": "./icons/icon.svg",
@@ -56,9 +44,9 @@ const RELEASE = {
       "sha256": "30998c80710334d4df0b51cc8f707ccbb638d9bf5a65ca87477414978fcf2b9a"
     }
   ],
-  "id": "88b14bd7b694a876f3d7"
+  "id": "4e11f2a74548ea988567"
 };
-const CACHE_NAME = `scadenzario-shell-v15-${RELEASE.id}`;
+const CACHE_NAME = `scadenzario-shell-v16-${RELEASE.id}`;
 const marker = new URL('./.shell-complete', self.registration.scope).href;
 const absolute = path => new URL(path, self.registration.scope).href;
 const critical = new Set(RELEASE.files.map(file => absolute(file.path)));

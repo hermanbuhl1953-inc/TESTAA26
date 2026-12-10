@@ -1,6 +1,6 @@
 // Generato da build-shell: cache sigillata, mai aggiornata asset per asset.
 const RELEASE = __SHELL_RELEASE__;
-const CACHE_NAME = `scadenzario-shell-v15-${RELEASE.id}`;
+const CACHE_NAME = `scadenzario-shell-v16-${RELEASE.id}`;
 const marker = new URL('./.shell-complete', self.registration.scope).href;
 const absolute = path => new URL(path, self.registration.scope).href;
 const critical = new Set(RELEASE.files.map(file => absolute(file.path)));

@@ -9,7 +9,7 @@ const outputDirectory = path.join(projectDirectory, 'site');
 const publicFiles = [
   'app.js',
   'planning.js',
-  'radar.js',
+  'movimenti.js',
   'index.html',
   'manifest.webmanifest',
   'service-worker.js',
