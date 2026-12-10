@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { SCHEMA_VERSION, emptyPlanner, validateSeries, occurrences, updateSeries, getOccurrence, setOccurrenceActual, setOccurrenceCancelled, migrate, project, cashReport } from '../../planning.js';
-import { buildRadar, filterAgenda } from '../../radar.js';
 
 const today = '2026-11-18';
 const series = (extra = {}) => ({ id: 'r@1', title: 'Rata', dueDate: '2026-01-20', recurrenceMonths: 1, amountCents: 10001, cashMode: 'same', cashDate: null, endDate: null, count: null, overrides: {}, archived: false, completed: false, category: 'casa', reminderDays: [7], ...extra });
@@ -90,9 +89,9 @@ test('cancellazione singola è tombstone: nessuna rata aggiunta, ripristino iden
   assert.equal(getOccurrence(cancelled, '2027-01-20'), null);
   assert.equal(report(cancelled).expenseForecastCents, 0);
   assert.equal(project(planner(), [cancelled], today, '2026-11-30').rows.length, 0);
-  assert.equal(buildRadar(planner(), [cancelled], today).items.filter(i => i.occurrenceId === 'r@1@2026-11-20').length, 0);
-  assert.equal(filterAgenda(occurrences([cancelled], '2026-11-30'), { period: 'all' }, today).length, 0);
-  assert.equal(filterAgenda(occurrences([cancelled], '2026-11-30'), { period: 'all', status: 'cancelled' }, today).length, 1);
+  // Cambio intenzionale (v4): radar.js e l'agenda sono archiviati in _archivio/ con la vista Radar.
+  // Resta la verifica equivalente sul motore: il tombstone è visibile come annullato, non come rata aperta.
+  assert.deepEqual(occurrences([cancelled], '2026-11-30').map(o => [o.key, o.cancelled]), [['2026-11-20', true]]);
   assert.throws(() => setOccurrenceActual(cancelled, '2026-11-20', { date: today, amountCents: 1 }, today), /Ripristina/);
   const restored = setOccurrenceCancelled(cancelled, '2026-11-20', false);
   assert.equal(report(restored).expenseForecastCents, 12501);

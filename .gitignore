@@ -10,5 +10,5 @@ node_modules/
 .vscode/
 .DS_Store
 *.iml
-backend/data/source-state.json
+_archivio/bonus-radar/backend/data/source-state.json
 site/

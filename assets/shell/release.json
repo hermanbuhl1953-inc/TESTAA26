@@ -1,46 +1,34 @@
 {
-  "shell": "9ace8716c9120a57222f",
-  "runtime": "./assets/shell/runtime-05f64c0855bcfbfcea0c.js",
+  "shell": "db838c9782da1e1a8081",
+  "runtime": "./assets/shell/runtime-7e67b0a0eccdb89efd0d.js",
   "files": [
     {
       "path": "./index.html",
-      "sha256": "7d45b9dfc82a787316f515f1c62bf2dab6385a845102cf9a4b046d8243b2d187"
+      "sha256": "922ad1ef90794ac5c83da09e8775627aeab49827560a1d7cb3ba067bd1b14293"
     },
     {
       "path": "./app.js",
-      "sha256": "05f64c0855bcfbfcea0c385b04b1e9d8e6f3ce86e2cf1e770d29c26d1b0324a6"
+      "sha256": "7e67b0a0eccdb89efd0d6a5d93fa37c477b23236d1813e20899b228b055e188b"
     },
     {
-      "path": "./assets/shell/runtime-05f64c0855bcfbfcea0c.js",
-      "sha256": "05f64c0855bcfbfcea0c385b04b1e9d8e6f3ce86e2cf1e770d29c26d1b0324a6"
+      "path": "./assets/shell/runtime-7e67b0a0eccdb89efd0d.js",
+      "sha256": "7e67b0a0eccdb89efd0d6a5d93fa37c477b23236d1813e20899b228b055e188b"
     },
     {
       "path": "./styles.css",
-      "sha256": "639b3bb0785165e095e99edccd42f30abc295c7981ee58ff285b8efcf413109b"
+      "sha256": "81a815ce03450c2edbb58444d7c8599675c023d4280c6f3d838fa5b525d89ab3"
     },
     {
       "path": "./planning.js",
       "sha256": "2f304f5c75bf1a28c2e831488200fd1134ae150bb146b8532e53eac42a27b542"
     },
     {
-      "path": "./radar.js",
-      "sha256": "82d6cbfa5263cfb88bb113cf09595058f0703cef1fae3196ce68acf9a2f3f139"
+      "path": "./movimenti.js",
+      "sha256": "887899667934c61d1120c88fe3520e88e4dfc7daaf626e8c53a0aa10e25cb609"
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "e88e0722fa4538bad8a6bff90bb083b8d69a0953123d9dad52db34f8a4516540"
-    },
-    {
-      "path": "./assets/catalog/deadlines.json",
-      "sha256": "243c8dfda8d228e61afe9fc7076c2af24d0969146e58b3fd0dd2defb9819756c"
-    },
-    {
-      "path": "./assets/catalog/benefits.json",
-      "sha256": "b05639550debe7ebd30cf92dad40842a0f8391b1242ac0b1e930e3eeb4ba3704"
-    },
-    {
-      "path": "./assets/catalog/source-monitoring.json",
-      "sha256": "b52cbb2adecc431e69ac55fa0d1b6e8d6b12768b0170e979f8925a2b95d9dbb6"
+      "sha256": "14464c757ed81111fca0baff321736486b0d4722cc1fadf29ac5547bd1e42222"
     },
     {
       "path": "./icons/icon.svg",
@@ -55,5 +43,5 @@
       "sha256": "30998c80710334d4df0b51cc8f707ccbb638d9bf5a65ca87477414978fcf2b9a"
     }
   ],
-  "id": "88b14bd7b694a876f3d7"
+  "id": "f111abd4e3445f28c3da"
 }

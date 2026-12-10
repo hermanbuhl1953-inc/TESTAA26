@@ -1,150 +1,60 @@
 # Scadenzario
 
-Prototipo web installabile (PWA) per organizzare le scadenze personali, senza installare Flutter o Android Studio.
+PWA per tenere sotto controllo saldo del conto, scadenze, abbonamenti, uscite ed entrate, e per capire quanto si può accantonare. Funziona offline e salva i dati solo nel browser (localStorage). HTML, CSS e JavaScript vanilla, nessuna dipendenza.
 
-## Avvio con monitoraggio automatico delle fonti
+## Avvio
 
-1. Installa Node.js 22.3 o successivo, se non è già disponibile.
-2. Apri questa cartella in Visual Studio Code e un terminale PowerShell.
-3. Installa le dipendenze backend:
-
-```powershell
-npm ci
+```bash
+npm run build   # rigenera app.js, runtime, index.html e service-worker.js
+npm start       # http://127.0.0.1:4173
+npm test        # test di modello, migrazione, interfaccia e service worker
 ```
 
-4. Esegui:
+Il service worker si attiva solo in HTTPS o su localhost.
 
-```powershell
-node server.mjs
-```
+## Viste
 
-Il server funziona anche senza configurare OpenAI; per abilitare l'estrazione AI in locale, configura `OPENAI_API_KEY` nell'ambiente del processo prima dell'avvio.
+- **Home**: saldo disponibile; quanto puoi accantonare senza scendere sotto la soglia minima; saldo previsto e punto più basso; totale nei fondi. Sotto, le scadenze programmate (per default 3 mesi; 1, 3, 6 o 12 mesi) con **Pagata/Incassata** e **Salta**. Le scadute non confermate stanno in "Da confermare".
+- **Registra**: spesa, entrata o accantonamento (anche le entrate possono ripetersi: pulsante «+ Nuova entrata ricorrente» in Home e Scadenze) (versa o preleva da un fondo). Si ripete: mai, ogni 1, 2, 3, 6 o 12 mesi. Con una data futura e "Mai" diventa una scadenza programmata. Invio con Enter. Sotto, gli ultimi 10 movimenti del mese: tocca per modificare, × per eliminare (con Annulla).
+- **Acqua alla gola**: le spese grosse che sai che arriveranno (assicurazioni, tasse, bollo…). Per ognuna: importo, data, ogni quanto si ripete, quanto hai già da parte. L'app calcola la **quota del mese** per arrivarci coperto, la registra con un tocco («Accantona X € ora») nel fondo dell'impegno, segnala gli impegni urgenti, mostra i **mesi pesanti** dei prossimi 12 mesi, verifica che il piano a regime stia nel margine tra entrate e uscite ricorrenti e propone le scadenze grosse o rare non ancora pianificate («Metti nel piano»).
+- **Scadenze**: abbonamenti e ricorrenze attive con prossima data e costo medio mensile; modifica (nome, importo, categoria, fine), termina, elimina.
+- **Report**: mese con frecce. Entrate, Spese e **Saldo del mese** (entrate + prelievi − spese − accantonamenti). Spese per categoria, grafico SVG di 6 mesi, movimenti filtrabili.
+- **Impostazioni** (icona ⚙): saldo e soglia, nome profilo, categorie e fondi, backup JSON, cancellazione con doppia conferma.
 
-5. Visita `http://127.0.0.1:4173`. Il servizio controlla le fonti ufficiali all'avvio e poi ogni 24 ore, finché resta in esecuzione.
+## Regole del saldo
 
-Con **Live Server** o `python -m http.server` la PWA continua a funzionare con il catalogo locale, ma non ha API né monitoraggio automatico. Non aprire `index.html` con doppio clic se vuoi usare il catalogo o installare la PWA: i browser limitano queste funzioni sui file `file://`.
+- Il saldo inserito vale a fine giornata. I movimenti già registrati quel giorno sono considerati inclusi; quelli successivi lo aggiornano.
+- Una scadenza cambia il saldo solo quando la confermi con Pagata. Il pagamento è collegato alla scadenza e si può correggere (importo e data) toccandolo.
+- Nella proiezione le scadute non confermate contano oggi; nello stesso giorno le uscite precedono le entrate (stima prudente).
+- Quota accantonabile = punto più basso previsto nel periodo − soglia minima.
+- Un accantonamento toglie dal saldo disponibile e aumenta il suo fondo; un prelievo fa il contrario e non può superare il fondo.
+- **Impegni (Acqua alla gola)**: quota = (importo − già nel fondo) ÷ mesi rimasti, contando sia il mese corrente sia quello della scadenza (180 € da gennaio a settembre = 9 quote da 20 €), arrotondata per eccesso al centesimo; quanto versi questo mese conta per la quota del mese. Dopo il pagamento riparte il ciclo successivo. Con **Pagata** l'importo esce prima dal fondo (prelievo automatico, annullabile insieme al pagamento) e solo il resto dal saldo. Nella proiezione della Home le quote future sostituiscono la spesa grossa, quindi la quota accantonabile tiene già conto del piano.
+- **Quanto versare nel mese** (Acqua alla gola, mese corrente e i prossimi 11 con ‹ ›): totale = **spese del mese** (scadenze di spesa fuori piano che cadono nel mese, più le scadute non confermate dopo il saldo inserito nel mese corrente) + **accantonamento** (quote degli impegni). Nel mese corrente mostra quanto è già pagato/accantonato e quanto resta; i mesi futuri presuppongono il piano rispettato. Il calcolo si rifà a ogni apertura in base ai mesi rimasti e a quanto è davvero nei fondi. Le **entrate** ricorrenti del mese servono solo al verdetto: *Fattibile* se coprono il totale, altrimenti *Non fattibile* con la cifra mancante; non cambiano mai l'importo da versare.
+- **Scelta del mese**: nel mese corrente scegli «Spese + accantonamento» (accantona le quote) oppure «Solo spese fisse». Con «solo spese» questo mese non si accantona nulla, quanto già nei fondi resta e le quote si ridistribuiscono sui mesi rimasti (l'app mostra prima di quanto salgono); la scelta si annulla o si cambia («Ho cambiato idea»). Se un impegno scade proprio nel mese saltato, la parte non coperta dal fondo diventa spesa del mese. La tabella «Le tue scelte» riporta, mese per mese, la scelta, il versato e il totale nei fondi. Dato salvato: campo facoltativo `soloSpese` (mesi AAAA-MM), incluso nel backup.
+- **Confronta con la banca** (Home): inserisci il saldo *disponibile* della banca. Se non coincide, l'app mostra la differenza e le scadenze ancora da confermare, poi puoi registrare la differenza come «Non registrato» (visibile nel Report) oppure ripartire da un nuovo saldo. Dopo 7 giorni senza controllo compare un promemoria.
 
-Per fermare il servizio usa `Ctrl+C` nel terminale. Per avere controlli anche quando il proprio computer è spento serve distribuire il backend su un host sempre attivo con disco persistente; una pubblicazione statica o un servizio serverless senza stato persistente non basta. Il prototipo non è ancora pubblicato su Internet.
+## File
 
-## Pubblicazione pianificata con GitHub Actions e Pages
+| File | Ruolo |
+|---|---|
+| `movimenti.js` | Modello puro v5: conto, movimenti, ricorrenze, fondi, quadro del saldo, migrazione, report. |
+| `planning.js` | Motore delle ricorrenze (fine mese, bisestili, regole) e validatore dei dati v1–v3. |
+| `app-source.js` | Interfaccia e salvataggio. Da qui si modifica l'app. |
+| `index.html`, `styles.css` | Shell e stile (tema chiaro e scuro dal sistema). |
+| `scripts/build-shell.mjs` | Genera `app.js`, `assets/shell/runtime-*.js`, `index.html` autosufficiente e `service-worker.js` con gli hash della release. |
+| `scripts/service-worker.template.js` | Sorgente del worker: cache sigillata `scadenzario-shell-v17`. |
+| `scripts/build-pages.mjs` | Crea `site/` per GitHub Pages. |
 
-È predisposto `.github/workflows/pages.yml`; sul branch predefinito `main`, il workflow:
+`app.js`, `service-worker.js` e lo script incorporato in `index.html` sono generati: non modificarli a mano.
 
-- esegue i test e controlla le fonti all'avvio, su richiesta e una volta al giorno;
-- se è configurato il secret Actions `OPENAI_API_KEY`, invia a OpenAI il testo estratto da pagine e PDF solo quando rileva una variazione e salva la proposta AI nello stato privato; senza il secret resta attiva la revisione manuale;
-- salva il risultato pubblico in `assets/catalog/source-monitoring.json` e lo stato necessario al controllo successivo in `backend/data/source-state.json`;
-- pubblica su GitHub Pages solo l'app e i cataloghi pubblici, senza esporre la cartella `backend`, quando la pubblicazione è abilitata.
+## Dati
 
-Il repository indicato per questa base è `https://github.com/hermanbuhl1953-inc/TESTAA26.git`, attualmente privato. Il monitoraggio pianificato è stato eseguito; la pubblicazione Pages è disattivata finché non viene abilitata nelle impostazioni del repository. Per pubblicare, prima verifica che il piano supporti GitHub Pages per un repository privato e decidi se il sito può essere pubblico. Poi configura **Settings → Pages → Build and deployment → GitHub Actions** e crea la variabile Actions `PUBLISH_GITHUB_PAGES` con valore `true` in **Settings → Secrets and variables → Actions → Variables**. Le esecuzioni successive pubblicano il sito; se il piano o la configurazione non lo consentono, lascia la variabile non impostata e il monitoraggio continuerà comunque.
+- Chiave `scadenzario.pwa.v5`: `{ schemaVersion: 5, profilo, categorie {spesa, entrata, risparmio}, conto, movimenti[], ricorrenze[], archivioV3 }`.
+- Conto: `{ saldoCents, data, sogliaCents, inclusi[], verificato }`. Movimento: `{ id, tipo: spesa|entrata|risparmio|prelievo, importoCents, categoria, data, nota?, serieId?, chiave? }`. Ricorrenza: `{ id, tipo: spesa|entrata, titolo, importoCents, categoria, inizio, ogniMesi, fine, saltate[] }`. Importi in centesimi interi.
+- **Migrazione**: al primo avvio vengono convertiti i dati `v4`, `v3` o `v1`. Dal vecchio Scadenzario tornano attivi pagamenti effettivi, scadenze, entrate previste, saldo e riserva (che diventa la soglia). Restano solo nell'archivio originale `archivioV3`, incluso nel backup: serie archiviate, promemoria senza importo e date spostate a mano. Le chiavi vecchie non vengono toccate.
+- Il ripristino accetta backup v1–v5, li valida e chiede conferma prima di sostituire i dati.
+- Protezioni: `escapeHtml` su ogni valore mostrato, Web Lock per le scritture, blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce.
 
-I risultati pubblicati sono uno snapshot: l'applicazione resta statica; GitHub Actions aggiorna lo stato delle fonti e ridistribuisce il sito. Il workflow registra le impronte delle pagine nel repository per poter rilevare variazioni tra esecuzioni. Non caricare nel repository credenziali, documenti o dati personali. I controlli possono essere ritardati da GitHub o fallire se una fonte blocca richieste automatiche.
+## Archivio
 
-## Controllo delle fonti e revisione
-
-- Il registro controlla soltanto fonti nazionali INPS e ARERA, coerentemente con il catalogo per persone e famiglie.
-- Il catalogo in app è curato da schede ufficiali per persone e famiglie, non importato come regole da cataloghi statistici. L'API CKAN di [dati.gov.it](https://www.dati.gov.it/api) indicizza, ad esempio, il dataset INPS [Assegno Unico Nuclei 2022-2024](https://dati.gov.it/opendata/dataset/assegno-unico-nuclei-2022-2024), ma i suoi CSV/JSON contengono conteggi aggregati e importi storici, non requisiti correnti o una verifica individuale; per questo non viene trattato come elenco di bonus richiedibili. Il nuovo portale [Incentivi Italia](https://www.incentivitalia.gov.it/il-progetto) è rivolto principalmente agli incentivi alle imprese e non è usato per il catalogo familiare.
-- Il sistema confronta il contenuto delle pagine e, solo se rileva un cambiamento e `OPENAI_API_KEY` è configurata, usa lo SDK OpenAI con Structured Outputs JSON Schema per generare una proposta in `pendingProposal` dentro `backend/data/source-state.json`. Configura `OPENAI_API_KEY` come secret GitHub Actions; `OPENAI_MODEL` è una variabile facoltativa (predefinito `gpt-4o-mini`). In locale, definisci `OPENAI_API_KEY` nell'ambiente prima di avviare Node.
-- Con il backend attivo, la sezione **Bonus e agevolazioni** mostra la coda staging. `GET /api/staging` restituisce le variazioni in attesa; `POST /api/staging/approve` aggiunge una bozza al catalogo dopo una conferma esplicita, mentre `POST /api/staging/discard` rimuove la voce dalla coda. La conferma richiede una verifica sulla fonte: la data di approvazione viene registrata come ultima verifica. Le API di scrittura richiedono origine same-site e il server ascolta in locale per impostazione predefinita.
-- Il monitor estrae anche i link `.pdf` HTTPS sullo stesso host della pagina (fino a cinque per fonte) e supporta fonti che sono direttamente PDF. Ogni download ha timeout di 15 secondi e limite di 10 MB; il testo viene passato all'estrazione AI solo quando il PDF è nuovo o cambia. L'hash e l'ultimo esito sono registrati in `pdfDocuments`/`lastPdfAnalyzed`; file identici non vengono riparsati. I link verso host diversi vengono ignorati per sicurezza.
-- Il testo della pagina è inviato a OpenAI solo per l'estrazione; l'uso dell'API può comportare costi secondo il piano OpenAI. Non inviare la chiave API nel codice o in chat. Le istruzioni eventualmente presenti nella pagina sono trattate come dati non attendibili. L'ambito e la fonte della proposta vengono vincolati al registro, le date non accertate restano null e `lastVerifiedAt` resta null.
-- La proposta è solo staging: non viene aggiunta o pubblicata automaticamente in `assets/catalog/benefits.json`. Una persona deve confrontarla con la fonte ufficiale; dopo la verifica può approvarla dalla UI locale, oppure aggiornare il catalogo manualmente. Senza chiave, con errore di quota o risposta non valida, la variazione resta in revisione manuale con stato `error-ai` (quando il provider è configurato ma fallisce).
-- Una variazione va aperta sulla fonte ufficiale e verificata da una persona. Se la revisione viene svolta fuori dalla UI, dopo l'eventuale aggiornamento manuale di `assets/catalog/benefits.json` registra l'esito:
-
-```powershell
-node backend/resolve-source-change.mjs milano-quota-nidi "Requisiti riletti sulla pagina ufficiale"
-```
-
-- Sostituisci l'ID con quello mostrato nel registro (`inps-auu`, `inps-adi`, `arera-bonus-sociale`, `lombardia-bandi`, `milano-quota-nidi`, `milano-refezione`) e descrivi la verifica svolta. Non registrare la revisione prima di avere esaminato la fonte.
-- Lo stato e l'impronta delle pagine sono salvati in `backend/data/source-state.json`, escluso dai backup dell'app. In locale il file è ignorato da Git; il workflow pianificato lo aggiunge al repository per conservare le impronte tra esecuzioni. Contiene soltanto dati delle pagine pubbliche e note di revisione: non inserire informazioni personali. Nessun dato ISEE viene inviato al backend.
-- Il monitoraggio usa richieste HTTP giornaliere: indisponibilità, variazioni di impaginazione o contenuti dinamici possono produrre errori o segnalazioni da verificare. Un controllo riuscito non certifica che il catalogo sia completo o che una misura sia applicabile.
-- Il catalogo continua a richiedere revisione e manutenzione editoriale; la copertura nazionale e quella di tutti i Comuni non sono complete.
-
-## Funzioni disponibili
-
-- profilo locale (nome e profilo: single, coppia, famiglia, anziano o professionista)
-- aggiunta, modifica, completamento, riapertura e archiviazione delle scadenze
-- categorie, date, importi in centesimi, ricorrenze mensili e promemoria
-- vista panoramica con stato delle scadenze e filtri
-- calendario mensile per scadenze o flussi di cassa, con saldo giornaliero e avviso dei minimi sotto riserva
-- suggerimenti iniziali dal catalogo JSON, filtrati per profilo
-- proiezione indicativa a 12 mesi con saldo iniziale, riserva, entrate ricorrenti e scadenze registrate
-- consultazione delle misure nazionali per persone e famiglie nel catalogo JSON, con requisiti ISEE descritti separatamente per misura e senza raccolta di dati ISEE; catalogo parziale, non esaustivo e non idoneo a verificare automaticamente il diritto
-- controllo giornaliero delle modifiche alle prime fonti ufficiali nazionali e lombardo-milanesi, con coda di revisione umana e senza pubblicazione automatica delle variazioni
-- lettura testuale dei PDF collegati alle fonti, con limiti di download e deduplicazione tramite hash
-- esportazione e ripristino di un backup JSON
-- installazione come PWA e uso offline dopo il primo caricamento, se supportato dal browser
-- notifiche del browser facoltative: funzionano mentre la pagina/app è aperta, non sono affidabili a browser chiuso
-
-## Dati e privacy: limiti del prototipo
-
-- Profilo e scadenze sono conservati nel `localStorage` di quel browser e dispositivo.
-- I dati **non sono cifrati**, sincronizzati o protetti da un account.
-- Saldo di riferimento datato, riserva, entrate previste, occorrenze ed effettivi sono salvati nello stesso `localStorage` e nel backup JSON versione 3. Importazione e migrazione dei backup versioni 1 e 2 senza inventare date di cassa o pagamenti; verifica i dati storici e conserva prima un backup. Dettagli e applicazione locale: [`docs/PLANNING_AFFIDABILE.md`](./docs/PLANNING_AFFIDABILE.md).
-- Non inserire documenti, dati sanitari o informazioni riservate.
-- L'eliminazione dei dati del sito dal browser può cancellare le scadenze. Esporta periodicamente un backup.
-- Le voci del catalogo sono promemoria generici, non consulenza fiscale o legale: verifica date e periodicità con fonti ufficiali e personalizza i suggerimenti prima di salvarli.
-- La proiezione considera previsioni con data di cassa esplicita ed effettivi collegati. Gli effettivi sostituiscono la previsione, le previsioni arretrate non vengono spostate a oggi: sono segnalate ed escluse finché non vengono riprogrammate o saldate. Minimo inframensile, prima criticità sotto riserva e deficit sono distinti. Non include spese quotidiane o movimenti non modellati e non è una previsione finanziaria certa.
-- Le agevolazioni mostrate sono solo piste da verificare: l'ISEE non basta a determinare un diritto. Il catalogo `assets/catalog/benefits.json` è parziale e non copre i bandi di tutti i Comuni e le Regioni; aggiungere voci solo con fonte ufficiale e data di verifica. La revisione della quota nidi di Milano è una procedura su domanda, non un contributo automatico.
-- QR PagoPA, OCR, revisione AI automatica e pubblicazione di proposte, condivisione file, account e sincronizzazione non sono implementati.
-
-## Struttura web
-
-```text
-index.html
-styles.css
-app.js
-planning.js
-manifest.webmanifest
-service-worker.js
-assets/catalog/deadlines.json
-assets/catalog/benefits.json
-backend/source-registry.json
-backend/source-monitor.mjs
-backend/benefit-extractor.mjs
-backend/pdf-parser.mjs
-backend/benefit-extractor.mjs
-backend/resolve-source-change.mjs
-backend/refresh-sources.mjs
-package.json
-package-lock.json
-server.mjs
-scripts/build-pages.mjs
-.github/workflows/pages.yml
-assets/catalog/source-monitoring.json
-icons/icon.svg, icon-192.png, icon-512.png
-docs/ARCHITETTURA_PWA.md
-docs/BACKLOG_SPRINTS.md
-```
-
-Il codice Flutter iniziale è ancora presente in `lib/` e `test/` come materiale di riferimento, ma non è usato dalla versione web né serve installare Flutter per avviarla.
-
-## Home professionale e Radar locale
-
-L’aggiornamento aggiunge **Home → Da gestire / Attendibilità / Andamento / Prossime scadenze**, Radar deterministico con azioni effettive e **Agenda** con periodi esclusivi, categoria e stato. Navigazione equivalente desktop/mobile: **Home · Agenda · Planning · Altro**; in Altro restano Opportunità, Suggerimenti, Profilo/Impostazioni e Backup. Nessun account, nuova dipendenza o migrazione finanziaria.
-
-I risultati Home e Planning usano lo stesso `planning.js` e la stessa data finale; non sono disponibili selettori periodo decorativi. Radar è derivato dai dati, senza LLM o pagamento automatico. Informazioni, limiti e applicazione del **delta sul nuovo ramo `home-radar`**: [`docs/HOME_RADAR.md`](./docs/HOME_RADAR.md). Le precedenti istruzioni `planning-affidabile` restano documentazione storica, non istruzioni per questo delta.
-
-```powershell
-npm run test:planning
-npm run test:radar
-node scripts/build-pages.mjs
-```
-
-Esiti effettivamente misurati, dipendenze non disponibili e limiti della prova visuale: [`VERIFICA_HOME_RADAR.txt`](./VERIFICA_HOME_RADAR.txt). Nessun monitoraggio backend è stato avviato per realizzare o verificare l’aggiornamento.
-
-## Prossimi incrementi
-
-- Architettura e limiti: [`docs/ARCHITETTURA_PWA.md`](./docs/ARCHITETTURA_PWA.md)
-- Backlog aggiornato: [`docs/BACKLOG_SPRINTS.md`](./docs/BACKLOG_SPRINTS.md)
-- Test del monitoraggio fonti: `node --test backend/source-monitor.test.mjs`
-
-
-## Ricorrenze avanzate
-
-Giorno fisso con mesi esclusi e giorno settimanale nel mese (es. primo mercoledì), modifica singola o intera serie e annullamento singolo recuperabile. In **Planning → Gestisci serie e annullate** si modificano anche le serie senza occorrenze visibili e si recuperano gli annullamenti. Effettivi ed eccezioni restano protetti; nessuna cancellazione dei pagamenti. Backup v3 con import v1/v2: non usare la vecchia app sui dati v3. Semantica, prove e applicazione prudente: [Ricorrenze avanzate](docs/RICORRENZE_AVANZATE.md).
-
-La revisione isola l’archivio v3 dalla vecchia chiave e protegge i salvataggi tra schede con revisioni e Web Locks; senza questa API i salvataggi sono bloccati, con lettura/esportazione disponibili. Ricaricare tutte le vecchie schede dopo aver conservato i backup: le modifiche legacy successive non sono unite automaticamente.
-
-Per mantenere la shell coerente anche durante il passaggio dal vecchio worker, `app.js` e la parte runtime di `index.html` sono generati autosufficienti. Modificare la UI in `app-source.js` e il worker in `scripts/service-worker.template.js`; dopo modifiche eseguire `node scripts/build-shell.mjs`, oppure `node scripts/build-pages.mjs` che lo include. Nessuna dipendenza aggiunta. Il runtime versionato e il worker verificano la stessa release; non pubblicare singoli file generati fuori dalla build completa.
-
-La seconda revisione cattura destinatario e payload prima di attendere il lock, protegge le sessioni dei moduli e conserva le bozze riaperte o ancora modificate. Le importazioni concorrenti e i comandi del vecchio archivio sono controllati separatamente. Gli avvisi esterni all’app e i controlli delle finestre usano la delegazione comune su document; le prove verificano anche la propagazione degli eventi. Dettagli e limiti nella documentazione delle ricorrenze avanzate.
+Il codice tolto con la semplificazione (bonus e radar, monitoraggio fonti con OpenAI, Flutter, vecchia interfaccia e i suoi test) è in [`_archivio/`](_archivio/README.md).

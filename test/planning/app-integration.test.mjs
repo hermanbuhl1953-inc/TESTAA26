@@ -1,157 +1,583 @@
 // Integrazione senza browser: DOM minimo e storage in memoria, rete sempre disabilitata.
+// Cambio intenzionale (v5): Home con saldo e scadenze, Registra con ricorrenze, Scadenze, Report, Impostazioni.
+// I controlli di sicurezza delle versioni precedenti (escaping, backup malevoli, conflitti tra schede,
+// rollback su quota piena, Web Lock) restano coperti qui sotto.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import * as planning from '../../planning.js';
-import * as radar from '../../radar.js';
+import * as modello from '../../movimenti.js';
 
-const source = (await readFile(new URL('../../app-source.js', import.meta.url), 'utf8')).replace(/^import .* from '\.\/planning.js';/m, 'const { SCHEMA_VERSION, emptyPlanner, migrate, occurrences, project, validateSeries, validatePlanner, setOccurrenceActual, shiftMonth, cashReport, updateSeries, setOccurrenceCancelled, getOccurrence } = engine;').replace(/^import .* from '\.\/radar.js';/m, 'const { buildRadar, filterAgenda, planningEnd } = radarEngine;');
-const key = 'scadenzario.pwa.v3';
-const legacyKey = 'scadenzario.pwa.v1';
-function harness(saved = null) {
+const radice = new URL('../../', import.meta.url);
+const sorgente = (await readFile(new URL('app-source.js', radice), 'utf8'))
+  .replace(/^import \{([^}]*)\} from '\.\/movimenti\.js';/m, 'const {$1} = modello;');
+const backupV3 = JSON.parse(await readFile(new URL('test/planning/fixtures/backup-v3.json', radice), 'utf8'));
+const KEY = 'scadenzario.pwa.v5', V4 = 'scadenzario.pwa.v4', V3 = 'scadenzario.pwa.v3', V1 = 'scadenzario.pwa.v1';
+const OGGI = '2026-11-18';
+const testoPiano = html => html.replace(/<[^>]+>/g, ' ').replace(/ | /g, ' ').replace(/\s+/g, ' ');
+
+function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   const nodes = new Map();
-  const classes = () => ({ add() {}, remove() {}, toggle() {} });
-  const node = (selector) => {
-    if (!nodes.has(selector)) nodes.set(selector, { value: '', textContent: '', innerHTML: '', dataset: {}, classList: classes(), setAttribute(k, v) { this[k] = v; }, removeAttribute(k) { delete this[k]; }, append() {}, remove() {}, click() {}, addEventListener() {}, reset() {}, querySelectorAll() { return []; }, focus() {}, showModal() { this.open = true; }, close() { this.open = false; } });
+  const listeners = { window: {}, document: {} };
+  const node = selector => {
+    if (!nodes.has(selector)) nodes.set(selector, { value: '', textContent: '', innerHTML: '', hidden: false, dataset: {}, files: null,
+      classList: { add() {}, remove() {}, toggle() {} }, setAttribute(k, v) { this[k] = v; }, append() {}, remove() {}, click() { this.clicked = (this.clicked ?? 0) + 1; },
+      addEventListener() {}, focus() { this.focused = (this.focused ?? 0) + 1; } });
     return nodes.get(selector);
   };
-  const storage = new Map(saved ? [[legacyKey, JSON.stringify(saved)]] : []);
-  let failStorage = false;
-  let blob;
+  let creati = 0;
+  const storage = new Map(Object.entries(iniziale));
+  let quotaPiena = false;
+  let blob = null;
+  const erroriConsole = [];
+  const risposte = { confirm: true, prompt: null, ...opzioni };
   const context = vm.createContext({
-    engine: planning, radarEngine: radar,
-    document: { querySelector: node, createElement: () => node(`created-${nodes.size}`), body: { append() {} }, addEventListener() {}, hidden: false },
-    localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (failStorage) throw new Error('quota esaurita'); storage.set(k, v); } },
-    window: { addEventListener() {}, confirm() { return true; }, isSecureContext: false }, navigator: { locks: { request(name, options, action) { return action(); } } },
-    setTimeout() {}, clearTimeout() {}, setInterval() {}, console: { error() {} },
-    Date: class extends Date { constructor(...args) { super(...(args.length ? args : ['2026-11-18T12:00:00Z'])); } }, Intl,
+    modello,
+    document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} },
+      addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
+    localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
+    window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {} } },
+    navigator: opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } },
+    setTimeout() {}, clearTimeout() {}, console: { error(...a) { erroriConsole.push(a.join(' ')); }, warn() {} },
+    Date: class extends Date { constructor(...args) { super(...(args.length ? args : [`${OGGI}T12:00:00`])); } static now() { return 1; } }, Intl, Math, JSON,
     fetch: async () => { throw new Error('Rete disabilitata nel test'); },
-    FormData: class { constructor(form) { this.data = form.values; } get(k) { return this.data[k] ?? null; } has(k) { return Object.hasOwn(this.data, k); } },
     Blob, URL: { createObjectURL(value) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
   });
-  vm.runInContext(`${source}\nglobalThis.api = { state, persist, commit, handleSubmit, handleClick, openDeadlineForm, handleDeadlineSubmit, renderPlanning, renderCalendar, exportBackup, restoreBackup, findOccurrence, nextSeriesCards, parseSignedCents, formatCentsForInput };`, context);
-  return { api: context.api, storage, node, failStorage() { failStorage = true; }, blob: () => blob,
-    submit(id, values) { context.api.handleSubmit({ target: { id, values, dataset: {} }, preventDefault() {} }); },
-    click(action, id) { context.api.handleClick({ target: { closest: () => ({ dataset: { action, id } }) } }); } };
+  vm.runInContext(`${codice}
+globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get bloccato() { return storageBlocked; }, bozza, render, handleClick, handleSubmit, handleInput, restoreBackup, exportBackup };`, context);
+  const api = context.api;
+  const h = {
+    api, storage, node, listeners, risposte, erroriConsole,
+    html: () => node('#app').innerHTML,
+    testo: () => testoPiano(node('#app').innerHTML),
+    // Il primo elemento creato dall'app è il toast.
+    toast: () => node('creato-0').textContent,
+    quotaPiena() { quotaPiena = true; },
+    blob: () => blob,
+    click(action, dataset = {}) { api.handleClick({ target: { closest: () => ({ dataset: { action, ...dataset } }) } }); },
+    invia(id) { api.handleSubmit({ target: { id }, preventDefault() {} }); },
+    registra(importo, campi = {}) {
+      node('#importo').value = importo; node('#data').value = campi.data ?? OGGI; node('#nota').value = campi.nota ?? ''; node('#fine').value = campi.fine ?? '';
+      h.invia('form-movimento');
+    },
+    saldo(valore, soglia = '') { node('#saldo').value = valore; node('#soglia').value = soglia; h.invia('form-conto'); },
+  };
+  return h;
 }
-const profile = { name: 'Test', type: 'single' };
-const deadline = { id: 'x', title: 'Test <img onerror=1>', category: 'casa', dueDate: '2026-11-30', recurrenceMonths: 1, amountCents: 10000, reminderDays: [7], completed: false, archived: false, cashMode: 'same', cashDate: null, endDate: null, count: 3, overrides: {} };
-const state = () => ({ schemaVersion: 2, profile, deadlines: [deadline], planner: planning.emptyPlanner(), notificationsEnabled: false, notifiedKeys: [] });
-const saveBalance = h => h.submit('planner-form', { openingBalance: '1.234,50', reserve: '200', balanceDate: '2026-11-01', sameDay: 'included' });
+const v5 = (dati, revisione = 1) => JSON.stringify({ ...dati, storageRevision: revisione });
+const file = valore => { const text = typeof valore === 'string' ? valore : JSON.stringify(valore); return { size: text.length, text: async () => text }; };
 
-test('integrazione: saldo e riserva salvati, ricaricamento conserva importi e scelte', () => {
-  const h = harness(state()); saveBalance(h);
-  const saved = JSON.parse(h.storage.get(key));
-  assert.equal(saved.schemaVersion, 3); assert.equal(saved.planner.openingBalanceCents, 123450); assert.equal(saved.planner.reserveCents, 20000);
-  const reload = harness(saved); assert.equal(reload.api.state.planner.balanceDate, '2026-11-01'); assert.equal(reload.api.state.planner.sameDayActualsIncluded, true);
-  assert.match(reload.api.renderPlanning(), /Minimo inframensile/);
+test('prima apertura: Home chiede il saldo; dopo il saldo mostra disponibile e quota accantonabile', () => {
+  const h = harness();
+  assert.equal(h.api.vista, 'home');
+  assert.match(h.html(), /id="form-conto"/);
+  h.saldo('1.250,00', '200');
+  assert.deepEqual(h.api.dati.conto, { saldoCents: 125000, data: OGGI, sogliaCents: 20000, inclusi: [], verificato: OGGI });
+  const testo = h.testo();
+  assert.match(testo, /Saldo disponibile 1250,00 €/);
+  assert.match(testo, /Puoi accantonare 1050,00 €/);
+  assert.equal(JSON.parse(h.storage.get(KEY)).storageRevision, 1);
 });
-test('integrazione: saldo negativo e formattazione coerenti', () => {
-  const h = harness(state()); assert.equal(h.api.parseSignedCents('-12,50'), -1250); assert.equal(h.api.formatCentsForInput(-1250), '-12,50');
+
+test('saldo: importo non valido rifiutato, conto in rosso, correzione che include i movimenti di oggi', () => {
+  const h = harness();
+  h.saldo('abc');
+  assert.equal(h.api.dati.conto, null); assert.match(h.node('#errore-conto').textContent, /saldo del conto/);
+  h.click('saldo-negativo');
+  h.saldo('120,50');
+  assert.equal(h.api.dati.conto.saldoCents, -12050);
+  h.click('vista', { vista: 'registra' });
+  h.registra('10');
+  assert.equal(modello.saldoAttuale(h.api.dati), -13050);
+  h.click('correggi-saldo');
+  assert.equal(h.api.vista, 'home'); assert.match(h.html(), /Correggi il saldo/);
+  assert.match(h.html(), /data-action="saldo-negativo" aria-pressed="true"/, 'parte dal segno del saldo attuale');
+  h.click('saldo-negativo');
+  h.saldo('500');
+  assert.deepEqual(h.api.dati.conto.inclusi, [h.api.dati.movimenti[0].id], 'la spesa di oggi è già nel saldo della banca');
+  assert.equal(modello.saldoAttuale(h.api.dati), 50000);
 });
-test('integrazione: scelta inclusione o data futura mancanti non salvano saldo', () => {
-  const h = harness(state());
-  h.submit('planner-form', { openingBalance: '100', reserve: '0', balanceDate: '2026-11-01', sameDay: '' }); assert.equal(h.api.state.planner.ready, false);
-  h.submit('planner-form', { openingBalance: '100', reserve: '0', balanceDate: '2026-11-19', sameDay: 'excluded' }); assert.equal(h.api.state.planner.ready, false);
+
+test('registra una spesa: importo + invio, form svuotato, focus sull’importo, saldo aggiornato', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'registra' });
+  assert.ok(h.node('#importo').focused >= 1);
+  assert.match(h.html(), /inputmode="decimal"/);
+  h.registra('12,50');
+  assert.deepEqual({ ...h.api.dati.movimenti[0], id: 'x' }, { id: 'x', tipo: 'spesa', importoCents: 1250, categoria: 'Casa', data: OGGI });
+  assert.equal(h.api.bozza.importo, ''); assert.ok(h.node('#importo').focused >= 2);
+  assert.equal(modello.saldoAttuale(h.api.dati), 100000 - 1250);
 });
-test('integrazione: entrata persistita senza incasso automatico e senza saldo impostato', () => {
-  const h = harness(state());
-  h.submit('income-form', { name: 'Stipendio', amount: '1500', date: '2026-11-30', months: '1', count: '3' });
-  const saved = JSON.parse(h.storage.get(key)); assert.equal(saved.planner.incomes.length, 1); assert.equal(saved.planner.incomes[0].count, 3); assert.deepEqual(saved.planner.incomes[0].overrides, {});
+
+test('al massimo 3 tocchi: tipo + categoria + salva; tipo e categoria restano per il movimento successivo', () => {
+  const h = harness();
+  h.click('vista', { vista: 'registra' });
+  h.click('tipo', { tipo: 'entrata' });
+  h.click('categoria', { categoria: 'Stipendio' });
+  h.registra('2000', { nota: 'Novembre' });
+  h.registra('50');
+  assert.deepEqual(h.api.dati.movimenti.map(m => [m.tipo, m.categoria, m.importoCents]), [['entrata', 'Stipendio', 200000], ['entrata', 'Stipendio', 5000]]);
 });
-test('integrazione: effettivo dialogo collegato a previsione, correzione e annullamento', () => {
-  const h = harness(state()); saveBalance(h);
-  h.click('complete-deadline', 'x@2026-11-30');
-  assert.equal(h.node('#movement-date').value, '');
-  h.node('#movement-date').value = '2026-11-17'; h.node('#movement-amount').value = '95,20';
-  h.api.handleSubmit({ target: { id: 'movement-form', dataset: h.node('#movement-form').dataset }, preventDefault() {} });
-  assert.equal(h.api.state.deadlines[0].overrides['2026-11-30'].actual.amountCents, 9520); assert.equal(h.api.state.deadlines[0].dueDate, '2026-11-30');
-  h.click('complete-deadline', 'x@2026-11-30'); h.node('#movement-amount').value = '99';
-  h.api.handleSubmit({ target: { id: 'movement-form', dataset: h.node('#movement-form').dataset }, preventDefault() {} });
-  assert.equal(h.api.state.deadlines[0].overrides['2026-11-30'].actual.amountCents, 9900);
-  h.click('reopen-deadline', 'x@2026-11-30'); assert.equal(h.api.state.deadlines[0].overrides['2026-11-30'].actual, null);
+
+test('importo non valido: nessun salvataggio e messaggio nel form', () => {
+  const h = harness();
+  h.click('vista', { vista: 'registra' });
+  for (const valore of ['', '0', '-3', 'abc', '12,345']) h.registra(valore);
+  assert.equal(h.api.dati.movimenti.length, 0); assert.equal(h.storage.has(KEY), false);
+  assert.match(h.node('#errore-movimento').textContent, /importo maggiore di zero/);
 });
-test('integrazione: modifica singola non cambia ancora, successiva o storico effettivo', () => {
-  const h = harness(state());
-  h.click('edit-deadline', 'x@2026-11-30');
-  h.node('#deadline-date').value = '2026-12-02'; h.node('#deadline-title').value = deadline.title;
-  h.node('#deadline-amount').value = '90'; h.node('#deadline-cash-mode').value = 'date'; h.node('#deadline-cash-date').value = '2026-12-03';
-  h.api.handleDeadlineSubmit({ preventDefault() {} });
-  const s = h.api.state.deadlines[0];
-  assert.equal(s.dueDate, '2026-11-30'); assert.equal(s.overrides['2026-11-30'].dueDate, '2026-12-02'); assert.equal(s.amountCents, 10000);
-  assert.equal(h.api.findOccurrence('x@2026-12-30').dueDate, '2026-12-30');
+
+test('abbonamento ricorrente: creato da Registra, compare in Home e Scadenze, Pagata e Salta annullabili', () => {
+  const h = harness();
+  h.saldo('1000', '100');
+  h.click('nuova-scadenza');
+  assert.equal(h.api.vista, 'registra'); assert.equal(h.api.bozza.ripete, 1);
+  assert.match(h.html(), /Prima scadenza/);
+  h.click('categoria', { categoria: 'Abbonamenti' });
+  h.registra('13,99', { data: '2026-11-20', nota: 'Netflix' });
+  const [r] = h.api.dati.ricorrenze;
+  assert.deepEqual({ ...r, id: 'x' }, { id: 'x', tipo: 'spesa', titolo: 'Netflix', importoCents: 1399, categoria: 'Abbonamenti', inizio: '2026-11-20', ogniMesi: 1, fine: null, saltate: [] });
+  assert.equal(h.api.dati.movimenti.length, 0, 'prima scadenza futura: nessun pagamento');
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /20 nov Netflix Abbonamenti · ricorrente −13,99 €/);
+  assert.match(h.testo(), /Uscite programmate 41,97 €/, '3 mesi: 20/11, 20/12, 20/1');
+  h.click('periodo', { mesi: '1' });
+  assert.match(h.testo(), /Uscite programmate 13,99 €/, '1 mese: fino al 18/12');
+  h.click('pagata', { id: r.id, chiave: '2026-11-20' });
+  assert.deepEqual(h.api.dati.movimenti.map(m => [m.importoCents, m.data, m.serieId, m.chiave]), [[1399, OGGI, r.id, '2026-11-20']]);
+  assert.equal(modello.saldoAttuale(h.api.dati), 100000 - 1399);
+  h.click('annulla');
+  assert.equal(h.api.dati.movimenti.length, 0, 'Annulla toglie il pagamento');
+  h.click('salta', { id: r.id, chiave: '2026-11-20' });
+  assert.deepEqual(h.api.dati.ricorrenze[0].saltate, ['2026-11-20']);
+  h.click('annulla');
+  assert.deepEqual(h.api.dati.ricorrenze[0].saltate, []);
+  h.click('vista', { vista: 'scadenze' });
+  assert.match(h.testo(), /Uscite ricorrenti 13,99 €/);
+  assert.match(h.testo(), /Netflix Abbonamenti · Ogni mese · prossima 20 nov/);
 });
-test('integrazione: quota storage causa rollback di saldo ed entrate', () => {
-  const h = harness(state()); const before = h.storage.get(key); h.failStorage(); saveBalance(h); assert.equal(h.api.state.planner.ready, false); assert.equal(h.storage.get(key), before);
-  h.submit('income-form', { name: 'Entrata', amount: '10', date: '2026-12-01', months: '0' }); assert.equal(h.api.state.planner.incomes.length, 0);
+
+test('ricorrenza con prima scadenza di oggi già pagata; una tantum futura diventa scadenza programmata', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'registra' });
+  h.click('ripete', { mesi: '12' });
+  h.registra('300', { data: OGGI, nota: 'Assicurazione' });
+  assert.equal(h.api.dati.ricorrenze[0].ogniMesi, 12);
+  assert.deepEqual(h.api.dati.movimenti.map(m => [m.importoCents, m.chiave]), [[30000, OGGI]]);
+  h.click('ripete', { mesi: '0' });
+  h.registra('80', { data: '2026-12-24', nota: 'Regali' });
+  assert.deepEqual(h.api.dati.ricorrenze.map(r => [r.titolo, r.ogniMesi, r.inizio]), [['Assicurazione', 12, OGGI], ['Regali', 0, '2026-12-24']]);
+  assert.equal(h.api.dati.movimenti.length, 1);
+  assert.match(h.toast(), /Programmata per il 24 dic/);
 });
-test('integrazione: esportazione e ripristino JSON comprendono planning ed effettivi', async () => {
-  const h = harness(state()); saveBalance(h);
-  h.api.exportBackup(); const backup = JSON.parse(await h.blob().text()); assert.equal(backup.app, 'Scadenzario'); assert.equal(backup.planner.openingBalanceCents, 123450);
-  const dest = harness(state()); await dest.api.restoreBackup({ size: 2000, text: async () => JSON.stringify(backup) });
-  assert.equal(dest.api.state.planner.openingBalanceCents, 123450); assert.equal(JSON.parse(dest.storage.get(key)).schemaVersion, 3);
+
+test('scaduta non confermata dopo il saldo: in Home “Da confermare” e conta oggi nella proiezione', () => {
+  const dati = modello.aggiungiRicorrenza(
+    modello.impostaConto(modello.datiVuoti(), { saldoCents: 50000, data: '2026-11-10', sogliaCents: 0 }, OGGI),
+    { id: 'gas', tipo: 'spesa', titolo: 'Gas', importoCents: 6000, categoria: 'Bollette', inizio: '2026-11-15', ogniMesi: 2, fine: null, saltate: [] }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  assert.match(h.testo(), /Da confermare \(1\)/);
+  assert.match(h.testo(), /Scaduta · Bollette/);
+  assert.match(h.testo(), /punto più basso 380,00 € il 15 gen/);
+  h.click('pagata', { id: 'gas', chiave: '2026-11-15' });
+  assert.equal(h.api.dati.movimenti[0].data, '2026-11-15', 'scaduta: pagamento alla data di scadenza');
+  assert.doesNotMatch(h.testo(), /Da confermare/);
 });
-test('integrazione: backup v1 migrato senza inventare cassa o effettivi', async () => {
-  const h = harness(state()); const old = { app: 'Scadenzario', schemaVersion: 1, profile, deadlines: [{ ...deadline, completed: true }] };
-  await h.api.restoreBackup({ size: 1000, text: async () => JSON.stringify(old) });
-  assert.equal(h.api.state.deadlines[0].cashMode, 'unknown'); assert.equal(h.api.state.deadlines[0].overrides['2026-11-30'].legacyCompleted, true); assert.equal(h.api.state.planner.ready, false);
+
+test('entrata ricorrente dal pulsante dedicato: Registra impostato su Entrata, Incassata in Home', () => {
+  const h = harness();
+  h.saldo('100');
+  h.click('nuova-entrata');
+  assert.equal(h.api.vista, 'registra'); assert.equal(h.api.bozza.tipo, 'entrata'); assert.equal(h.api.bozza.ripete, 1);
+  h.click('categoria', { categoria: 'Stipendio' });
+  h.registra('1800', { data: '2026-11-27', nota: 'Stipendio' });
+  assert.deepEqual(h.api.dati.ricorrenze.map(r => [r.tipo, r.titolo, r.ogniMesi]), [['entrata', 'Stipendio', 1]]);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /27 nov Stipendio Stipendio · ricorrente \+1800,00 € Incassata/);
+  assert.match(h.testo(), /Entrate previste 5400,00 €/);
+  h.click('vista', { vista: 'scadenze' });
+  assert.match(h.testo(), /Entrate ricorrenti 1800,00 €/);
+  assert.match(h.html(), /data-action="nuova-entrata"/);
 });
-test('integrazione: backup invalido non sovrascrive dati', async () => {
-  const h = harness(state()); const before = h.storage.get(key); await h.api.restoreBackup({ size: 1000, text: async () => '{"app":"Scadenzario","schemaVersion":99}' }); assert.equal(h.storage.get(key), before);
+
+test('confronta con la banca: differenza, scadute da confermare, registra differenza e annulla', () => {
+  const dati = modello.aggiungiRicorrenza(
+    modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-11-01', sogliaCents: 0 }, OGGI),
+    { id: 'gas', tipo: 'spesa', titolo: 'Gas', importoCents: 6000, categoria: 'Bollette', inizio: '2026-11-15', ogniMesi: 2, fine: null, saltate: [] }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  assert.match(h.testo(), /Controllo consigliato: l’ultimo confronto con la banca è di 17 giorni fa/);
+  h.click('confronta-banca');
+  assert.match(h.html(), /id="form-banca"/); assert.match(h.testo(), /saldo disponibile/);
+  h.node('#banca').value = 'xx'; h.invia('form-banca');
+  assert.match(h.node('#errore-banca').textContent, /saldo che vedi in banca/);
+  h.node('#banca').value = '900'; h.invia('form-banca');
+  assert.match(h.testo(), /Il saldo non coincide/);
+  assert.match(h.testo(), /Saldo nell’app 1000,00 € Saldo in banca 900,00 € Differenza -100,00 €/);
+  assert.match(h.testo(), /Prima controlla: scadenze non ancora confermate \(1\) .*Gas/);
+  // Confermando il gas la differenza si riduce, il confronto resta aperto.
+  h.click('pagata', { id: 'gas', chiave: '2026-11-15' });
+  assert.match(h.testo(), /Differenza -40,00 €/);
+  h.click('allinea', { modo: 'differenza' });
+  assert.equal(modello.saldoAttuale(h.api.dati), 90000);
+  assert.equal(h.api.dati.movimenti.at(-1).categoria, 'Non registrato');
+  assert.equal(h.api.dati.conto.verificato, OGGI);
+  assert.match(h.testo(), /Ultimo controllo con la banca: oggi/);
+  h.click('annulla');
+  assert.equal(modello.saldoAttuale(h.api.dati), 94000, 'annulla toglie solo la differenza, il pagamento del gas resta');
+  assert.equal(h.api.dati.conto.verificato, '2026-11-01');
 });
-test('sicurezza: backup v2 con data saldo malevola non viene ripristinato o persistito', async () => {
-  const payload = '\"><img src=x onerror="globalThis.__planningXss=1">';
-  for (const ready of [false, true]) {
-    const h = harness(state());
-    const previousStorage = h.storage.get(key);
-    const previousState = JSON.stringify(h.api.state);
-    const backup = { ...state(), app: 'Scadenzario' };
-    Object.assign(backup.planner, { ready, balanceDate: payload, sameDayActualsIncluded: true });
-    await h.api.restoreBackup({ size: 2000, text: async () => JSON.stringify(backup) });
-    assert.equal(h.storage.get(key), previousStorage);
-    assert.equal(JSON.stringify(h.api.state), previousState);
-    assert.ok(!h.api.renderPlanning().includes('<img src=x'));
+
+test('confronta con la banca: coincide, oppure nuovo saldo da oggi', () => {
+  const h = harness();
+  h.saldo('500');
+  h.click('confronta-banca');
+  h.node('#banca').value = '500'; h.invia('form-banca');
+  assert.match(h.testo(), /Il saldo coincide con la banca/);
+  h.click('allinea', { modo: 'conferma' });
+  assert.equal(h.api.dati.conto.verificato, OGGI);
+  h.click('confronta-banca');
+  h.click('saldo-negativo');
+  h.node('#banca').value = '20'; h.invia('form-banca');
+  h.click('allinea', { modo: 'saldo' });
+  assert.equal(h.api.dati.conto.saldoCents, -2000); assert.equal(modello.saldoAttuale(h.api.dati), -2000);
+  assert.equal(h.api.dati.movimenti.length, 0, 'nuovo saldo senza movimenti');
+});
+
+test('accantonare: dalla Home al fondo, saldo disponibile ridotto e prelievo oltre il fondo rifiutato', () => {
+  const h = harness();
+  h.saldo('1000', '200');
+  h.click('accantona');
+  assert.equal(h.api.vista, 'registra'); assert.equal(h.api.bozza.tipo, 'risparmio');
+  h.click('categoria', { categoria: 'Vacanze' });
+  h.registra('300');
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Saldo disponibile 700,00 €/);
+  assert.match(h.testo(), /Accantonato nei fondi 300,00 € Vacanze 300,00 €/);
+  h.click('vista', { vista: 'registra' });
+  h.click('tipo', { tipo: 'prelievo' });
+  h.click('categoria', { categoria: 'Vacanze' });
+  h.registra('400');
+  assert.match(h.node('#errore-movimento').textContent, /sotto zero/);
+  h.registra('100');
+  assert.equal(modello.saldoAttuale(h.api.dati), 80000);
+});
+
+test('acqua alla gola: nuovo impegno, quota del mese, accantona e annulla, pagamento dal fondo', () => {
+  const h = harness();
+  h.saldo('3000', '200');
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Nessun impegno ancora/);
+  // Validazione: data passata rifiutata senza salvare.
+  h.node('#impegno-nome').value = 'Assicurazione auto'; h.node('#impegno-importo').value = '600'; h.node('#impegno-data').value = '2026-11-01'; h.node('#impegno-gia').value = '';
+  h.invia('form-impegno');
+  assert.match(h.node('#errore-impegno').textContent, /data di scadenza futura/);
+  assert.equal(h.api.dati.ricorrenze.length, 0);
+  h.node('#impegno-data').value = '2027-04-18';
+  h.click('ripete-impegno', { mesi: '12' });
+  h.invia('form-impegno');
+  const [r] = h.api.dati.ricorrenze;
+  assert.equal(r.fondo, 'Assicurazione auto'); assert.equal(r.ogniMesi, 12); assert.equal(r.importoCents, 60000);
+  // 6 quote (nov→apr, mese della scadenza compreso): 100 € al mese. Cambio intenzionale: la card «Questo mese» è diventata «Quanto versare»
+  // (spese del mese + quote), senza spese ricorrenti il totale coincide con la quota.
+  assert.match(h.testo(), /Quanto versare a Novembre 2026 › Totale da versare: 100,00 € Spese del mese 0,00 € Accantonamento per le scadenze future 100,00 €/);
+  assert.match(h.testo(), /Assicurazione auto per il 18 apr 2027 · 6 quote rimaste 100,00 €/);
+  assert.match(h.testo(), /Assicurazione auto 600,00 €/);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /questo mese metti da parte ancora 100,00 €/);
+  h.click('accantona-piano');
+  assert.match(testoPiano(h.toast()), /Accantonati 100,00 €/);
+  assert.equal(modello.saldoAttuale(h.api.dati), 290000);
+  h.click('annulla');
+  assert.equal(modello.saldoAttuale(h.api.dati), 300000);
+  h.click('vista', { vista: 'acqua' });
+  h.click('accantona-impegno', { id: r.id });
+  assert.match(h.testo(), /Quote di questo mese accantonate/);
+  assert.match(h.testo(), /Nel fondo 100,00 € su 600,00 €/);
+  // Pagata in anticipo: 100 € dal fondo, 500 € dal saldo; annullare toglie anche il prelievo.
+  h.click('pagata', { id: r.id, chiave: '2027-04-18' });
+  assert.match(testoPiano(h.toast()), /dal fondo 100,00 €, dal saldo 500,00 €/);
+  assert.equal(modello.fondi(h.api.dati.movimenti).find(f => f.nome === 'Assicurazione auto')?.cents ?? 0, 0);
+  h.click('annulla');
+  assert.equal(h.api.dati.movimenti.filter(m => m.tipo === 'prelievo').length, 0);
+  // Togli dal piano: resta una scadenza normale.
+  h.click('togli-impegno', { id: r.id });
+  assert.equal(h.api.dati.ricorrenze[0].fondo, undefined);
+  assert.match(h.testo(), /Da preparare/);
+  h.click('prepara-impegno', { id: r.id });
+  assert.ok(h.api.dati.ricorrenze[0].fondo);
+});
+
+test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fattibilità', () => {
+  const prova = stipendio => {
+    const h = harness();
+    h.saldo('3000');
+    // Affitto 800 € dal 20/11, ogni mese; stipendio dal 27/11.
+    h.click('nuova-scadenza'); h.click('categoria', { categoria: 'Casa' });
+    h.registra('800', { data: '2026-11-20', nota: 'Affitto' });
+    h.click('nuova-entrata'); h.click('categoria', { categoria: 'Stipendio' });
+    h.registra(stipendio, { data: '2026-11-27', nota: 'Stipendio' });
+    h.click('vista', { vista: 'acqua' });
+    h.node('#impegno-nome').value = 'Bollo'; h.node('#impegno-importo').value = '300'; h.node('#impegno-data').value = '2027-01-10'; h.node('#impegno-gia').value = '';
+    h.invia('form-impegno');
+    return h;
+  };
+  const h = prova('2000');
+  // Novembre: affitto 800 + bollo 300/3 (nov, dic, gen) = 900.
+  assert.match(h.testo(), /Totale da versare: 900,00 € Spese del mese 800,00 € Accantonamento per le scadenze future 100,00 €/);
+  assert.match(h.testo(), /Fattibile : entrate previste 2000,00 €, ti restano 1100,00 €/);
+  assert.match(h.testo(), /Resta 900,00 €/);
+  // Mese precedente non disponibile; avanti fino a gennaio: ultima quota, poi il bollo si paga dal fondo.
+  h.click('mese-acqua', { delta: '-1' });
+  assert.match(h.testo(), /Quanto versare a Novembre 2026/);
+  for (let i = 0; i < 2; i += 1) h.click('mese-acqua', { delta: '1' });
+  assert.match(h.testo(), /Quanto versare a Gennaio 2027/);
+  assert.match(h.testo(), /Totale da versare: 900,00 €/);
+  assert.match(h.testo(), /Bollo scade il 10 gen 2027: ultima quota 100,00 €/);
+  // Febbraio: nuovo ciclo per gennaio 2028, 12 quote da 25 €.
+  h.click('mese-acqua', { delta: '1' });
+  assert.match(h.testo(), /Totale da versare: 825,00 €/);
+  assert.match(h.testo(), /Previsione: presuppone/);
+  h.click('mese-acqua-corrente');
+  assert.match(h.testo(), /Quanto versare a Novembre 2026/);
+  // Stipendio basso: stesso importo da versare, verdetto diverso con lo scostamento.
+  const basso = prova('500');
+  assert.match(basso.testo(), /Totale da versare: 900,00 € Spese del mese 800,00 € Accantonamento per le scadenze future 100,00 €/);
+  assert.match(basso.testo(), /Attenzione: non fattibile con le entrate attuali . Entrate previste 500,00 €, mancano 400,00 €/);
+  // Entrate che coprono solo le spese fisse: suggerito «Solo spese fisse».
+  assert.match(prova('850').testo(), /le entrate coprono solo le spese fisse . Entrate previste 850,00 €, per accantonare tutto mancano 50,00 €/);
+
+  // Scelta del mese: solo spese fisse → totale 800, nulla da accantonare, quote dopo più alte; annullabile.
+  assert.match(h.testo(), /Cosa fai questo mese\? Spese \+ accantonamento 900,00 € · accantona 100,00 € ora Solo spese fisse 800,00 €/);
+  assert.match(h.testo(), /Il mese prossimo le quote passano da 100,00 € a 150,00 €/);
+  h.click('scelta-mese', { modo: 'solo-spese' });
+  assert.deepEqual([...h.api.dati.soloSpese], ['2026-11']);
+  assert.match(h.testo(), /Totale da versare: 800,00 €/);
+  assert.match(h.testo(), /Questo mese: solo spese fisse \(800,00 €\). Nei fondi restano 0,00 €/);
+  assert.match(h.testo(), /Rimandato: questo mese solo spese fisse/);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /questo mese paghi solo le spese fisse/);
+  assert.doesNotMatch(h.testo(), /metti da parte ancora/);
+  h.click('annulla');
+  assert.equal(h.api.dati.soloSpese, undefined);
+  // Di nuovo solo spese, poi «Ho cambiato idea»: toglie la scelta e accantona in un solo passo.
+  h.click('vista', { vista: 'acqua' });
+  h.click('scelta-mese', { modo: 'solo-spese' });
+  h.click('scelta-mese', { modo: 'accantona' });
+  assert.equal(h.api.dati.soloSpese, undefined);
+  assert.match(testoPiano(h.toast()), /Accantonati 100,00 €/);
+  assert.match(h.testo(), /Le tue scelte Mese Scelta Versato Nei fondi Novembre 2026 Spese \+ accantonamento 100,00 € 100,00 €/);
+  h.click('annulla');
+  assert.deepEqual([...h.api.dati.soloSpese], ['2026-11'], 'annullare ripristina anche la scelta precedente');
+});
+
+test('acqua alla gola: nome impegno con HTML escapato', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.node('#impegno-nome').value = '<img src=x onerror=alert(1)>'; h.node('#impegno-importo').value = '300'; h.node('#impegno-data').value = '2027-02-10';
+  h.invia('form-impegno');
+  for (const v of ['acqua', 'home', 'scadenze']) {
+    h.click('vista', { vista: v });
+    assert.doesNotMatch(h.html(), /<img/);
+  }
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.html(), /&lt;img src=x onerror=alert\(1\)&gt;/);
+});
+
+test('scadenze: modifica importo, termina ed elimina con annullamento', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('nuova-scadenza');
+  h.registra('10', { data: '2026-11-01', nota: 'Palestra' });
+  h.click('nuova-scadenza');
+  h.registra('50', { data: '2027-01-10', nota: 'Corso' });
+  const [palestra, corso] = h.api.dati.ricorrenze;
+  h.click('modifica-ricorrenza', { id: palestra.id });
+  assert.match(h.html(), /Modifica scadenza/);
+  h.node('#importo').value = '12'; h.node('#nota').value = 'Palestra'; h.node('#fine').value = '';
+  h.invia('form-movimento');
+  assert.equal(h.api.dati.ricorrenze[0].importoCents, 1200);
+  assert.equal(h.api.dati.ricorrenze[0].inizio, '2026-11-01', 'date e cadenza invariate');
+  h.click('termina-ricorrenza', { id: palestra.id });
+  assert.equal(h.api.dati.ricorrenze[0].fine, OGGI);
+  h.click('elimina-ricorrenza', { id: corso.id });
+  assert.equal(h.api.dati.ricorrenze.length, 1);
+  h.click('annulla');
+  assert.equal(h.api.dati.ricorrenze.length, 2);
+});
+
+test('conversione da localStorage v3: scadenze e saldo riattivati, chiave v3 intatta per il rollback', () => {
+  const raw = JSON.stringify({ ...backupV3, storageRevision: 4 });
+  const h = harness({ [V3]: raw });
+  assert.equal(h.storage.get(V3), raw);
+  const salvato = JSON.parse(h.storage.get(KEY));
+  assert.equal(salvato.schemaVersion, 5); assert.equal(salvato.storageRevision, 1);
+  assert.deepEqual({ ...salvato, storageRevision: undefined }, { ...modello.migraDati(backupV3, OGGI), storageRevision: undefined });
+  assert.match(h.testo(), /Saldo disponibile 1081,63 €/);
+  assert.match(h.testo(), /Bolletta luce nuova tariffa/);
+  const h2 = harness(Object.fromEntries(h.storage));
+  assert.equal(h2.storage.get(KEY), h.storage.get(KEY), 'riapertura senza riconversione');
+});
+
+test('conversione dalla chiave v4 e dalla legacy v1', () => {
+  const v4 = { schemaVersion: 4, storageRevision: 3, profilo: { nome: 'Anna' }, categorie: { spesa: ['Casa'], risparmio: ['Fondo'], entrata: ['Altro'] }, movimenti: [{ id: 'a', tipo: 'spesa', importoCents: 100, categoria: 'Casa', data: '2026-11-01' }], archivioV3: null };
+  const h = harness({ [V4]: JSON.stringify(v4) });
+  assert.equal(h.api.dati.movimenti.length, 1); assert.ok(h.storage.has(V4)); assert.ok(h.storage.has(KEY));
+  const h1 = harness({ [V1]: JSON.stringify({ schemaVersion: 1, profile: { name: 'Bea', type: 'single' }, deadlines: [] }) });
+  assert.deepEqual(h1.api.dati.profilo, { nome: 'Bea' });
+});
+
+test('archivio locale corrotto o malevolo: errore leggibile, nessuna scrittura, escaping del messaggio', () => {
+  for (const raw of ['{', JSON.stringify({ schemaVersion: 5, storageRevision: 1, movimenti: '<img src=x onerror=alert(1)>' }), JSON.stringify({ schemaVersion: 5 })]) {
+    const h = harness({ [KEY]: raw });
+    assert.equal(h.storage.get(KEY), raw);
+    assert.match(h.html(), /Non riesco ad aprire i dati/);
+    assert.doesNotMatch(h.html(), /<img/);
+  }
+  const malevolo = JSON.stringify({ ...backupV3, planner: { ...backupV3.planner, balanceDate: '<img src=x onerror=alert(1)>' } });
+  const h = harness({ [V3]: malevolo });
+  assert.equal(h.storage.has(KEY), false); assert.equal(h.storage.get(V3), malevolo);
+  assert.doesNotMatch(h.html(), /<img/);
+});
+
+test('backup: esportazione completa e ripristino di un backup v3 senza perdita di dati', async () => {
+  const h = harness();
+  h.click('vista', { vista: 'registra' });
+  h.registra('9,99', { nota: 'Caffè' });
+  h.click('esporta');
+  const esportato = JSON.parse(await h.blob().text());
+  assert.equal(esportato.app, 'Scadenzario'); assert.equal(esportato.schemaVersion, 5); assert.equal(esportato.movimenti[0].nota, 'Caffè');
+  await h.api.restoreBackup(file(backupV3));
+  assert.deepEqual(JSON.parse(JSON.stringify(h.api.dati)), modello.migraDati(backupV3, OGGI));
+  assert.equal(h.api.vista, 'home');
+  h.click('esporta');
+  const secondo = JSON.parse(await h.blob().text());
+  const h2 = harness();
+  await h2.api.restoreBackup(file(secondo));
+  assert.deepEqual(h2.api.dati, h.api.dati);
+  assert.deepEqual(h2.api.dati.archivioV3.deadlines, backupV3.deadlines);
+});
+
+test('backup non valido, malevolo, di conflitto o rifiutato non sovrascrive i dati', async () => {
+  const h = harness();
+  h.saldo('10');
+  const prima = h.storage.get(KEY);
+  for (const contenuto of ['non json', { app: 'Altro', schemaVersion: 5 }, { ...backupV3, schemaVersion: 9 },
+    { ...backupV3, planner: { ...backupV3.planner, balanceDate: '<img src=x onerror=1>' } }, { app: 'Scadenzario', conflictDraft: true, ...h.api.dati }]) {
+    await h.api.restoreBackup(file(contenuto));
+    assert.equal(h.storage.get(KEY), prima);
+  }
+  await h.api.restoreBackup({ size: 6 * 1024 * 1024, text: async () => '{}' });
+  h.risposte.confirm = false;
+  await h.api.restoreBackup(file(backupV3));
+  assert.equal(h.storage.get(KEY), prima);
+});
+
+test('sicurezza: categorie, note, nomi di scadenze e profilo con HTML sempre escapati in tutte le viste', () => {
+  const h = harness({}, { prompt: '<img src=x onerror=alert(1)>' });
+  h.saldo('100');
+  h.click('vista', { vista: 'registra' });
+  h.click('nuova-categoria', { gruppo: 'spesa' });
+  h.registra('1', { nota: '<script>alert(1)</script>' });
+  h.click('ripete', { mesi: '1' });
+  h.registra('2', { data: '2026-11-25', nota: '<svg onload=alert(1)>' });
+  h.node('#profilo-nome').value = '"><svg onload=alert(1)>';
+  h.invia('form-profilo');
+  for (const vista of ['home', 'registra', 'scadenze', 'report', 'impostazioni']) {
+    h.click('vista', { vista });
+    assert.doesNotMatch(h.html(), /<img|<script|<svg onload/, vista);
+    assert.match(h.html(), /&lt;(img src=x|svg onload)/, vista);
   }
 });
-test('sicurezza: rendering data saldo applica escaping anche senza validazione preventiva', () => {
-  const h = harness(state());
-  h.api.state.planner.balanceDate = '\"><img src=x onerror="globalThis.__planningXss=1">';
-  const html = h.api.renderPlanning();
-  const input = html.match(/<input name="balanceDate"[^>]*>/)?.[0];
-  assert.ok(input);
-  assert.ok(input.includes('value="&quot;&gt;&lt;img src=x onerror=&quot;globalThis.__planningXss=1&quot;&gt;"'));
-  assert.ok(!html.includes('<img src=x'));
+
+test('modifica ed eliminazione di un movimento con un tocco, con annullamento', () => {
+  const h = harness();
+  h.click('vista', { vista: 'registra' });
+  h.registra('10');
+  const id = h.api.dati.movimenti[0].id;
+  h.click('modifica', { id });
+  assert.equal(h.api.bozza.importo, '10,00'); assert.match(h.html(), /Modifica movimento/);
+  h.registra('11,5');
+  assert.equal(h.api.dati.movimenti.length, 1); assert.equal(h.api.dati.movimenti[0].importoCents, 1150);
+  h.click('elimina', { id });
+  assert.equal(h.api.dati.movimenti.length, 0);
+  h.click('annulla');
+  assert.equal(h.api.dati.movimenti[0].importoCents, 1150);
 });
-test('sicurezza: dati locali preesistenti con data saldo malevola sono rifiutati senza modificarli', () => {
-  const saved = state();
-  saved.planner.balanceDate = '\"><img src=x onerror="globalThis.__planningXss=1">';
-  const h = harness(saved);
-  assert.equal(h.storage.get(legacyKey), JSON.stringify(saved)); assert.equal(h.storage.has(key), false);
-  assert.match(h.node('#app').innerHTML, /Non riesco ad aprire i dati/);
-  assert.ok(!h.node('#app').innerHTML.includes('<img src=x'));
+
+test('conflitto tra schede: evento storage blocca i salvataggi senza sovrascrivere', () => {
+  const h = harness();
+  h.saldo('1');
+  const altra = v5(modello.datiVuoti(), 9);
+  h.storage.set(KEY, altra);
+  h.saldo('2');
+  assert.equal(h.storage.get(KEY), altra); assert.equal(h.api.dati.conto.saldoCents, 100);
+  const h2 = harness();
+  h2.storage.set(KEY, altra);
+  h2.listeners.window.storage({ key: KEY });
+  assert.equal(h2.api.bloccato, true);
 });
-test('integrazione: output HTML effettua escaping e calendario usa occorrenze', () => {
-  const h = harness(state()); saveBalance(h);
-  assert.ok(!h.api.renderPlanning().includes('<img onerror=1>')); assert.match(h.api.renderPlanning(), /&lt;img onerror=1&gt;/);
-  assert.equal(h.api.findOccurrence('x@2026-12-30').key, '2026-12-30'); assert.match(h.api.renderCalendar(), /Calendario/);
+
+test('quota piena o browser senza Web Lock: nessun dato cambiato', () => {
+  const h = harness();
+  h.click('vista', { vista: 'registra' });
+  h.quotaPiena();
+  h.registra('3');
+  assert.equal(h.api.dati.movimenti.length, 0); assert.match(h.node('#errore-movimento').textContent, /quota esaurita/);
+  const h2 = harness({}, { senzaLock: true });
+  h2.saldo('3');
+  assert.equal(h2.storage.has(KEY), false);
 });
-test('integrazione: promemoria senza importo si completa e riapre senza inventare pagamenti', () => {
-  const saved = state(); saved.deadlines[0] = { ...deadline, amountCents: 0 };
-  const h = harness(saved); h.click('complete-deadline', 'x@2026-11-30');
-  assert.equal(h.api.state.deadlines[0].overrides['2026-11-30'].done, true);
-  assert.equal(h.api.findOccurrence('x@2026-11-30').actual, null);
-  h.click('reopen-deadline', 'x@2026-11-30'); assert.equal(h.api.findOccurrence('x@2026-11-30').completed, false);
+
+test('report: entrate, spese, SALDO del mese, categorie, 6 mesi in SVG e filtro per categoria', () => {
+  const h = harness();
+  h.click('vista', { vista: 'registra' });
+  h.click('tipo', { tipo: 'entrata' }); h.registra('2000');
+  h.click('tipo', { tipo: 'spesa' }); h.click('categoria', { categoria: 'Casa' }); h.registra('700');
+  h.click('categoria', { categoria: 'Svago' }); h.registra('300');
+  h.click('tipo', { tipo: 'risparmio' }); h.registra('400');
+  h.click('tipo', { tipo: 'spesa' }); h.registra('50', { data: '2026-10-05' });
+  h.click('vista', { vista: 'report' });
+  const testo = h.testo();
+  assert.match(testo, /Novembre 2026/);
+  assert.match(testo, /Entrate 2000,00 €/); assert.match(testo, /Spese 1000,00 €/);
+  assert.match(testo, /Saldo del mese 600,00 € hai tenuto il 50% delle entrate · accantonati 400,00 €/);
+  assert.doesNotMatch(testo, /Risparmio/);
+  assert.match(h.html(), /<svg class="grafico"/); assert.match(h.html(), /class="barra" style="width:100\.0%"/);
+  h.click('filtra', { categoria: 'Svago' });
+  assert.doesNotMatch(h.html().split('titolo-elenco')[1], /data-action="modifica"[^>]*Casa/);
+  h.click('mese', { delta: '-1' });
+  assert.match(h.html(), /Ottobre 2026/);
 });
-test('integrazione: shell, build statica e server includono il modulo finanziario', async () => {
-  const [html, sw, server, build] = await Promise.all(['index.html', 'service-worker.js', 'server.mjs', 'scripts/build-pages.mjs'].map(file => readFile(new URL(`../../${file}`, import.meta.url), 'utf8')));
-  assert.match(html, /type="module" data-scadenzario-runtime="[a-f0-9]+"/);
-  assert.match(sw, /\.\/planning\.js/); assert.match(sw, /scadenzario-shell-v15-/);
-  assert.match(server, /'planning.js'/); assert.match(build, /'planning.js'/);
+
+test('cancellazione dati: doppia conferma, poi rimuove anche le chiavi precedenti', () => {
+  const h = harness({ [V3]: JSON.stringify(backupV3) }, { prompt: 'no' });
+  h.click('cancella-tutto');
+  assert.equal(h.api.dati.movimenti.length, 5);
+  h.risposte.prompt = 'CANCELLA';
+  h.click('cancella-tutto');
+  assert.equal(h.api.dati.movimenti.length, 0); assert.equal(h.api.dati.ricorrenze.length, 0); assert.equal(h.api.dati.conto, null);
+  assert.equal(h.storage.has(V3), false);
 });
-test('integrazione: home conserva scadenza oltre orizzonte e archivio si riattiva', () => {
-  const saved = state(); saved.deadlines[0] = { ...deadline, dueDate: '2028-12-31', recurrenceMonths: 0 };
-  const h = harness(saved); assert.equal(h.api.nextSeriesCards().length, 1);
-  h.click('archive-deadline', 'x@2028-12-31'); assert.ok(h.api.state.deadlines[0].archived);
-  h.click('restore-deadline', 'x'); assert.equal(h.api.state.deadlines[0].archived, false);
+
+test('shell: build, worker e pagine pubblicano solo la PWA', async () => {
+  const [index, worker, pagine, release] = await Promise.all(['index.html', 'service-worker.js', 'scripts/build-pages.mjs', 'assets/shell/release.json'].map(f => readFile(new URL(f, radice), 'utf8')));
+  assert.match(index, /data-scadenzario-runtime=/);
+  assert.match(worker, /scadenzario-shell-v18-/);
+  assert.doesNotMatch(worker + pagine, /radar|benefits|catalog/);
+  assert.ok(JSON.parse(release).files.some(f => f.path === './movimenti.js'));
+});
+
+test('bundle generato app.js: avvio senza errori in console, conversione v3 e salvataggio funzionanti', async () => {
+  const bundle = await readFile(new URL('app.js', radice), 'utf8');
+  const h = harness({ [V3]: JSON.stringify(backupV3) }, {}, bundle);
+  assert.deepEqual(h.erroriConsole, []);
+  assert.equal(h.api.dati.ricorrenze.length, 5);
+  h.click('vista', { vista: 'registra' });
+  h.registra('4,20');
+  assert.equal(JSON.parse(h.storage.get(KEY)).movimenti.length, 6);
+  h.click('vista', { vista: 'report' });
+  assert.match(h.html(), /Novembre 2026/);
 });

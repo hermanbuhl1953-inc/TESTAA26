@@ -1,4 +1,5 @@
 // Bundle senza dipendenze: anche il worker legacy riceve una UI autosufficiente.
+// Sorgenti: planning.js (validatore dei dati v1–v3), movimenti.js (modello v4), app-source.js, index.html, styles.css.
 import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -6,13 +7,13 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = file => readFile(path.join(root, file), 'utf8');
 const sha = value => createHash('sha256').update(value).digest('hex');
-const [planning, radar, app, css, html, template] = await Promise.all(['planning.js', 'radar.js', 'app-source.js', 'styles.css', 'index.html', 'scripts/service-worker.template.js'].map(read));
+const [planning, movimenti, app, css, html, template] = await Promise.all(['planning.js', 'movimenti.js', 'app-source.js', 'styles.css', 'index.html', 'scripts/service-worker.template.js'].map(read));
 const body = html.match(/<body>([\s\S]*?)<\/body>/)?.[1];
 if (!body) throw new Error('Markup shell assente.');
-const strip = source => source.replace(/^import .* from '\.\/(?:planning|radar)\.js';\r?\n/gm, '').replace(/^export /gm, '');
-const id = sha([planning, radar, app, css, body].join('\0')).slice(0, 20);
-const bootstrap = `// Generato: modificare app-source.js, planning.js, radar.js, index.html e styles.css.\nconst SHELL_ID = ${JSON.stringify(id)};\nif (typeof document !== 'undefined' && document.head) {\n  document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());\n  const style = document.createElement('style');\n  style.dataset.scadenzarioShell = SHELL_ID;\n  style.textContent = ${JSON.stringify(css)};\n  document.head.append(style);\n  document.body.innerHTML = ${JSON.stringify(body)};\n  document.documentElement.dataset.scadenzarioShell = SHELL_ID;\n}\n`;
-const bundle = bootstrap + strip(planning) + '\n' + strip(radar) + '\n' + strip(app);
+const strip = source => source.replace(/^import .* from '\.\/(?:planning|movimenti)\.js';\r?\n/gm, '').replace(/^export /gm, '');
+const id = sha([planning, movimenti, app, css, body].join('\0')).slice(0, 20);
+const bootstrap = `// Generato: modificare app-source.js, movimenti.js, planning.js, index.html e styles.css.\nconst SHELL_ID = ${JSON.stringify(id)};\nif (typeof document !== 'undefined' && document.head) {\n  document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());\n  const style = document.createElement('style');\n  style.dataset.scadenzarioShell = SHELL_ID;\n  style.textContent = ${JSON.stringify(css)};\n  document.head.append(style);\n  document.body.innerHTML = ${JSON.stringify(body)};\n  document.documentElement.dataset.scadenzarioShell = SHELL_ID;\n}\n`;
+const bundle = bootstrap + strip(planning) + '\n' + strip(movimenti) + '\n' + strip(app);
 if (/^import |^export /m.test(bundle)) throw new Error('Il runtime deve essere autosufficiente.');
 const runtime = `runtime-${sha(bundle).slice(0, 20)}.js`;
 const directory = path.join(root, 'assets/shell');
@@ -27,7 +28,7 @@ if (!index.includes('data-scadenzario-runtime=')) throw new Error('Entrypoint HT
 const styleTag = `<style data-scadenzario-shell="${id}">${css}</style>`;
 index = index.replace(/<link rel="stylesheet" href="\.\/styles\.css">|<style data-scadenzario-shell="[^"]*">[\s\S]*?<\/style>/, () => styleTag);
 await writeFile(path.join(root, 'index.html'), index);
-const paths = ['./index.html', './app.js', `./assets/shell/${runtime}`, './styles.css', './planning.js', './radar.js', './manifest.webmanifest', './assets/catalog/deadlines.json', './assets/catalog/benefits.json', './assets/catalog/source-monitoring.json', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
+const paths = ['./index.html', './app.js', `./assets/shell/${runtime}`, './styles.css', './planning.js', './movimenti.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 const release = { shell: id, runtime: `./assets/shell/${runtime}`, files: await Promise.all(paths.map(async file => ({ path: file, sha256: sha(await readFile(path.join(root, file))) }))) };
 release.id = sha(JSON.stringify(release)).slice(0, 20);
 await writeFile(path.join(directory, 'release.json'), JSON.stringify(release, null, 2) + '\n');
