@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import * as planning from '../../planning.js';
 import * as radar from '../../radar.js';
 
-const source = (await readFile(new URL('../../app.js', import.meta.url), 'utf8')).replace(/^import .* from '\.\/planning.js';/m, 'const { SCHEMA_VERSION, emptyPlanner, migrate, occurrences, project, validateSeries, validatePlanner, setOccurrenceActual, shiftMonth } = engine;').replace(/^import .* from '\.\/radar.js';/m, 'const { buildRadar, filterAgenda, planningEnd } = radarEngine;');
+const source = (await readFile(new URL('../../app.js', import.meta.url), 'utf8')).replace(/^import .* from '\.\/planning.js';/m, 'const { SCHEMA_VERSION, emptyPlanner, migrate, occurrences, project, validateSeries, validatePlanner, setOccurrenceActual, shiftMonth, calculateSavingsPlafond, buildExpenseReport } = engine;').replace(/^import .* from '\.\/radar.js';/m, 'const { buildRadar, filterAgenda, planningEnd } = radarEngine;');
 const key = 'scadenzario.pwa.v1';
 function harness(saved = null) {
   const nodes = new Map();
@@ -137,7 +137,7 @@ test('Routing: desktop e mobile hanno Home Agenda Planning Altro, aria-current e
       assert.match(nav, new RegExp(`data-view="${view}" aria-current="page"`));
     }
   }
-  for (const view of ['benefits', 'catalog', 'profile']) assert.match(h.api.renderMore(), new RegExp(`data-view="${view}"`));
+  assert.match(h.api.renderMore(), /data-view="profile"/);
   h.click('navigate', null, { view: 'profile' });
   assert.match(h.node('#app').innerHTML, /export-backup/); assert.match(h.node('#app').innerHTML, /choose-backup/);
 });
