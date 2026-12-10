@@ -16,6 +16,7 @@ Il service worker si attiva solo in HTTPS o su localhost.
 
 - **Home**: saldo disponibile; quanto puoi accantonare senza scendere sotto la soglia minima; saldo previsto e punto più basso; totale nei fondi. Sotto, le scadenze programmate (per default 3 mesi; 1, 3, 6 o 12 mesi) con **Pagata/Incassata** e **Salta**. Le scadute non confermate stanno in "Da confermare".
 - **Registra**: spesa, entrata o accantonamento (anche le entrate possono ripetersi: pulsante «+ Nuova entrata ricorrente» in Home e Scadenze) (versa o preleva da un fondo). Si ripete: mai, ogni 1, 2, 3, 6 o 12 mesi. Con una data futura e "Mai" diventa una scadenza programmata. Invio con Enter. Sotto, gli ultimi 10 movimenti del mese: tocca per modificare, × per eliminare (con Annulla).
+- **Acqua alla gola**: le spese grosse che sai che arriveranno (assicurazioni, tasse, bollo…). Per ognuna: importo, data, ogni quanto si ripete, quanto hai già da parte. L'app calcola la **quota del mese** per arrivarci coperto, la registra con un tocco («Accantona X € ora») nel fondo dell'impegno, segnala gli impegni urgenti, mostra i **mesi pesanti** dei prossimi 12 mesi, verifica che il piano a regime stia nel margine tra entrate e uscite ricorrenti e propone le scadenze grosse o rare non ancora pianificate («Metti nel piano»).
 - **Scadenze**: abbonamenti e ricorrenze attive con prossima data e costo medio mensile; modifica (nome, importo, categoria, fine), termina, elimina.
 - **Report**: mese con frecce. Entrate, Spese e **Saldo del mese** (entrate + prelievi − spese − accantonamenti). Spese per categoria, grafico SVG di 6 mesi, movimenti filtrabili.
 - **Impostazioni** (icona ⚙): saldo e soglia, nome profilo, categorie e fondi, backup JSON, cancellazione con doppia conferma.
@@ -27,6 +28,7 @@ Il service worker si attiva solo in HTTPS o su localhost.
 - Nella proiezione le scadute non confermate contano oggi; nello stesso giorno le uscite precedono le entrate (stima prudente).
 - Quota accantonabile = punto più basso previsto nel periodo − soglia minima.
 - Un accantonamento toglie dal saldo disponibile e aumenta il suo fondo; un prelievo fa il contrario e non può superare il fondo.
+- **Impegni (Acqua alla gola)**: quota = (importo − già nel fondo) ÷ mesi rimasti, mese corrente incluso, arrotondata per eccesso al centesimo; quanto versi questo mese conta per la quota del mese. Dopo il pagamento riparte il ciclo successivo. Con **Pagata** l'importo esce prima dal fondo (prelievo automatico, annullabile insieme al pagamento) e solo il resto dal saldo. Nella proiezione della Home le quote future sostituiscono la spesa grossa, quindi la quota accantonabile tiene già conto del piano.
 - **Confronta con la banca** (Home): inserisci il saldo *disponibile* della banca. Se non coincide, l'app mostra la differenza e le scadenze ancora da confermare, poi puoi registrare la differenza come «Non registrato» (visibile nel Report) oppure ripartire da un nuovo saldo. Dopo 7 giorni senza controllo compare un promemoria.
 
 ## File

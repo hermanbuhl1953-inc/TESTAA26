@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <style data-scadenzario-shell="ad81321212906daf23e8">/* Scadenzario: una colonna mobile-first, tema chiaro e scuro dal sistema, nessuna animazione. */
+  <style data-scadenzario-shell="1a7bf43b1168f7f9e5e7">/* Scadenzario: una colonna mobile-first, tema chiaro e scuro dal sistema, nessuna animazione. */
 :root {
   color-scheme: light;
   --pagina: #f6f5f1;
@@ -89,8 +89,8 @@ button, input { font: inherit; color: inherit; }
 .testata .impostazioni { margin-left: auto; }
 .profilo + .impostazioni { margin-left: 0; }
 .testata .impostazioni[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
-.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
-.scheda { min-height: 56px; border: 0; background: none; font-weight: 600; font-size: .92rem; color: var(--testo-2); cursor: pointer; }
+.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
+.scheda { min-height: 56px; padding: 0 2px; border: 0; background: none; font-weight: 600; font-size: .8rem; line-height: 1.15; color: var(--testo-2); cursor: pointer; }
 .scheda[aria-current="page"] { color: var(--primario); box-shadow: inset 0 3px 0 var(--primario); }
 .contenuto { display: grid; gap: 1rem; padding: 0 1rem 1rem; }
 .vista-registra { max-width: 640px; margin: 0 auto; }
@@ -184,6 +184,16 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
 .barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .barra-traccia { height: 10px; margin-top: .25rem; border-radius: 4px; background: var(--traccia); }
 .barra { height: 100%; border-radius: 0 4px 4px 0; background: var(--serie-spese); }
+/* Acqua alla gola: impegni con fondo e barra di copertura (colore del saldo = denaro messo da parte). */
+.impegni { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }
+.impegno { padding: .75rem; border: 1px solid var(--linea); border-radius: 10px; }
+.impegno-urgente { border-color: var(--serie-spese); border-width: 2px; }
+.impegno-coperto .stato::before { content: "✓ "; }
+.impegno-urgente .stato { font-weight: 700; }
+.impegno-urgente .stato::before { content: "! "; }
+.impegno-testa { display: flex; justify-content: space-between; gap: .5rem; font-variant-numeric: tabular-nums; }
+.impegno .riga-azioni { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.barra-fondo { background: var(--serie-saldo); }
 .legenda { display: flex; gap: 1rem; font-size: .88rem; color: var(--testo-2); margin-bottom: .4rem; }
 .legenda span { display: inline-flex; align-items: center; gap: .35rem; }
 .campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
@@ -230,7 +240,7 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
   .app { padding-bottom: 1rem; }
   .testata { padding: 1rem 1.5rem .5rem; }
   .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }
-  .scheda { flex: 1; min-height: 44px; border-radius: 9px; }
+  .scheda { flex: 1; min-height: 44px; border-radius: 9px; font-size: .92rem; }
   .scheda[aria-current="page"] { background: var(--primario); color: var(--su-primario); box-shadow: none; }
   .contenuto { padding: 0 1.5rem 1.5rem; }
   .vista-home { grid-template-columns: minmax(320px, 2fr) 3fr; align-items: start; }
@@ -240,13 +250,13 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
   .toast { bottom: 1.5rem; }
 }
 </style>
-  <!-- SCADENZARIO_RUNTIME_START --><script type="module" data-scadenzario-runtime="ad81321212906daf23e8">// Generato: modificare app-source.js, movimenti.js, planning.js, index.html e styles.css.
-const SHELL_ID = "ad81321212906daf23e8";
+  <!-- SCADENZARIO_RUNTIME_START --><script type="module" data-scadenzario-runtime="1a7bf43b1168f7f9e5e7">// Generato: modificare app-source.js, movimenti.js, planning.js, index.html e styles.css.
+const SHELL_ID = "1a7bf43b1168f7f9e5e7";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
   style.dataset.scadenzarioShell = SHELL_ID;
-  style.textContent = "/* Scadenzario: una colonna mobile-first, tema chiaro e scuro dal sistema, nessuna animazione. */\n:root {\n  color-scheme: light;\n  --pagina: #f6f5f1;\n  --superficie: #ffffff;\n  --tenue: #eef1f5;\n  --testo: #14202c;\n  --testo-2: #56636f;\n  --linea: #dfe3e8;\n  --bordo-campo: #7b8794;\n  --primario: #0a2540;\n  --su-primario: #ffffff;\n  --fuoco: #2f6fb3;\n  --spesa: #a8331f;\n  --entrata: #17613f;\n  --risparmio: #1f5fae;\n  --errore: #a8261b;\n  --errore-sfondo: #fbe9e7;\n  --attenzione: #7a4a00;\n  --attenzione-sfondo: #fdf0d9;\n  --serie-spese: #f47230;\n  --serie-saldo: #257de0;\n  --traccia: #e7eaee;\n  --raggio: 12px;\n  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;\n  font-size: 16px;\n  line-height: 1.45;\n  color: var(--testo);\n  background: var(--pagina);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    color-scheme: dark;\n    --pagina: #121a22;\n    --superficie: #1b2530;\n    --tenue: #24303c;\n    --testo: #eef2f6;\n    --testo-2: #a6b2bd;\n    --linea: #2e3b48;\n    --bordo-campo: #8593a1;\n    --primario: #9cc7ff;\n    --su-primario: #0b1622;\n    --fuoco: #9cc7ff;\n    --spesa: #ff9a85;\n    --entrata: #7fd6a6;\n    --risparmio: #8fbcff;\n    --errore: #ff9a8f;\n    --errore-sfondo: #3a1f1c;\n    --attenzione: #ffd08a;\n    --attenzione-sfondo: #3a2c14;\n    --serie-spese: #e76624;\n    --serie-saldo: #338ced;\n    --traccia: #2a3642;\n  }\n}\n\n* { box-sizing: border-box; }\nhtml, body { margin: 0; }\nbody { min-height: 100vh; background: var(--pagina); }\nh1, h2, h3, p { margin: 0; }\nh1 { font-size: 1.35rem; }\nh2 { font-size: 1.02rem; margin-bottom: .75rem; }\nh3 { font-size: .9rem; color: var(--testo-2); margin: .75rem 0 .4rem; font-weight: 600; }\nbutton, input { font: inherit; color: inherit; }\n:focus-visible { outline: 3px solid var(--fuoco); outline-offset: 2px; }\n.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n.avvio { padding: 2rem; text-align: center; color: var(--testo-2); }\n\n/* Struttura */\n.app { max-width: 1120px; margin: 0 auto; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }\n.testata { display: flex; align-items: center; gap: .6rem; padding: .5rem 1rem; }\n.marchio { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--primario); color: var(--su-primario); font-weight: 700; }\n.nome-app { font-weight: 700; }\n.profilo { margin-left: auto; color: var(--testo-2); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }\n.testata .impostazioni { margin-left: auto; }\n.profilo + .impostazioni { margin-left: 0; }\n.testata .impostazioni[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); }\n.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }\n.scheda { min-height: 56px; border: 0; background: none; font-weight: 600; font-size: .92rem; color: var(--testo-2); cursor: pointer; }\n.scheda[aria-current=\"page\"] { color: var(--primario); box-shadow: inset 0 3px 0 var(--primario); }\n.contenuto { display: grid; gap: 1rem; padding: 0 1rem 1rem; }\n.vista-registra { max-width: 640px; margin: 0 auto; }\n.card { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); padding: 1rem; min-width: 0; }\ndetails.card > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }\n.centrato { text-align: center; }\n.vuoto { color: var(--testo-2); }\n.nota-piccola { color: var(--testo-2); font-size: .85rem; }\n.negativo { color: var(--spesa); }\n.importo-spesa, .importo-risparmio { color: var(--spesa); }\n.importo-entrata, .importo-prelievo { color: var(--entrata); }\n\n/* Controlli: tutti almeno 44px, nessuna dipendenza da hover */\n.button { min-height: 48px; padding: 0 1.1rem; border-radius: 10px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.button.primario { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.button.distruttivo { border-color: var(--errore); color: var(--errore); }\n.button.piccolo { min-height: 44px; padding: 0 .8rem; font-size: .9rem; }\n.text-button { min-height: 44px; padding: 0 .5rem; border: 0; background: none; color: var(--primario); font-weight: 600; text-decoration: underline; cursor: pointer; }\n.icon-button { min-width: 44px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); font-size: 1.3rem; line-height: 1; cursor: pointer; }\n.azioni { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }\n.azioni .button { flex: 1 1 auto; }\n.campo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); min-width: 0; }\n.campo input { min-height: 48px; width: 100%; padding: 0 .75rem; border: 1px solid var(--bordo-campo); border-radius: 10px; background: var(--superficie); color: var(--testo); }\n.errore { color: var(--errore); font-weight: 600; }\n.errore:empty { display: none; }\n\n/* Registra */\n.registra { display: grid; gap: 1rem; }\n.registra .azioni { margin-top: 0; }\n.tipo-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--tenue); border-radius: 12px; }\n.tipo { min-height: 52px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--testo-2); cursor: pointer; }\n.tipo[aria-pressed=\"true\"] { background: var(--superficie); box-shadow: 0 0 0 2px currentColor inset; }\n.tipo-spesa[aria-pressed=\"true\"] { color: var(--spesa); }\n.tipo-risparmio[aria-pressed=\"true\"] { color: var(--risparmio); }\n.tipo-entrata[aria-pressed=\"true\"] { color: var(--entrata); }\n.tipo-fisso { font-weight: 700; color: var(--testo-2); }\n.campo-importo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); }\n.campo-importo input { width: 100%; min-height: 72px; padding: 0 1rem; font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); }\n.chips { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; margin: 0; padding: 0; list-style: none; }\n.chips legend { font-size: .9rem; color: var(--testo-2); margin-bottom: .4rem; padding: 0; }\n.chip { min-height: 44px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.chip[aria-pressed=\"true\"] { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.chip[aria-pressed=\"true\"]::before { content: '✓ '; }\n.chip-nuova { border-style: dashed; color: var(--testo-2); }\n.chip-larga { justify-self: start; text-align: left; border-radius: 10px; }\n.chip-statica { display: inline-flex; align-items: center; gap: .1rem; padding-right: 0; cursor: default; }\n.chip-x { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 1.2rem; color: var(--testo-2); cursor: pointer; }\n.riga-campi { display: grid; gap: .75rem; }\n\n/* Righe: movimenti, scadenze, ricorrenze */\n.righe { list-style: none; margin: 0; padding: 0; }\n.riga { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--linea); min-height: 56px; }\n.riga:first-child { border-top: 0; }\n.riga-apri { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border: 0; background: none; text-align: left; cursor: pointer; }\n.riga-testo { flex: 1; min-width: 0; display: grid; }\n.riga-titolo { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga-dettaglio { color: var(--testo-2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga strong { font-variant-numeric: tabular-nums; white-space: nowrap; }\n.riga-elimina { border-color: transparent; color: var(--testo-2); }\n.riga-data { min-width: 3.6rem; font-size: .85rem; font-weight: 600; color: var(--testo-2); }\n.riga-azioni { display: flex; gap: .4rem; }\n.riga-scadenza, .riga-ricorrenza { flex-wrap: wrap; padding: .5rem 0; }\n.riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: 100%; justify-content: flex-end; }\n.riga.scaduta .riga-data, .riga.scaduta .riga-dettaglio { color: var(--attenzione); font-weight: 700; }\n.titolo-scadute { color: var(--attenzione); }\n\n/* Home */\n.saldo-card { display: grid; gap: .5rem; }\n.etichetta { font-size: .95rem; color: var(--testo-2); font-weight: 600; }\n.saldo-grande { font-size: 2.4rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }\n.cifre { display: grid; gap: .75rem; }\n.cifre > div { display: grid; }\n.cifre span { color: var(--testo-2); font-size: .9rem; }\n.cifre strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }\n.cifre small { color: var(--testo-2); font-size: .82rem; }\n.cifre .evidenza { color: var(--risparmio); }\n.avviso-riga { padding: .6rem .8rem; border-radius: 10px; background: var(--attenzione-sfondo); color: var(--attenzione); }\n.intestazione { display: grid; gap: .5rem; margin-bottom: .5rem; }\n.intestazione h2 { margin: 0; }\n.periodo .chip { min-height: 44px; padding: 0 .8rem; }\n.totali { color: var(--testo-2); font-size: .92rem; margin-bottom: .25rem; }\n.form-conto { display: grid; gap: .75rem; }\n.form-conto .azioni { margin-top: 0; }\n\n/* Report */\n.mese-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }\n.mese-nav h1 { text-align: center; }\n.report-griglia { display: grid; gap: 1rem; }\n.barre { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }\n.barra-testa { display: flex; justify-content: space-between; gap: .5rem; font-size: .92rem; }\n.barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }\n.barra-traccia { height: 10px; margin-top: .25rem; border-radius: 4px; background: var(--traccia); }\n.barra { height: 100%; border-radius: 0 4px 4px 0; background: var(--serie-spese); }\n.legenda { display: flex; gap: 1rem; font-size: .88rem; color: var(--testo-2); margin-bottom: .4rem; }\n.legenda span { display: inline-flex; align-items: center; gap: .35rem; }\n.campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }\n.campione.serie-spese { background: var(--serie-spese); }\n.campione.serie-saldo { background: var(--serie-saldo); }\n.grafico { width: 100%; height: auto; display: block; }\n.grafico path.serie-spese { fill: var(--serie-spese); }\n.grafico path.serie-saldo { fill: var(--serie-saldo); }\n.grafico .asse-zero { stroke: var(--bordo-campo); stroke-width: 1; }\n.grafico .asse-testo { fill: var(--testo-2); font-size: 11px; }\n.grafico .asse-testo.corrente { fill: var(--testo); font-weight: 700; }\n.grafico .area-tocco { fill: transparent; }\n.tabella-valori { margin-top: .5rem; font-size: .9rem; }\n.tabella-valori summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primario); font-weight: 600; }\n.tabella-valori table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }\n.tabella-valori th, .tabella-valori td { padding: .35rem .25rem; border-top: 1px solid var(--linea); text-align: right; }\n.tabella-valori th[scope=\"row\"], .tabella-valori thead th:first-child { text-align: left; font-weight: 500; }\n.filtro { margin-bottom: .5rem; }\n\n/* Impostazioni */\n.riga-form { display: grid; gap: .6rem; }\n.pericolo { border-color: var(--errore); }\n.pericolo p { margin-bottom: .75rem; }\n\n/* Avvisi e toast */\n.avviso { position: fixed; z-index: 6; top: .5rem; left: .5rem; right: .5rem; max-width: 640px; margin: 0 auto; padding: .75rem 1rem; border-radius: 10px; background: var(--superficie); border: 1px solid var(--linea); }\n.avviso-errore { background: var(--errore-sfondo); border-color: var(--errore); }\n.toast { position: fixed; z-index: 7; left: 1rem; right: 1rem; bottom: calc(68px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border-radius: 10px; background: var(--testo); color: var(--pagina); font-weight: 600; }\n.toast.errore { background: var(--errore); color: #fff; }\n.toast-azione { min-height: 44px; padding: 0 .9rem; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; font-weight: 700; cursor: pointer; }\n[hidden] { display: none !important; }\n\n/* Tablet e desktop: navigazione in alto, saldo e report su più colonne visibili senza scorrere */\n@media (min-width: 640px) {\n  .riga-campi { grid-template-columns: 180px 1fr; }\n  .riga-campi .campo:nth-child(3) { grid-column: 1 / -1; max-width: 240px; }\n  .riga-form { grid-template-columns: 1fr auto; align-items: end; }\n  .cifre { grid-template-columns: repeat(3, 1fr); }\n  .intestazione { grid-template-columns: 1fr auto; align-items: center; }\n  .riga-scadenza, .riga-ricorrenza { flex-wrap: nowrap; }\n  .riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: auto; }\n}\n@media (min-width: 900px) {\n  .app { padding-bottom: 1rem; }\n  .testata { padding: 1rem 1.5rem .5rem; }\n  .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }\n  .scheda { flex: 1; min-height: 44px; border-radius: 9px; }\n  .scheda[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); box-shadow: none; }\n  .contenuto { padding: 0 1.5rem 1.5rem; }\n  .vista-home { grid-template-columns: minmax(320px, 2fr) 3fr; align-items: start; }\n  .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }\n  .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }\n  .report-griglia .kpi { grid-column: 1 / -1; }\n  .toast { bottom: 1.5rem; }\n}\n";
+  style.textContent = "/* Scadenzario: una colonna mobile-first, tema chiaro e scuro dal sistema, nessuna animazione. */\n:root {\n  color-scheme: light;\n  --pagina: #f6f5f1;\n  --superficie: #ffffff;\n  --tenue: #eef1f5;\n  --testo: #14202c;\n  --testo-2: #56636f;\n  --linea: #dfe3e8;\n  --bordo-campo: #7b8794;\n  --primario: #0a2540;\n  --su-primario: #ffffff;\n  --fuoco: #2f6fb3;\n  --spesa: #a8331f;\n  --entrata: #17613f;\n  --risparmio: #1f5fae;\n  --errore: #a8261b;\n  --errore-sfondo: #fbe9e7;\n  --attenzione: #7a4a00;\n  --attenzione-sfondo: #fdf0d9;\n  --serie-spese: #f47230;\n  --serie-saldo: #257de0;\n  --traccia: #e7eaee;\n  --raggio: 12px;\n  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;\n  font-size: 16px;\n  line-height: 1.45;\n  color: var(--testo);\n  background: var(--pagina);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    color-scheme: dark;\n    --pagina: #121a22;\n    --superficie: #1b2530;\n    --tenue: #24303c;\n    --testo: #eef2f6;\n    --testo-2: #a6b2bd;\n    --linea: #2e3b48;\n    --bordo-campo: #8593a1;\n    --primario: #9cc7ff;\n    --su-primario: #0b1622;\n    --fuoco: #9cc7ff;\n    --spesa: #ff9a85;\n    --entrata: #7fd6a6;\n    --risparmio: #8fbcff;\n    --errore: #ff9a8f;\n    --errore-sfondo: #3a1f1c;\n    --attenzione: #ffd08a;\n    --attenzione-sfondo: #3a2c14;\n    --serie-spese: #e76624;\n    --serie-saldo: #338ced;\n    --traccia: #2a3642;\n  }\n}\n\n* { box-sizing: border-box; }\nhtml, body { margin: 0; }\nbody { min-height: 100vh; background: var(--pagina); }\nh1, h2, h3, p { margin: 0; }\nh1 { font-size: 1.35rem; }\nh2 { font-size: 1.02rem; margin-bottom: .75rem; }\nh3 { font-size: .9rem; color: var(--testo-2); margin: .75rem 0 .4rem; font-weight: 600; }\nbutton, input { font: inherit; color: inherit; }\n:focus-visible { outline: 3px solid var(--fuoco); outline-offset: 2px; }\n.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n.avvio { padding: 2rem; text-align: center; color: var(--testo-2); }\n\n/* Struttura */\n.app { max-width: 1120px; margin: 0 auto; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }\n.testata { display: flex; align-items: center; gap: .6rem; padding: .5rem 1rem; }\n.marchio { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--primario); color: var(--su-primario); font-weight: 700; }\n.nome-app { font-weight: 700; }\n.profilo { margin-left: auto; color: var(--testo-2); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }\n.testata .impostazioni { margin-left: auto; }\n.profilo + .impostazioni { margin-left: 0; }\n.testata .impostazioni[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); }\n.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }\n.scheda { min-height: 56px; padding: 0 2px; border: 0; background: none; font-weight: 600; font-size: .8rem; line-height: 1.15; color: var(--testo-2); cursor: pointer; }\n.scheda[aria-current=\"page\"] { color: var(--primario); box-shadow: inset 0 3px 0 var(--primario); }\n.contenuto { display: grid; gap: 1rem; padding: 0 1rem 1rem; }\n.vista-registra { max-width: 640px; margin: 0 auto; }\n.card { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); padding: 1rem; min-width: 0; }\ndetails.card > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }\n.centrato { text-align: center; }\n.vuoto { color: var(--testo-2); }\n.nota-piccola { color: var(--testo-2); font-size: .85rem; }\n.negativo { color: var(--spesa); }\n.importo-spesa, .importo-risparmio { color: var(--spesa); }\n.importo-entrata, .importo-prelievo { color: var(--entrata); }\n\n/* Controlli: tutti almeno 44px, nessuna dipendenza da hover */\n.button { min-height: 48px; padding: 0 1.1rem; border-radius: 10px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.button.primario { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.button.distruttivo { border-color: var(--errore); color: var(--errore); }\n.button.piccolo { min-height: 44px; padding: 0 .8rem; font-size: .9rem; }\n.text-button { min-height: 44px; padding: 0 .5rem; border: 0; background: none; color: var(--primario); font-weight: 600; text-decoration: underline; cursor: pointer; }\n.icon-button { min-width: 44px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); font-size: 1.3rem; line-height: 1; cursor: pointer; }\n.azioni { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }\n.azioni .button { flex: 1 1 auto; }\n.campo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); min-width: 0; }\n.campo input { min-height: 48px; width: 100%; padding: 0 .75rem; border: 1px solid var(--bordo-campo); border-radius: 10px; background: var(--superficie); color: var(--testo); }\n.errore { color: var(--errore); font-weight: 600; }\n.errore:empty { display: none; }\n\n/* Registra */\n.registra { display: grid; gap: 1rem; }\n.registra .azioni { margin-top: 0; }\n.tipo-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--tenue); border-radius: 12px; }\n.tipo { min-height: 52px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--testo-2); cursor: pointer; }\n.tipo[aria-pressed=\"true\"] { background: var(--superficie); box-shadow: 0 0 0 2px currentColor inset; }\n.tipo-spesa[aria-pressed=\"true\"] { color: var(--spesa); }\n.tipo-risparmio[aria-pressed=\"true\"] { color: var(--risparmio); }\n.tipo-entrata[aria-pressed=\"true\"] { color: var(--entrata); }\n.tipo-fisso { font-weight: 700; color: var(--testo-2); }\n.campo-importo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); }\n.campo-importo input { width: 100%; min-height: 72px; padding: 0 1rem; font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); }\n.chips { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; margin: 0; padding: 0; list-style: none; }\n.chips legend { font-size: .9rem; color: var(--testo-2); margin-bottom: .4rem; padding: 0; }\n.chip { min-height: 44px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.chip[aria-pressed=\"true\"] { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.chip[aria-pressed=\"true\"]::before { content: '✓ '; }\n.chip-nuova { border-style: dashed; color: var(--testo-2); }\n.chip-larga { justify-self: start; text-align: left; border-radius: 10px; }\n.chip-statica { display: inline-flex; align-items: center; gap: .1rem; padding-right: 0; cursor: default; }\n.chip-x { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 1.2rem; color: var(--testo-2); cursor: pointer; }\n.riga-campi { display: grid; gap: .75rem; }\n\n/* Righe: movimenti, scadenze, ricorrenze */\n.righe { list-style: none; margin: 0; padding: 0; }\n.riga { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--linea); min-height: 56px; }\n.riga:first-child { border-top: 0; }\n.riga-apri { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border: 0; background: none; text-align: left; cursor: pointer; }\n.riga-testo { flex: 1; min-width: 0; display: grid; }\n.riga-titolo { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga-dettaglio { color: var(--testo-2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga strong { font-variant-numeric: tabular-nums; white-space: nowrap; }\n.riga-elimina { border-color: transparent; color: var(--testo-2); }\n.riga-data { min-width: 3.6rem; font-size: .85rem; font-weight: 600; color: var(--testo-2); }\n.riga-azioni { display: flex; gap: .4rem; }\n.riga-scadenza, .riga-ricorrenza { flex-wrap: wrap; padding: .5rem 0; }\n.riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: 100%; justify-content: flex-end; }\n.riga.scaduta .riga-data, .riga.scaduta .riga-dettaglio { color: var(--attenzione); font-weight: 700; }\n.titolo-scadute { color: var(--attenzione); }\n\n/* Home */\n.saldo-card { display: grid; gap: .5rem; }\n.etichetta { font-size: .95rem; color: var(--testo-2); font-weight: 600; }\n.saldo-grande { font-size: 2.4rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }\n.cifre { display: grid; gap: .75rem; }\n.cifre > div { display: grid; }\n.cifre span { color: var(--testo-2); font-size: .9rem; }\n.cifre strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }\n.cifre small { color: var(--testo-2); font-size: .82rem; }\n.cifre .evidenza { color: var(--risparmio); }\n.avviso-riga { padding: .6rem .8rem; border-radius: 10px; background: var(--attenzione-sfondo); color: var(--attenzione); }\n.intestazione { display: grid; gap: .5rem; margin-bottom: .5rem; }\n.intestazione h2 { margin: 0; }\n.periodo .chip { min-height: 44px; padding: 0 .8rem; }\n.totali { color: var(--testo-2); font-size: .92rem; margin-bottom: .25rem; }\n.form-conto { display: grid; gap: .75rem; }\n.form-conto .azioni { margin-top: 0; }\n\n/* Report */\n.mese-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }\n.mese-nav h1 { text-align: center; }\n.report-griglia { display: grid; gap: 1rem; }\n.barre { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }\n.barra-testa { display: flex; justify-content: space-between; gap: .5rem; font-size: .92rem; }\n.barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }\n.barra-traccia { height: 10px; margin-top: .25rem; border-radius: 4px; background: var(--traccia); }\n.barra { height: 100%; border-radius: 0 4px 4px 0; background: var(--serie-spese); }\n/* Acqua alla gola: impegni con fondo e barra di copertura (colore del saldo = denaro messo da parte). */\n.impegni { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }\n.impegno { padding: .75rem; border: 1px solid var(--linea); border-radius: 10px; }\n.impegno-urgente { border-color: var(--serie-spese); border-width: 2px; }\n.impegno-coperto .stato::before { content: \"✓ \"; }\n.impegno-urgente .stato { font-weight: 700; }\n.impegno-urgente .stato::before { content: \"! \"; }\n.impegno-testa { display: flex; justify-content: space-between; gap: .5rem; font-variant-numeric: tabular-nums; }\n.impegno .riga-azioni { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }\n.barra-fondo { background: var(--serie-saldo); }\n.legenda { display: flex; gap: 1rem; font-size: .88rem; color: var(--testo-2); margin-bottom: .4rem; }\n.legenda span { display: inline-flex; align-items: center; gap: .35rem; }\n.campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }\n.campione.serie-spese { background: var(--serie-spese); }\n.campione.serie-saldo { background: var(--serie-saldo); }\n.grafico { width: 100%; height: auto; display: block; }\n.grafico path.serie-spese { fill: var(--serie-spese); }\n.grafico path.serie-saldo { fill: var(--serie-saldo); }\n.grafico .asse-zero { stroke: var(--bordo-campo); stroke-width: 1; }\n.grafico .asse-testo { fill: var(--testo-2); font-size: 11px; }\n.grafico .asse-testo.corrente { fill: var(--testo); font-weight: 700; }\n.grafico .area-tocco { fill: transparent; }\n.tabella-valori { margin-top: .5rem; font-size: .9rem; }\n.tabella-valori summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primario); font-weight: 600; }\n.tabella-valori table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }\n.tabella-valori th, .tabella-valori td { padding: .35rem .25rem; border-top: 1px solid var(--linea); text-align: right; }\n.tabella-valori th[scope=\"row\"], .tabella-valori thead th:first-child { text-align: left; font-weight: 500; }\n.filtro { margin-bottom: .5rem; }\n\n/* Impostazioni */\n.riga-form { display: grid; gap: .6rem; }\n.pericolo { border-color: var(--errore); }\n.pericolo p { margin-bottom: .75rem; }\n\n/* Avvisi e toast */\n.avviso { position: fixed; z-index: 6; top: .5rem; left: .5rem; right: .5rem; max-width: 640px; margin: 0 auto; padding: .75rem 1rem; border-radius: 10px; background: var(--superficie); border: 1px solid var(--linea); }\n.avviso-errore { background: var(--errore-sfondo); border-color: var(--errore); }\n.toast { position: fixed; z-index: 7; left: 1rem; right: 1rem; bottom: calc(68px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border-radius: 10px; background: var(--testo); color: var(--pagina); font-weight: 600; }\n.toast.errore { background: var(--errore); color: #fff; }\n.toast-azione { min-height: 44px; padding: 0 .9rem; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; font-weight: 700; cursor: pointer; }\n[hidden] { display: none !important; }\n\n/* Tablet e desktop: navigazione in alto, saldo e report su più colonne visibili senza scorrere */\n@media (min-width: 640px) {\n  .riga-campi { grid-template-columns: 180px 1fr; }\n  .riga-campi .campo:nth-child(3) { grid-column: 1 / -1; max-width: 240px; }\n  .riga-form { grid-template-columns: 1fr auto; align-items: end; }\n  .cifre { grid-template-columns: repeat(3, 1fr); }\n  .intestazione { grid-template-columns: 1fr auto; align-items: center; }\n  .riga-scadenza, .riga-ricorrenza { flex-wrap: nowrap; }\n  .riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: auto; }\n}\n@media (min-width: 900px) {\n  .app { padding-bottom: 1rem; }\n  .testata { padding: 1rem 1.5rem .5rem; }\n  .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }\n  .scheda { flex: 1; min-height: 44px; border-radius: 9px; font-size: .92rem; }\n  .scheda[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); box-shadow: none; }\n  .contenuto { padding: 0 1.5rem 1.5rem; }\n  .vista-home { grid-template-columns: minmax(320px, 2fr) 3fr; align-items: start; }\n  .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }\n  .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }\n  .report-griglia .kpi { grid-column: 1 / -1; }\n  .toast { bottom: 1.5rem; }\n}\n";
   document.head.append(style);
   document.body.innerHTML = "\n  <div id=\"app\" class=\"app\"><p class=\"avvio\" role=\"status\">Avvio di Scadenzario…</p></div>\n  <input id=\"backup-file\" class=\"visually-hidden\" type=\"file\" accept=\"application/json,.json\" tabindex=\"-1\" aria-hidden=\"true\">\n";
   document.documentElement.dataset.scadenzarioShell = SHELL_ID;
@@ -607,7 +617,8 @@ function etichettaCadenza(mesi) {
   return CADENZE.find(([n]) => n === mesi)?.[1] ?? `Ogni ${mesi} mesi`;
 }
 function validaRicorrenza(r) {
-  verifica(oggetto(r) && Object.keys(r).every(k => ['id', 'tipo', 'titolo', 'importoCents', 'categoria', 'inizio', 'ogniMesi', 'fine', 'saltate', 'importi', 'regolaMensile', 'mesiEsclusi'].includes(k)), 'Scadenza non valida.');
+  verifica(oggetto(r) && Object.keys(r).every(k => ['id', 'tipo', 'titolo', 'importoCents', 'categoria', 'inizio', 'ogniMesi', 'fine', 'saltate', 'importi', 'regolaMensile', 'mesiEsclusi', 'fondo'].includes(k)), 'Scadenza non valida.');
+  verifica(r.fondo === undefined || r.tipo === 'spesa' && testo(r.fondo, 40), 'Fondo dell’impegno non valido.');
   verifica(testo(r.id, 200), 'Scadenza senza identificativo.');
   verifica(TIPI_RICORRENZA.includes(r.tipo), 'Una scadenza può essere solo una spesa o un’entrata.');
   verifica(testo(r.titolo, 100), 'Nome della scadenza: da 1 a 100 caratteri.');
@@ -664,6 +675,8 @@ function validaDati(d, oggi) {
     verifica(!ricorrenze.has(r.id), `Scadenza duplicata: ${r.id}`);
     ricorrenze.set(r.id, r);
   }
+  const fondiImpegni = d.ricorrenze.filter(r => r.fondo).map(r => r.fondo.toLocaleLowerCase('it'));
+  verifica(new Set(fondiImpegni).size === fondiImpegni.length, 'Due impegni non possono usare lo stesso fondo.');
   verifica(Array.isArray(d.movimenti) && d.movimenti.length <= MAX_ELEMENTI, 'Elenco movimenti non valido.');
   const ids = new Set(), collegati = new Set(), fondi = new Map();
   for (const m of d.movimenti) {
@@ -865,7 +878,9 @@ function eliminaMovimento(d, id, oggi) {
     const i = next.movimenti.findIndex(x => x.id === id);
     verifica(i >= 0, 'Movimento non trovato.');
     next.movimenti.splice(i, 1);
-    if (next.conto) next.conto.inclusi = next.conto.inclusi.filter(x => x !== id);
+    // Il pagamento di un impegno porta con sé il prelievo dal fondo che lo copriva.
+    next.movimenti = next.movimenti.filter(m => m.id !== `${id}${SUFFISSO_FONDO}`);
+    if (next.conto) next.conto.inclusi = next.conto.inclusi.filter(x => x !== id && x !== `${id}${SUFFISSO_FONDO}`);
   });
 }
 function aggiungiRicorrenza(d, r, oggi) { return conValidazione(d, oggi, next => { next.ricorrenze.push(copia(r)); }); }
@@ -1044,8 +1059,10 @@ function scadenzeAperte(d, oggi, fine) {
 // Quadro della Home: saldo, fondi e proiezione con le scadenze programmate.
 // Le scadute non confermate contano oggi (stima prudente); a parità di giorno le uscite precedono le entrate.
 function quadro(d, oggi, mesi = 3) {
-  verifica(PERIODI.includes(mesi), 'Periodo non valido.');
-  const fine = shiftMonth(oggi, mesi);
+  return quadroFino(d, oggi, shiftMonth(oggi, mesi), mesi);
+}
+function quadroFino(d, oggi, fine, mesi) {
+  verifica(mesi === null || PERIODI.includes(mesi), 'Periodo non valido.');
   const scadenze = scadenzeAperte(d, oggi, fine);
   const saldo = saldoAttuale(d);
   const elencoFondi = fondi(d.movimenti);
@@ -1057,8 +1074,17 @@ function quadro(d, oggi, mesi = 3) {
   }
   const base = { oggi, fine, mesi, scadenze, saldoCents: saldo, fondi: elencoFondi, accantonatoCents, usciteCents, entrateCents, scaduteCents };
   if (saldo === null) return { ...base, saldoFineCents: null, minimoCents: null, minimoData: null, accantonabileCents: null, sottoSogliaData: null, sogliaCents: null };
-  const eventi = scadenze.map(s => ({ data: s.scaduta ? oggi : s.data, cents: s.tipo === 'spesa' ? -s.importoCents : s.importoCents }))
-    .sort((a, b) => a.data.localeCompare(b.data) || a.cents - b.cents);
+  // Gli impegni seguono il piano: quote mensili tolte dal disponibile, spesa coperta dal fondo.
+  const impegni = new Set(d.ricorrenze.filter(r => r.fondo).map(r => r.id));
+  const eventi = scadenze.filter(s => !impegni.has(s.serieId)).map(s => ({ data: s.scaduta ? oggi : s.data, cents: s.tipo === 'spesa' ? -s.importoCents : s.importoCents }));
+  let quoteCents = 0;
+  for (const r of d.ricorrenze.filter(x => x.fondo)) {
+    for (const e of simulaImpegno(d, r, oggi, fine).eventi) {
+      eventi.push(e);
+      if (e.quota) quoteCents = somma(quoteCents, -e.cents);
+    }
+  }
+  eventi.sort((a, b) => a.data.localeCompare(b.data) || a.cents - b.cents);
   const soglia = d.conto.sogliaCents;
   let corrente = saldo, minimoCents = saldo, minimoData = oggi, sottoSogliaData = saldo < soglia ? oggi : null;
   for (const e of eventi) {
@@ -1066,7 +1092,7 @@ function quadro(d, oggi, mesi = 3) {
     if (corrente < minimoCents) { minimoCents = corrente; minimoData = e.data; }
     if (sottoSogliaData === null && corrente < soglia) sottoSogliaData = e.data;
   }
-  return { ...base, saldoFineCents: corrente, minimoCents, minimoData, sogliaCents: soglia, sottoSogliaData, accantonabileCents: Math.max(0, minimoCents - soglia) };
+  return { ...base, quoteCents, saldoFineCents: corrente, minimoCents, minimoData, sogliaCents: soglia, sottoSogliaData, accantonabileCents: Math.max(0, minimoCents - soglia) };
 }
 // Costo mensile medio delle ricorrenze attive (le una tantum sono escluse).
 function costoMensile(d, oggi) {
@@ -1078,6 +1104,161 @@ function costoMensile(d, oggi) {
   }
   return { usciteCents, entrateCents };
 }
+// ---- Acqua alla gola: piano di accantonamento per le spese grosse ------------
+// Un impegno è una scadenza di spesa con un fondo dedicato. Ogni mese si accantona una quota
+// nel fondo; quando la spesa arriva si paga dal fondo e il saldo disponibile non subisce il colpo.
+const SUFFISSO_FONDO = ':fondo';
+const SOGLIA_SPESA_GROSSA = 10000;
+function mesiTra(meseA, meseB) {
+  return (Number(meseB.slice(0, 4)) - Number(meseA.slice(0, 4))) * 12 + Number(meseB.slice(5, 7)) - Number(meseA.slice(5, 7));
+}
+function saldoFondo(movimenti, fondo) {
+  let cents = 0;
+  for (const m of movimenti) if (m.categoria === fondo && (m.tipo === 'risparmio' || m.tipo === 'prelievo')) cents = somma(cents, m.tipo === 'risparmio' ? m.importoCents : -m.importoCents);
+  return cents;
+}
+function versatoNelMese(movimenti, fondo, mese) {
+  let cents = 0;
+  for (const m of movimenti) if (m.categoria === fondo && m.tipo === 'risparmio' && meseDi(m.data) === mese) cents = somma(cents, m.importoCents);
+  return cents;
+}
+function aperteDi(d, r, oggi, fine) {
+  const da = d.conto ? giornoDopo(d.conto.data) : oggi;
+  const pagate = new Set(d.movimenti.filter(m => m.serieId === r.id).map(m => m.chiave));
+  return dateRicorrenza(r, da < oggi ? da : oggi, fine).filter(k => !r.saltate.includes(k) && !pagate.has(k));
+}
+// Simulazione per cicli: per ogni scadenza la quota è (importo − fondo a inizio ciclo) / mesi rimasti,
+// arrotondata al centesimo per eccesso. Il mese corrente tiene conto di quanto già versato.
+// Le quote dei mesi successivi sono previste il giorno 1 del mese.
+function simulaImpegno(d, r, oggi, fine) {
+  const eventi = [], cicli = [];
+  const meseOggi = meseDi(oggi);
+  let fondo = saldoFondo(d.movimenti, r.fondo);
+  const versatoOra = versatoNelMese(d.movimenti, r.fondo, meseOggi);
+  let mese = meseOggi, primo = true;
+  for (const chiave of aperteDi(d, r, oggi, fine)) {
+    const importo = importoOccorrenza(r, chiave);
+    const mesi = Math.max(1, mesiTra(mese, meseDi(chiave)));
+    // Base del ciclo: fondo a inizio mese (mai negativa, anche dopo un prelievo per un pagamento del mese).
+    const base = Math.max(0, primo ? fondo - versatoOra : fondo);
+    const quota = Math.ceil(Math.max(0, importo - base) / mesi);
+    const ciclo = { chiave, importoCents: importo, mesi, quotaCents: quota, fondoInizialeCents: fondo, daVersareOraCents: 0 };
+    for (let i = 0; i < mesi; i += 1) {
+      const mancano = Math.max(0, importo - fondo);
+      const corrente = primo && i === 0;
+      const data = corrente ? oggi : `${spostaMese(mese, i)}-01`;
+      if (data > fine || data > chiave && !corrente) break;
+      const versa = Math.min(corrente ? Math.max(0, quota - versatoOra) : quota, mancano);
+      if (corrente) ciclo.daVersareOraCents = versa;
+      if (versa > 0) { eventi.push({ data, cents: -versa, quota: true, serieId: r.id }); fondo += versa; }
+    }
+    const coperto = Math.min(Math.max(fondo, 0), importo);
+    if (chiave <= fine) eventi.push({ data: chiave < oggi ? oggi : chiave, cents: 0 - (importo - coperto), serieId: r.id });
+    ciclo.copertoCents = coperto;
+    cicli.push(ciclo);
+    fondo -= coperto;
+    mese = spostaMese(meseDi(chiave), 1);
+    primo = false;
+  }
+  return { eventi, cicli };
+}
+// Piano del mese per la vista "Acqua alla gola".
+function pianoAccantonamenti(d, oggi) {
+  const meseOggi = meseDi(oggi), orizzonte = shiftMonth(oggi, 24);
+  const impegni = [];
+  let quotaMeseCents = 0, versatoMeseCents = 0, daVersareCents = 0, regimeCents = 0;
+  for (const r of d.ricorrenze.filter(x => x.fondo)) {
+    const { cicli } = simulaImpegno(d, r, oggi, orizzonte);
+    const fondoCents = saldoFondo(d.movimenti, r.fondo);
+    const versato = versatoNelMese(d.movimenti, r.fondo, meseOggi);
+    const ciclo = cicli[0] ?? null;
+    const voce = { ricorrenza: r, fondoCents, versatoMeseCents: versato, prossima: ciclo?.chiave ?? null, importoCents: ciclo?.importoCents ?? r.importoCents,
+      mesi: ciclo?.mesi ?? null, quotaCents: ciclo?.quotaCents ?? 0, daVersareCents: ciclo?.daVersareOraCents ?? 0 };
+    voce.mancanoCents = ciclo ? Math.max(0, voce.importoCents - fondoCents) : 0;
+    voce.stato = !ciclo ? 'concluso' : voce.mancanoCents === 0 ? 'coperto' : ciclo.chiave < oggi || ciclo.mesi === 1 ? 'urgente' : voce.daVersareCents === 0 ? 'in-linea' : 'da-versare';
+    impegni.push(voce);
+    if (ciclo) {
+      quotaMeseCents = somma(quotaMeseCents, voce.quotaCents);
+      versatoMeseCents = somma(versatoMeseCents, Math.min(versato, voce.quotaCents));
+      daVersareCents = somma(daVersareCents, voce.daVersareCents);
+    }
+    if (r.ogniMesi > 0 && (r.fine === null || r.fine >= oggi)) regimeCents = somma(regimeCents, Math.ceil(r.importoCents / r.ogniMesi));
+  }
+  impegni.sort((a, b) => (a.prossima ?? '9999').localeCompare(b.prossima ?? '9999'));
+  // Margine ricorrente: entrate ricorrenti meno uscite ricorrenti che non sono impegni (media mensile).
+  let entrate = 0, uscite = 0;
+  for (const r of d.ricorrenze) {
+    if (r.ogniMesi === 0 || r.fine !== null && r.fine < oggi || r.fondo) continue;
+    if (r.tipo === 'entrata') entrate = somma(entrate, Math.round(r.importoCents / r.ogniMesi)); else uscite = somma(uscite, Math.round(r.importoCents / r.ogniMesi));
+  }
+  const margineCents = entrate > 0 ? entrate - uscite : null;
+  // Mesi pesanti: impegni in scadenza nei prossimi 12 mesi, mese per mese.
+  const mesiPesanti = Array.from({ length: 12 }, (_, i) => ({ mese: spostaMese(meseOggi, i), cents: 0, voci: [] }));
+  for (const r of d.ricorrenze.filter(x => x.fondo)) {
+    for (const chiave of aperteDi(d, r, oggi, shiftMonth(`${meseOggi}-01`, 12))) {
+      const i = mesiTra(meseOggi, meseDi(chiave));
+      if (i < 0 || i > 11) continue;
+      mesiPesanti[i].cents = somma(mesiPesanti[i].cents, importoOccorrenza(r, chiave));
+      mesiPesanti[i].voci.push(r.titolo);
+    }
+  }
+  // Candidati: scadenze di spesa grosse o poco frequenti non ancora preparate.
+  const candidati = d.ricorrenze.filter(r => r.tipo === 'spesa' && !r.fondo && r.importoCents >= SOGLIA_SPESA_GROSSA && (r.ogniMesi === 0 || r.ogniMesi >= 3) && prossimaData(d, r, oggi) !== null);
+  return { impegni, quotaMeseCents, versatoMeseCents, daVersareCents, regimeCents, margineCents, mesiPesanti, candidati };
+}
+function nomeFondoLibero(d, titolo) {
+  const base = titolo.trim().slice(0, 34);
+  const usati = new Set([...d.ricorrenze.filter(r => r.fondo).map(r => r.fondo), ...d.categorie.risparmio].map(n => n.toLocaleLowerCase('it')));
+  if (!d.ricorrenze.some(r => r.fondo && stessoNome(r.fondo, base))) return base;
+  for (let n = 2; ; n += 1) if (!usati.has(`${base} ${n}`.toLocaleLowerCase('it'))) return `${base} ${n}`;
+}
+function aggiungiFondoAllElenco(next, fondo) {
+  if (!next.categorie.risparmio.some(n => stessoNome(n, fondo)) && next.categorie.risparmio.length < MAX_CATEGORIE) next.categorie.risparmio.push(fondo);
+}
+// Nuovo impegno: una scadenza di spesa con il suo fondo. giaAccantonatoCents registra subito quanto è già da parte.
+function aggiungiImpegno(d, { id, titolo, importoCents, categoria, inizio, ogniMesi, giaAccantonatoCents = 0, idAccantonato }, oggi) {
+  return conValidazione(d, oggi, next => {
+    const fondo = nomeFondoLibero(next, titolo);
+    next.ricorrenze.push({ id, tipo: 'spesa', titolo: titolo.trim(), importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [], fondo });
+    aggiungiFondoAllElenco(next, fondo);
+    if (giaAccantonatoCents > 0) next.movimenti.push({ id: idAccantonato, tipo: 'risparmio', importoCents: giaAccantonatoCents, categoria: fondo, data: oggi, nota: `Già da parte per ${titolo.trim()}`.slice(0, 200) });
+  });
+}
+// Una scadenza esistente diventa un impegno con fondo dedicato.
+function preparaImpegno(d, id, oggi) {
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    verifica(r.tipo === 'spesa' && !r.fondo, 'Solo una scadenza di spesa non ancora preparata può diventare un impegno.');
+    r.fondo = nomeFondoLibero(next, r.titolo);
+    aggiungiFondoAllElenco(next, r.fondo);
+  });
+}
+// Torna una scadenza normale: il denaro nel fondo resta lì, prelevabile da Registra.
+function togliImpegno(d, id, oggi) {
+  return conValidazione(d, oggi, next => { const r = trovaRicorrenza(next, id); verifica(r.fondo, 'Non è un impegno.'); delete r.fondo; });
+}
+// Accantona in un tocco le quote ancora da versare questo mese (tutte, o solo un impegno).
+function accantonaQuote(d, oggi, prefissoId, soloId = null) {
+  const piano = pianoAccantonamenti(d, oggi);
+  const voci = piano.impegni.filter(v => v.daVersareCents > 0 && (soloId === null || v.ricorrenza.id === soloId));
+  verifica(voci.length > 0, 'Niente da accantonare questo mese: sei in linea con il piano.');
+  return conValidazione(d, oggi, next => {
+    for (const v of voci) next.movimenti.push({ id: `${prefissoId}:${v.ricorrenza.id}`.slice(0, 200), tipo: 'risparmio', importoCents: v.daVersareCents, categoria: v.ricorrenza.fondo, data: oggi, nota: `Quota per ${v.ricorrenza.titolo}`.slice(0, 200) });
+  });
+}
+// Conferma del pagamento di qualsiasi scadenza; per un impegno preleva dal fondo quanto serve (fino al disponibile nel fondo).
+function pagaScadenza(d, id, chiave, oggi, idMovimento) {
+  const pagamento = pagamentoDaScadenza(d, id, chiave, oggi, idMovimento);
+  const r = trovaRicorrenza(d, id);
+  return conValidazione(d, oggi, next => {
+    next.movimenti.push(pagamento);
+    if (!r.fondo) return;
+    const disponibile = saldoFondo(next.movimenti, r.fondo);
+    const usa = Math.min(disponibile, pagamento.importoCents);
+    if (usa > 0) next.movimenti.push({ id: `${idMovimento}${SUFFISSO_FONDO}`, tipo: 'prelievo', importoCents: usa, categoria: r.fondo, data: pagamento.data, nota: `Usato per ${r.titolo}`.slice(0, 200) });
+  });
+}
+
 // Prossima scadenza da pagare (né saltata né già pagata) da oggi in poi.
 function prossimaData(d, r, oggi) {
   const fine = r.fine ?? shiftMonth(oggi, Math.max(12, r.ogniMesi * 2));
@@ -1144,7 +1325,7 @@ const LEGACY_KEYS = ['scadenzario.pwa.v4', 'scadenzario.pwa.v3', 'scadenzario.pw
 // Stesso lock delle versioni precedenti: conversione e vecchie schede aperte restano serializzate.
 const STORAGE_LOCK = 'scadenzario.pwa.v3.writer';
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
-const SCHEDE = [['home', 'Home'], ['registra', 'Registra'], ['scadenze', 'Scadenze'], ['report', 'Report']];
+const SCHEDE = [['home', 'Home'], ['registra', 'Registra'], ['acqua', 'Acqua alla gola'], ['scadenze', 'Scadenze'], ['report', 'Report']];
 const VISTE = [...SCHEDE.map(([v]) => v), 'impostazioni'];
 const LIMITE_BACKUP = 5 * 1024 * 1024;
 
@@ -1161,6 +1342,8 @@ let modificaConto = false;
 // Confronto con la banca: null, { fase: 'inserisci' } oppure { bancaCents }.
 let confronto = null;
 const GIORNI_PROMEMORIA_BANCA = 7;
+const CADENZE_IMPEGNO = [[0, 'Una volta'], [12, 'Ogni anno'], [6, 'Ogni 6 mesi'], [3, 'Ogni 3 mesi']];
+const bozzaImpegno = { ripete: 12, categoria: null };
 let contoNegativo = false;
 let annullaUltima = null;
 let salvataggioInCorso = false;
@@ -1586,12 +1769,13 @@ function vistaHome() {
       <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati.</p>
       ${rigaControlloBanca(oggi)}
       <div class="cifre">
-        <div><span>Puoi accantonare</span><strong class="evidenza">${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${escapeHtml(fine)}</small></div>
+        <div><span>${dati.ricorrenze.some(r => r.fondo) ? 'Puoi accantonare ancora (oltre al piano)' : 'Puoi accantonare'}</span><strong class="evidenza">${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${escapeHtml(fine)}</small></div>
         <div><span>Saldo previsto al ${escapeHtml(fine)}</span><strong class="${q.saldoFineCents < 0 ? 'negativo' : ''}">${escapeHtml(euro(q.saldoFineCents))}</strong><small>punto più basso ${escapeHtml(euro(q.minimoCents))} il ${escapeHtml(dataBreve(q.minimoData))}</small></div>
         <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
       </div>
       ${avviso}
-      ${q.accantonabileCents > 0 ? '<div class="azioni"><button class="button" type="button" data-action="accantona">Accantona una quota</button></div>' : ''}
+      ${rigaPianoHome(oggi)}
+      ${q.accantonabileCents > 0 ? '<div class="azioni"><button class="button" type="button" data-action="accantona">Accantona una quota libera</button></div>' : ''}
     </section>`;
   }
   return `${saldo}
@@ -1666,8 +1850,116 @@ function pagata(serieId, chiave) {
   const r = dati.ricorrenze.find(x => x.id === serieId);
   if (!r) return;
   const pagamento = pagamentoDaScadenza(dati, serieId, chiave, oggi, id);
-  commitAnnullabile(d => aggiungiMovimento(d, pagamento, oggi), d => eliminaMovimento(d, id, todayIso()),
-    `${r.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${r.titolo} ${euro(pagamento.importoCents)} il ${dataBreve(pagamento.data)}. Importo o data diversi? Tocca il movimento per correggerlo.`);
+  // Anteprima pura (nessun salvataggio) per dire subito quanto esce dal fondo e quanto dal saldo.
+  let dalFondo = 0;
+  try { dalFondo = pagaScadenza(dati, serieId, chiave, oggi, id).movimenti.find(m => m.id === `${id}:fondo`)?.importoCents ?? 0; } catch { /* l'errore lo mostra commit */ }
+  commitAnnullabile(d => pagaScadenza(d, serieId, chiave, oggi, id), d => eliminaMovimento(d, id, todayIso()),
+  r.fondo
+    ? `Pagata: ${r.titolo} ${euro(pagamento.importoCents)} · dal fondo ${euro(dalFondo)}, dal saldo ${euro(pagamento.importoCents - dalFondo)}.`
+    : `${r.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${r.titolo} ${euro(pagamento.importoCents)} il ${dataBreve(pagamento.data)}. Importo o data diversi? Tocca il movimento per correggerlo.`);
+}
+
+// ---- Acqua alla gola --------------------------------------------------------
+function rigaPianoHome(oggi) {
+  if (!dati.ricorrenze.some(r => r.fondo)) return '';
+  const p = pianoAccantonamenti(dati, oggi);
+  if (p.daVersareCents === 0) return `<p class="nota-piccola">Acqua alla gola: quota del mese accantonata (${escapeHtml(euro(p.versatoMeseCents))}). <button class="text-button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></p>`;
+  return `<p class="avviso-riga" role="note"><strong>Acqua alla gola:</strong> questo mese metti da parte ancora ${escapeHtml(euro(p.daVersareCents))} per le spese grosse in arrivo.</p>
+    <div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button><button class="button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></div>`;
+}
+const STATI_IMPEGNO = { coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
+function vistaAcqua() {
+  const oggi = todayIso(), p = pianoAccantonamenti(dati, oggi), meseOggi = meseDi(oggi);
+  const attivi = p.impegni.filter(v => v.stato !== 'concluso');
+  const fra = chiave => { const n = mesiTra(meseOggi, meseDi(chiave)); return chiave < oggi ? 'scaduta' : n <= 0 ? 'questo mese' : n === 1 ? 'il mese prossimo' : `fra ${n} mesi`; };
+  const saldo = saldoAttuale(dati);
+  const liberoOra = saldo === null ? null : saldo - dati.conto.sogliaCents;
+  let sostenibilita = '';
+  if (p.margineCents !== null && p.regimeCents > 0) {
+    sostenibilita = p.regimeCents > p.margineCents
+      ? `<p class="avviso-riga" role="note"><strong>Attenzione:</strong> a regime il piano chiede ${escapeHtml(euro(p.regimeCents))} al mese, ma entrate meno uscite ricorrenti lasciano ${escapeHtml(euro(p.margineCents))}. Rivedi gli importi o cerca dove tagliare.</p>`
+      : `<p class="nota-piccola">Sostenibile: a regime il piano chiede ${escapeHtml(euro(p.regimeCents))} al mese; dopo le uscite ricorrenti te ne restano ${escapeHtml(euro(p.margineCents - p.regimeCents))}.</p>`;
+  } else if (p.regimeCents > 0) {
+    sostenibilita = `<p class="nota-piccola">A regime il piano chiede ${escapeHtml(euro(p.regimeCents))} al mese. Aggiungi le entrate ricorrenti (es. lo stipendio) per sapere se è sostenibile.</p>`;
+  }
+  const mese = attivi.length ? `<section class="card saldo-card" aria-labelledby="titolo-mese-acqua">
+      <h2 id="titolo-mese-acqua">Questo mese</h2>
+      <div class="cifre">
+        <div><span>Da mettere da parte</span><strong>${escapeHtml(euro(p.quotaMeseCents))}</strong></div>
+        <div><span>Già accantonato</span><strong class="importo-entrata">${escapeHtml(euro(p.versatoMeseCents))}</strong></div>
+        <div><span>Mancano</span><strong class="${p.daVersareCents ? 'evidenza' : ''}">${escapeHtml(euro(p.daVersareCents))}</strong></div>
+      </div>
+      ${p.daVersareCents > 0 && liberoOra !== null && p.daVersareCents > liberoOra ? `<p class="avviso-riga" role="note"><strong>Acqua alla gola:</strong> oggi il saldo sopra la soglia è ${escapeHtml(euro(Math.max(0, liberoOra)))}: accantona quello che puoi e completa dopo l’entrata.</p>` : ''}
+      ${p.daVersareCents > 0 ? `<div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button></div>` : '<p class="nota-piccola">✓ Sei in linea con il piano per questo mese.</p>'}
+      ${sostenibilita}
+    </section>` : '';
+  const righeImpegni = attivi.map(v => {
+    const r = v.ricorrenza, percento = Math.min(100, Math.round(v.fondoCents / v.importoCents * 100));
+    return `<li class="impegno impegno-${escapeHtml(v.stato)}">
+      <div class="impegno-testa"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><strong>${escapeHtml(euro(v.importoCents))}</strong></div>
+      <p class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))} · ${escapeHtml(fra(v.prossima))} · ${escapeHtml(etichettaCadenza(r.ogniMesi))} · <span class="stato">${escapeHtml(STATI_IMPEGNO[v.stato])}</span></p>
+      <div class="barra-traccia" role="img" aria-label="Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))}"><div class="barra barra-fondo" style="width:${Math.max(percento ? 1 : 0, percento)}%"></div></div>
+      <p class="riga-dettaglio">Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))} (${percento}%)${v.stato === 'coperto' ? '' : ` · quota ${escapeHtml(euro(v.quotaCents))} al mese`}</p>
+      <div class="riga-azioni">${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Accantona ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}<button type="button" class="button piccolo" data-action="togli-impegno" data-id="${escapeHtml(r.id)}" aria-label="Togli ${escapeHtml(r.titolo)} dal piano">Togli dal piano</button></div>
+    </li>`;
+  }).join('');
+  const pesanti = p.mesiPesanti.filter(m => m.cents > 0);
+  const massimo = Math.max(1, ...pesanti.map(m => m.cents));
+  const mesiPesanti = pesanti.length ? `<section class="card" aria-labelledby="titolo-pesanti"><h2 id="titolo-pesanti">Mesi pesanti, prossimi 12 mesi</h2>
+      <ul class="barre">${pesanti.map(m => `<li><div class="barra-testa"><span>${escapeHtml(nomeMese(m.mese))}</span><span class="barra-valore">${escapeHtml(euro(m.cents))}</span></div>
+        <div class="barra-traccia" aria-hidden="true"><div class="barra" style="width:${Math.max(1, m.cents / massimo * 100).toFixed(1)}%"></div></div>
+        <p class="riga-dettaglio">${m.voci.map(escapeHtml).join(' · ')}</p></li>`).join('')}</ul>
+      <p class="nota-piccola">Con il piano, questi mesi non pesano sul saldo: li paghi con i fondi.</p></section>` : '';
+  const candidati = p.candidati.length ? `<section class="card" aria-labelledby="titolo-candidati"><h2 id="titolo-candidati">Da preparare</h2>
+      <p class="nota-piccola">Queste scadenze sono grosse o rare: mettile nel piano per non farti trovare scoperto.</p>
+      <ul class="righe">${p.candidati.map(r => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><span class="riga-dettaglio">${escapeHtml(etichettaCadenza(r.ogniMesi))} · prossima ${escapeHtml(dataBreve(prossimaData(dati, r, oggi)))}</span></span><strong class="importo-spesa">${escapeHtml(euro(r.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="prepara-impegno" data-id="${escapeHtml(r.id)}">Metti nel piano</button></span></li>`).join('')}</ul></section>` : '';
+  const categorie = dati.categorie.spesa, sceltaCat = bozzaImpegno.categoria && categorie.includes(bozzaImpegno.categoria) ? bozzaImpegno.categoria : categorie.includes('Altro') ? 'Altro' : categorie[0];
+  const form = `<section class="card" aria-labelledby="titolo-nuovo-impegno"><h2 id="titolo-nuovo-impegno">Nuovo impegno</h2>
+    <form id="form-impegno" class="registra" novalidate autocomplete="off">
+      <div class="riga-campi">
+        <label class="campo" for="impegno-nome"><span>Cosa (es. Assicurazione auto, IMU, bollo)</span><input id="impegno-nome" maxlength="100" required></label>
+        <label class="campo" for="impegno-importo"><span>Importo previsto (€)</span><input id="impegno-importo" inputmode="decimal" placeholder="0,00" aria-describedby="errore-impegno" required></label>
+        <label class="campo" for="impegno-data"><span>Quando scade</span><input id="impegno-data" type="date" required></label>
+        <label class="campo" for="impegno-gia"><span>Già messo da parte (facoltativo, €)</span><input id="impegno-gia" inputmode="decimal" placeholder="0"></label>
+      </div>
+      <fieldset class="chips"><legend>Si ripete</legend>${CADENZE_IMPEGNO.map(([n, etichetta]) => `<button type="button" class="chip" data-action="ripete-impegno" data-mesi="${n}" aria-pressed="${n === bozzaImpegno.ripete}">${etichetta}</button>`).join('')}</fieldset>
+      <fieldset class="chips"><legend>Categoria della spesa</legend>${categorie.map(c => `<button type="button" class="chip" data-action="categoria-impegno" data-categoria="${escapeHtml(c)}" aria-pressed="${c === sceltaCat}">${escapeHtml(c)}</button>`).join('')}</fieldset>
+      <p class="errore" id="errore-impegno" role="alert"></p>
+      <div class="azioni"><button class="button primario" type="submit">Aggiungi al piano</button></div>
+    </form></section>`;
+  return `<h1>Acqua alla gola</h1>
+  <p class="nota-piccola">Le spese grosse che sai che arriveranno. Metti da parte un po’ ogni mese: quando arrivano le paghi dal fondo e il saldo non ne risente.</p>
+  ${mese}
+  ${attivi.length ? `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">I tuoi impegni (${attivi.length})</h2><ul class="impegni">${righeImpegni}</ul></section>` : '<section class="card"><p class="vuoto">Nessun impegno ancora. Aggiungi le spese grosse dell’anno: assicurazioni, tasse, bollo, manutenzioni, regali di Natale.</p></section>'}
+  ${candidati}
+  ${mesiPesanti}
+  ${form}`;
+}
+function salvaImpegno() {
+  const oggi = todayIso();
+  const titolo = valoreCampo('#impegno-nome').trim();
+  const cents = leggiImporto(valoreCampo('#impegno-importo'));
+  const data = valoreCampo('#impegno-data');
+  const testoGia = valoreCampo('#impegno-gia').trim();
+  const gia = testoGia === '' ? 0 : leggiImporto(testoGia);
+  const errore = m => erroreForm(m, '#errore-impegno', '#impegno-nome');
+  if (!titolo) { errore('Scrivi cosa devi pagare, ad esempio «Assicurazione auto».'); return; }
+  if (cents === null) { erroreForm('Inserisci l’importo previsto, ad esempio 650.', '#errore-impegno', '#impegno-importo'); return; }
+  if (!data || data <= oggi) { erroreForm('Indica una data di scadenza futura.', '#errore-impegno', '#impegno-data'); return; }
+  if (gia === null) { erroreForm('Importo già messo da parte non valido: lascia vuoto o inserisci un importo.', '#errore-impegno', '#impegno-gia'); return; }
+  const categorie = dati.categorie.spesa;
+  const categoria = bozzaImpegno.categoria && categorie.includes(bozzaImpegno.categoria) ? bozzaImpegno.categoria : categorie.includes('Altro') ? 'Altro' : categorie[0];
+  commit(d => aggiungiImpegno(d, { id: nuovoId(), titolo, importoCents: cents, categoria, inizio: data, ogniMesi: bozzaImpegno.ripete, giaAccantonatoCents: gia, idAccantonato: nuovoId() }, oggi), {
+    messaggio: `Nel piano: ${titolo} ${euro(cents)} il ${dataBreve(data)}.`, errore,
+    dopo: () => { bozzaImpegno.ripete = 12; bozzaImpegno.categoria = null; },
+  });
+}
+function accantonaPiano(soloId = null) {
+  const oggi = todayIso(), prefisso = nuovoId();
+  const prima = pianoAccantonamenti(dati, oggi);
+  const totale = prima.impegni.filter(v => soloId === null || v.ricorrenza.id === soloId).reduce((t, v) => t + v.daVersareCents, 0);
+  commitAnnullabile(d => accantonaQuote(d, oggi, prefisso, soloId), d => ({ ...d, movimenti: d.movimenti.filter(m => !m.id.startsWith(`${prefisso}:`)) }),
+    `Accantonati ${euro(totale)} nei fondi del piano.`);
 }
 function salta(serieId, chiave) {
   const r = dati.ricorrenze.find(x => x.id === serieId);
@@ -1685,7 +1977,7 @@ function vistaScadenze() {
   const concluse = righe.filter(x => x.prossima === null && !x.arretrata);
   const riga = ({ r, prossima, arretrata, pagamenti }) => `<li class="riga riga-ricorrenza">
     <span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span>
-      <span class="riga-dettaglio">${escapeHtml(r.categoria)} · ${escapeHtml(etichettaCadenza(r.ogniMesi))}${prossima ? ` · prossima ${escapeHtml(dataBreve(prossima))}` : ''}${arretrata ? ' · da confermare' : ''}${r.fine ? ` · fino al ${escapeHtml(dataBreve(r.fine))}` : ''}</span></span>
+      <span class="riga-dettaglio">${r.fondo ? 'Nel piano · ' : ''}${escapeHtml(r.categoria)} · ${escapeHtml(etichettaCadenza(r.ogniMesi))}${prossima ? ` · prossima ${escapeHtml(dataBreve(prossima))}` : ''}${arretrata ? ' · da confermare' : ''}${r.fine ? ` · fino al ${escapeHtml(dataBreve(r.fine))}` : ''}</span></span>
     <strong class="importo-${escapeHtml(r.tipo)}">${segnoTipo[r.tipo]}${escapeHtml(euro(r.importoCents))}</strong>
     <span class="riga-azioni"><button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button>${r.inizio <= oggi || pagamenti
       ? `${prossima ? `<button type="button" class="button piccolo" data-action="termina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Termina ${escapeHtml(r.titolo)}">Termina</button>` : ''}`
@@ -1809,7 +2101,7 @@ function salvaProfilo() {
 
 // ---- Shell ----------------------------------------------------------------
 function render() {
-  const contenuto = { home: vistaHome, registra: vistaRegistra, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
+  const contenuto = { home: vistaHome, registra: vistaRegistra, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
   app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
   <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${etichetta}</button>`).join('')}</nav>
   <main class="contenuto vista-${vista}">${contenuto}</main>`;
@@ -1875,6 +2167,20 @@ function handleClick(event) {
     case 'nuova-entrata':
       resetBozza({ tieniTipo: false }); bozza.tipo = action === 'nuova-entrata' ? 'entrata' : 'spesa'; bozza.ripete = 1; bozza.primaPagata = false; vai('registra');
       break;
+    case 'accantona-piano': accantonaPiano(); break;
+    case 'accantona-impegno': accantonaPiano(id); break;
+    case 'prepara-impegno': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r) commit(d => preparaImpegno(d, id, todayIso()), { messaggio: `Nel piano: ${r.titolo}. Quota calcolata qui sotto.` });
+      break;
+    }
+    case 'togli-impegno': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r && window.confirm(`Togliere «${r.titolo}» dal piano? Resta una scadenza normale; il denaro nel fondo resta lì.`)) commit(d => togliImpegno(d, id, todayIso()), { messaggio: `Tolto dal piano: ${r.titolo}.` });
+      break;
+    }
+    case 'ripete-impegno': if (CADENZE_IMPEGNO.some(([n]) => n === Number(mesi))) { bozzaImpegno.ripete = Number(mesi); render(); } break;
+    case 'categoria-impegno': bozzaImpegno.categoria = categoria; render(); break;
     case 'confronta-banca': confronto = { fase: 'inserisci' }; modificaConto = false; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#banca')?.focus(); break;
     case 'annulla-confronto': confronto = null; contoNegativo = false; render(); break;
     case 'allinea': if (['conferma', 'differenza', 'saldo'].includes(button.dataset.modo)) allinea(button.dataset.modo); break;
@@ -1917,6 +2223,7 @@ function handleSubmit(event) {
   if (event.target.id === 'form-movimento') salvaMovimento();
   else if (event.target.id === 'form-conto') salvaConto();
   else if (event.target.id === 'form-banca') salvaBanca();
+  else if (event.target.id === 'form-impegno') salvaImpegno();
   else if (event.target.id === 'form-profilo') salvaProfilo();
 }
 function handleInput(event) {

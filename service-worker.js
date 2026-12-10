@@ -1,23 +1,23 @@
 // Generato da build-shell: cache sigillata, mai aggiornata asset per asset.
 const RELEASE = {
-  "shell": "ad81321212906daf23e8",
-  "runtime": "./assets/shell/runtime-d3ba00849fe2e7422096.js",
+  "shell": "1a7bf43b1168f7f9e5e7",
+  "runtime": "./assets/shell/runtime-50de322b208936075672.js",
   "files": [
     {
       "path": "./index.html",
-      "sha256": "7d820982033572397f80358819714fb91189084476d8153b7e6602ac83e7093e"
+      "sha256": "2dc618dd8e74d945e7f3066aa15d2e34560760d29c26ea915ccd40b4765fd5bd"
     },
     {
       "path": "./app.js",
-      "sha256": "d3ba00849fe2e74220968460c5eba972f1d498c8244acaa648c687fb5299b895"
+      "sha256": "50de322b208936075672fdc2baebac25fae374d60ff4f7c912b6cd03871ea41a"
     },
     {
-      "path": "./assets/shell/runtime-d3ba00849fe2e7422096.js",
-      "sha256": "d3ba00849fe2e74220968460c5eba972f1d498c8244acaa648c687fb5299b895"
+      "path": "./assets/shell/runtime-50de322b208936075672.js",
+      "sha256": "50de322b208936075672fdc2baebac25fae374d60ff4f7c912b6cd03871ea41a"
     },
     {
       "path": "./styles.css",
-      "sha256": "0b2c4e7712191be81e733659f84afbedebb853def018a725cb8f392714b3dbe5"
+      "sha256": "7b8d00da69fa5cd636f5a125c7c0ae48a0ed6ba5db7ac6e3a82c275e5f8d7882"
     },
     {
       "path": "./planning.js",
@@ -25,7 +25,7 @@ const RELEASE = {
     },
     {
       "path": "./movimenti.js",
-      "sha256": "9a8c5838f65f2f610cb68e30443cea85cbc80596b21704c3247d079ab273a165"
+      "sha256": "a5958ffbc2e4937a095a79e9ade0abb6fe581f5fbd0354849cb7a66db12a8e54"
     },
     {
       "path": "./manifest.webmanifest",
@@ -44,9 +44,9 @@ const RELEASE = {
       "sha256": "30998c80710334d4df0b51cc8f707ccbb638d9bf5a65ca87477414978fcf2b9a"
     }
   ],
-  "id": "3cd4ea0022d0c08d7785"
+  "id": "1e404bbe98f12f4f64d2"
 };
-const CACHE_NAME = `scadenzario-shell-v17-${RELEASE.id}`;
+const CACHE_NAME = `scadenzario-shell-v18-${RELEASE.id}`;
 const marker = new URL('./.shell-complete', self.registration.scope).href;
 const absolute = path => new URL(path, self.registration.scope).href;
 const critical = new Set(RELEASE.files.map(file => absolute(file.path)));

@@ -264,6 +264,63 @@ test('accantonare: dalla Home al fondo, saldo disponibile ridotto e prelievo olt
   assert.equal(modello.saldoAttuale(h.api.dati), 80000);
 });
 
+test('acqua alla gola: nuovo impegno, quota del mese, accantona e annulla, pagamento dal fondo', () => {
+  const h = harness();
+  h.saldo('3000', '200');
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Nessun impegno ancora/);
+  // Validazione: data passata rifiutata senza salvare.
+  h.node('#impegno-nome').value = 'Assicurazione auto'; h.node('#impegno-importo').value = '600'; h.node('#impegno-data').value = '2026-11-01'; h.node('#impegno-gia').value = '';
+  h.invia('form-impegno');
+  assert.match(h.node('#errore-impegno').textContent, /data di scadenza futura/);
+  assert.equal(h.api.dati.ricorrenze.length, 0);
+  h.node('#impegno-data').value = '2027-05-18';
+  h.click('ripete-impegno', { mesi: '12' });
+  h.invia('form-impegno');
+  const [r] = h.api.dati.ricorrenze;
+  assert.equal(r.fondo, 'Assicurazione auto'); assert.equal(r.ogniMesi, 12); assert.equal(r.importoCents, 60000);
+  // 6 mesi (nov→mag): 100 € al mese.
+  assert.match(h.testo(), /Da mettere da parte 100,00 € Già accantonato 0,00 € Mancano 100,00 €/);
+  assert.match(h.testo(), /Assicurazione auto 600,00 €/);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /questo mese metti da parte ancora 100,00 €/);
+  h.click('accantona-piano');
+  assert.match(testoPiano(h.toast()), /Accantonati 100,00 €/);
+  assert.equal(modello.saldoAttuale(h.api.dati), 290000);
+  h.click('annulla');
+  assert.equal(modello.saldoAttuale(h.api.dati), 300000);
+  h.click('vista', { vista: 'acqua' });
+  h.click('accantona-impegno', { id: r.id });
+  assert.match(h.testo(), /quota del mese|Sei in linea con il piano/);
+  assert.match(h.testo(), /Nel fondo 100,00 € su 600,00 €/);
+  // Pagata in anticipo: 100 € dal fondo, 500 € dal saldo; annullare toglie anche il prelievo.
+  h.click('pagata', { id: r.id, chiave: '2027-05-18' });
+  assert.match(testoPiano(h.toast()), /dal fondo 100,00 €, dal saldo 500,00 €/);
+  assert.equal(modello.fondi(h.api.dati.movimenti).find(f => f.nome === 'Assicurazione auto')?.cents ?? 0, 0);
+  h.click('annulla');
+  assert.equal(h.api.dati.movimenti.filter(m => m.tipo === 'prelievo').length, 0);
+  // Togli dal piano: resta una scadenza normale.
+  h.click('togli-impegno', { id: r.id });
+  assert.equal(h.api.dati.ricorrenze[0].fondo, undefined);
+  assert.match(h.testo(), /Da preparare/);
+  h.click('prepara-impegno', { id: r.id });
+  assert.ok(h.api.dati.ricorrenze[0].fondo);
+});
+
+test('acqua alla gola: nome impegno con HTML escapato', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.node('#impegno-nome').value = '<img src=x onerror=alert(1)>'; h.node('#impegno-importo').value = '300'; h.node('#impegno-data').value = '2027-02-10';
+  h.invia('form-impegno');
+  for (const v of ['acqua', 'home', 'scadenze']) {
+    h.click('vista', { vista: v });
+    assert.doesNotMatch(h.html(), /<img/);
+  }
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.html(), /&lt;img src=x onerror=alert\(1\)&gt;/);
+});
+
 test('scadenze: modifica importo, termina ed elimina con annullamento', () => {
   const h = harness();
   h.saldo('1000');
@@ -443,7 +500,7 @@ test('cancellazione dati: doppia conferma, poi rimuove anche le chiavi precedent
 test('shell: build, worker e pagine pubblicano solo la PWA', async () => {
   const [index, worker, pagine, release] = await Promise.all(['index.html', 'service-worker.js', 'scripts/build-pages.mjs', 'assets/shell/release.json'].map(f => readFile(new URL(f, radice), 'utf8')));
   assert.match(index, /data-scadenzario-runtime=/);
-  assert.match(worker, /scadenzario-shell-v17-/);
+  assert.match(worker, /scadenzario-shell-v18-/);
   assert.doesNotMatch(worker + pagine, /radar|benefits|catalog/);
   assert.ok(JSON.parse(release).files.some(f => f.path === './movimenti.js'));
 });

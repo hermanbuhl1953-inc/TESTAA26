@@ -11,6 +11,7 @@ import {
   movimentiDelMese, spostaMese, nomeMese, riepilogoArchivio, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza,
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
+  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -299,6 +300,100 @@ test('dati v5 salvati prima del controllo banca: verificato = data del saldo', (
   delete vecchio.conto.verificato;
   assert.equal(migraDati(vecchio, oggi).conto.verificato, '2026-11-15');
   assert.throws(() => validaDati({ ...conConto(), conto: { ...conConto().conto, verificato: '2026-11-19' } }, oggi), /controllo/);
+});
+
+const impegno = (extra = {}) => ({ id: 'rca', titolo: 'Assicurazione auto', importoCents: 60000, categoria: 'Trasporti', inizio: '2027-03-15', ogniMesi: 12, ...extra });
+
+test('acqua alla gola: quota mensile = (importo − fondo) / mesi rimasti, stabile dopo il versamento', () => {
+  let d = aggiungiImpegno(conConto(500000), impegno(), oggi);
+  assert.equal(d.ricorrenze[0].fondo, 'Assicurazione auto');
+  assert.ok(d.categorie.risparmio.includes('Assicurazione auto'), 'il fondo compare tra i fondi');
+  assert.equal(mesiTra('2026-11', '2027-03'), 4);
+  let piano = pianoAccantonamenti(d, oggi);
+  const [v] = piano.impegni;
+  // Da novembre a marzo: novembre, dicembre, gennaio, febbraio = 4 quote da 150 €.
+  assert.deepEqual([v.prossima, v.mesi, v.quotaCents, v.daVersareCents, v.stato], ['2027-03-15', 4, 15000, 15000, 'da-versare']);
+  assert.equal(piano.quotaMeseCents, 15000); assert.equal(piano.regimeCents, 5000, 'a regime 600 € / 12 mesi');
+  d = accantonaQuote(d, oggi, 'q1');
+  assert.deepEqual(d.movimenti.at(-1), { id: 'q1:rca', tipo: 'risparmio', importoCents: 15000, categoria: 'Assicurazione auto', data: oggi, nota: 'Quota per Assicurazione auto' });
+  piano = pianoAccantonamenti(d, oggi);
+  assert.deepEqual([piano.impegni[0].quotaCents, piano.impegni[0].daVersareCents, piano.impegni[0].stato, piano.versatoMeseCents], [15000, 0, 'in-linea', 15000]);
+  assert.throws(() => accantonaQuote(d, oggi, 'q2'), /in linea/);
+  assert.equal(saldoAttuale(d), 500000 - 15000);
+});
+
+test('acqua alla gola: già da parte, arrotondamento per eccesso, scadenza nel mese = urgente', () => {
+  let d = aggiungiImpegno(conConto(500000), impegno({ giaAccantonatoCents: 10000, idAccantonato: 'gia' }), oggi);
+  // Il "già da parte" di oggi conta come contributo del mese: quota 150 €, ne mancano 50 questo mese.
+  // Totale identico (100 + 50 + 3 × 150 = 600) e quota stabile nei mesi successivi.
+  assert.deepEqual([pianoAccantonamenti(d, oggi).impegni[0].quotaCents, pianoAccantonamenti(d, oggi).impegni[0].daVersareCents], [15000, 5000]);
+  d = aggiungiImpegno(d, { id: 'imu', titolo: 'IMU', importoCents: 100000, categoria: 'Casa', inizio: '2026-12-16', ogniMesi: 6 }, oggi);
+  d = aggiungiImpegno(d, { id: 'tari', titolo: 'TARI', importoCents: 10000, categoria: 'Casa', inizio: '2027-02-28', ogniMesi: 0 }, oggi);
+  const piano = pianoAccantonamenti(d, oggi);
+  const perId = Object.fromEntries(piano.impegni.map(v => [v.ricorrenza.id, v]));
+  assert.deepEqual([perId.imu.mesi, perId.imu.quotaCents, perId.imu.stato], [1, 100000, 'urgente'], 'IMU il 16 dicembre: un solo mese, tutto subito');
+  assert.equal(perId.tari.quotaCents, Math.ceil(10000 / 3), '100 € in 3 mesi: 33,34 €');
+  assert.deepEqual(piano.impegni.map(v => v.ricorrenza.id), ['imu', 'tari', 'rca'], 'ordinati per scadenza');
+  assert.deepEqual(piano.mesiPesanti.find(m => m.mese === '2027-06'), { mese: '2027-06', cents: 100000, voci: ['IMU'] });
+  assert.equal(piano.mesiPesanti.find(m => m.mese === '2027-03').cents, 60000);
+  assert.equal(piano.mesiPesanti.length, 12);
+});
+
+test('acqua alla gola: pagare un impegno usa il fondo, il saldo disponibile non subisce il colpo', () => {
+  let d = aggiungiImpegno(conConto(500000), impegno({ inizio: '2026-11-17', giaAccantonatoCents: 50000, idAccantonato: 'gia' }), oggi);
+  assert.equal(saldoAttuale(d), 450000);
+  d = pagaScadenza(d, 'rca', '2026-11-17', oggi, 'pag');
+  // Spesa 600 €, prelievo 500 € dal fondo: il disponibile scende solo dei 100 € mancanti.
+  assert.deepEqual(d.movimenti.slice(-2).map(m => [m.id, m.tipo, m.importoCents]), [['pag', 'spesa', 60000], ['pag:fondo', 'prelievo', 50000]]);
+  assert.equal(saldoAttuale(d), 450000 - 60000 + 50000);
+  assert.equal(fondi(d.movimenti).length, 0, 'fondo svuotato');
+  // Il ciclo successivo riparte: marzo 2027 → novembre 2027, 11 quote dal mese dopo il pagamento.
+  const prossimo = pianoAccantonamenti(d, oggi).impegni[0];
+  assert.deepEqual([prossimo.prossima, prossimo.mesi, prossimo.quotaCents], ['2027-11-17', 12, 5000]);
+  // Eliminare il pagamento elimina anche il prelievo collegato.
+  const annullato = eliminaMovimento(d, 'pag', oggi);
+  assert.equal(annullato.movimenti.some(m => m.id === 'pag:fondo'), false);
+  assert.equal(saldoAttuale(annullato), 450000);
+  // Pagare una scadenza normale non preleva nulla.
+  const normale = aggiungiRicorrenza(conConto(), ric({ inizio: '2026-11-17' }), oggi);
+  assert.equal(pagaScadenza(normale, 'netflix', '2026-11-17', oggi, 'n').movimenti.length, 1);
+});
+
+test('acqua alla gola: la proiezione toglie le quote mese per mese e conta solo la parte non coperta', () => {
+  const d = aggiungiImpegno(conConto(100000, { sogliaCents: 0 }), impegno({ importoCents: 40000, inizio: '2027-01-20', ogniMesi: 0 }), oggi);
+  const { eventi } = simulaImpegno(d, d.ricorrenze[0], oggi, '2027-02-18');
+  // Nov (oggi) e dic (1/12): due quote da 200 €; il 20/1 la spesa è tutta coperta dal fondo.
+  assert.deepEqual(eventi.map(e => [e.data, e.cents]), [[oggi, -20000], ['2026-12-01', -20000], ['2027-01-20', 0]]);
+  const q = quadro(d, oggi, 3);
+  assert.equal(q.quoteCents, 40000);
+  assert.equal(q.saldoFineCents, 60000); assert.equal(q.minimoCents, 60000);
+  assert.equal(q.usciteCents, 40000, 'la spesa resta tra le uscite programmate');
+  assert.equal(q.accantonabileCents, 60000, 'quanto resta libero oltre al piano');
+});
+
+test('acqua alla gola: candidati, preparazione e rimozione di un impegno, fondi unici', () => {
+  let d = conConto();
+  d = aggiungiRicorrenza(d, ric({ id: 'bollo', titolo: 'Bollo auto', importoCents: 21000, categoria: 'Trasporti', inizio: '2027-04-30', ogniMesi: 12 }), oggi);
+  d = aggiungiRicorrenza(d, ric(), oggi);
+  assert.deepEqual(pianoAccantonamenti(d, oggi).candidati.map(r => r.id), ['bollo'], 'Netflix (mensile, 13,99 €) non è una spesa grossa');
+  d = preparaImpegno(d, 'bollo', oggi);
+  assert.equal(d.ricorrenze[0].fondo, 'Bollo auto');
+  assert.equal(pianoAccantonamenti(d, oggi).candidati.length, 0);
+  assert.throws(() => preparaImpegno(d, 'netflix', oggi) && preparaImpegno(preparaImpegno(d, 'netflix', oggi), 'netflix', oggi), /non ancora preparata/);
+  d = aggiungiImpegno(d, impegno({ id: 'bollo2', titolo: 'Bollo auto' }), oggi);
+  assert.equal(d.ricorrenze.at(-1).fondo, 'Bollo auto 2', 'nome del fondo reso unico');
+  assert.throws(() => validaDati({ ...d, ricorrenze: d.ricorrenze.map(r => r.id === 'bollo2' ? { ...r, fondo: 'bollo auto' } : r) }, oggi), /stesso fondo/);
+  d = togliImpegno(d, 'bollo', oggi);
+  assert.equal(d.ricorrenze[0].fondo, undefined);
+  assert.throws(() => validaDati({ ...d, ricorrenze: [{ ...ric(), tipo: 'entrata', fondo: 'X' }] }, oggi), /Fondo/);
+});
+
+test('acqua alla gola: margine ricorrente per capire se il piano è sostenibile', () => {
+  let d = aggiungiImpegno(conConto(), impegno(), oggi);
+  assert.equal(pianoAccantonamenti(d, oggi).margineCents, null, 'senza entrate ricorrenti non si stima');
+  d = aggiungiRicorrenza(d, ric({ id: 'stip', tipo: 'entrata', titolo: 'Stipendio', importoCents: 150000, categoria: 'Stipendio', inizio: '2026-11-27' }), oggi);
+  d = aggiungiRicorrenza(d, ric({ id: 'affitto', titolo: 'Affitto', importoCents: 140000, categoria: 'Casa', inizio: '2026-12-01' }), oggi);
+  assert.equal(pianoAccantonamenti(d, oggi).margineCents, 10000, 'gli impegni non contano nelle uscite ricorrenti');
 });
 
 test('mesi: confine d’anno e nomi in italiano', () => {
