@@ -1,5 +1,6 @@
 import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano } from './movimenti.js';
 import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
+import { datiEsempio } from './esempio.js';
 
 // Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
@@ -230,7 +231,7 @@ async function restoreBackup(file) {
     const nuovi = migraDati(parsed, todayIso());
     if (!window.confirm(`Il backup contiene ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze. Sostituire tutti i dati di questo browser?`)) return;
     await commit(() => nuovi, {
-      messaggio: 'Backup ripristinato.',
+      messaggio: `Backup ripristinato: ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze.`,
       guardia: () => session === importSession && archivio.firma === expected,
       dopo: () => { resetBozza({ tieniTipo: false }); vista = 'home'; meseReport = meseDi(todayIso()); filtroCategoria = null; annullaUltima = null; },
     });
@@ -441,6 +442,8 @@ function vistaHome() {
   let saldo;
   if (dati.conto && confronto && !modificaConto) {
     saldo = pannelloConfronto(oggi);
+  } else if (primoAvvio()) {
+    saldo = benvenuto(oggi);
   } else if (!dati.conto || modificaConto) {
     saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">${dati.conto ? 'Correggi il saldo' : 'Saldo del conto'}</h1>
       <p class="nota-piccola">${dati.conto ? 'Inserisci il saldo che vedi oggi in banca: i movimenti già registrati oggi sono considerati inclusi.' : 'Inserisci una volta il saldo attuale del conto: da qui l’app lo aggiorna con entrate, uscite e accantonamenti.'}</p>${formConto(oggi)}</section>`;
@@ -473,8 +476,38 @@ function vistaHome() {
     <div class="azioni"><button class="button" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button><button class="button" type="button" data-action="nuova-entrata">+ Nuova entrata ricorrente</button></div>
   </section>`;
 }
+// ---- Primo avvio e dati di esempio --------------------------------------
+function primoAvvio() {
+  return !dati.conto && !dati.movimenti.length && !dati.ricorrenze.length && dati.archivioV3 === null && !modificaConto;
+}
+function benvenuto(oggi) {
+  return `<section class="card benvenuto" aria-labelledby="titolo-benvenuto">
+    <h1 id="titolo-benvenuto">Benvenuto in Scadenzario</h1>
+    <p>Il saldo vero del conto, le scadenze in arrivo e un piano per non farti sorprendere dalle spese grosse. Tutto resta su questo dispositivo, anche offline.</p>
+    <ol class="passi">
+      <li><strong>Inserisci il saldo del conto</strong> che vedi oggi in banca.</li>
+      <li><strong>Aggiungi scadenze e abbonamenti</strong>: affitto, bollette, stipendio.</li>
+      <li><strong>Pianifica le spese grosse</strong> in «Acqua alla gola»: assicurazione, tasse, bollo.</li>
+    </ol>
+    <h2 class="etichetta">1. Saldo del conto</h2>
+    ${formConto(oggi)}
+    <div class="azioni secondarie">
+      <button class="button" type="button" data-action="carica-esempio">Prova con dati di esempio</button>
+      <button class="button" type="button" data-action="scegli-backup">Ripristina un backup</button>
+    </div>
+  </section>`;
+}
+function caricaEsempio() {
+  if (!primoAvvio()) { showToast('I dati di esempio si caricano solo quando l’app è vuota.', true); return; }
+  commit(() => datiEsempio(todayIso()), { messaggio: 'Dati di esempio caricati: esplora le schede. Quando vuoi, inizia con i tuoi dati.' });
+}
+function esciEsempio() {
+  if (!window.confirm('Cancellare i dati di esempio (e quello che hai aggiunto) per iniziare con i tuoi dati?')) return;
+  commit(() => datiVuoti(), { messaggio: 'Pronto: inserisci il saldo del tuo conto per iniziare.', dopo: () => { resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; } });
+}
 // Promemoria backup in Home: compare solo se ci sono modifiche non salvate in un backup da un po'.
 function rigaBackup(oggi) {
+  if (dati.esempio) return '';
   const p = promemoriaBackup(archivio.ultimoBackup(), archivio.revisione, oggi);
   if (!p) return '';
   const testo = p.mai ? 'Non hai ancora un backup dei tuoi dati.' : `Ultimo backup ${p.giorni} giorni fa, e da allora hai fatto modifiche.`;
@@ -873,12 +906,17 @@ function vistaImpostazioni() {
     <div class="azioni"><button class="button primario" type="button" data-action="esporta">Esporta backup JSON</button><button class="button" type="button" data-action="scegli-backup">Ripristina da backup</button></div>
     ${archivio ? `<p class="nota-piccola">Il backup comprende anche l’archivio originale del vecchio Scadenzario (${archivio.scadenze} scadenze, ${archivio.entratePreviste} entrate previste).</p>` : ''}
   </section>
+  ${!deferredInstallPrompt && suIosNonInstallato() ? '<section class="card"><h2>Installa su iPhone o iPad</h2><p>In Safari tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>: l’app si apre a tutto schermo, funziona offline e i dati sono meglio protetti.</p></section>' : ''}
   ${deferredInstallPrompt ? '<section class="card"><h2>Installa</h2><p>Aggiungi Scadenzario alla schermata iniziale per usarlo anche offline.</p><button class="button" type="button" data-action="installa">Installa l’app</button></section>' : ''}
   <section class="card pericolo" aria-labelledby="titolo-reset"><h2 id="titolo-reset">Cancella tutti i dati</h2>
     <p>Elimina movimenti, scadenze, saldo e archivio da questo browser. Ti verrà chiesta una doppia conferma.</p>
     <button class="button distruttivo" type="button" data-action="cancella-tutto">Cancella tutti i dati</button>
   </section>
   <p class="nota-piccola centrato">Versione ${escapeHtml(CLIENT_SHELL)}</p>`;
+}
+function suIosNonInstallato() {
+  const ua = String(navigator.userAgent ?? '');
+  return /iPhone|iPad|iPod/.test(ua) && navigator.standalone !== true;
 }
 function salvaProfilo() {
   const nome = valoreCampo('#profilo-nome');
@@ -890,6 +928,7 @@ function render() {
   const contenuto = { home: vistaHome, registra: vistaRegistra, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
   app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
   <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${etichetta}</button>`).join('')}</nav>
+  ${dati.esempio ? '<p class="banner-esempio" role="note"><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>' : ''}
   <main class="contenuto vista-${vista}">${contenuto}</main>`;
   if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();
   focusImporto = false;
@@ -994,6 +1033,8 @@ function handleClick(event) {
     case 'mese-corrente': meseReport = meseDi(todayIso()); render(); break;
     case 'filtra': filtroCategoria = categoria ? categoria : null; render(); break;
     case 'esporta': exportBackup(); break;
+    case 'carica-esempio': caricaEsempio(); break;
+    case 'esci-esempio': esciEsempio(); break;
     case 'scegli-backup': backupFileInput?.click(); break;
     case 'cancella-tutto': cancellaTutto(); break;
     case 'installa':

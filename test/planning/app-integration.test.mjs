@@ -8,11 +8,13 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import * as modello from '../../movimenti.js';
 import * as archivioModulo from '../../archivio.js';
+import * as esempioModulo from '../../esempio.js';
 
 const radice = new URL('../../', import.meta.url);
 const sorgente = (await readFile(new URL('app-source.js', radice), 'utf8'))
   .replace(/^import \{([^}]*)\} from '\.\/movimenti\.js';/m, 'const {$1} = modello;')
-  .replace(/^import \{([^}]*)\} from '\.\/archivio\.js';/m, 'const {$1} = archivioModulo;');
+  .replace(/^import \{([^}]*)\} from '\.\/archivio\.js';/m, 'const {$1} = archivioModulo;')
+  .replace(/^import \{([^}]*)\} from '\.\/esempio\.js';/m, 'const {$1} = esempioModulo;');
 const backupV3 = JSON.parse(await readFile(new URL('test/planning/fixtures/backup-v3.json', radice), 'utf8'));
 const KEY = 'scadenzario.pwa.v5', V4 = 'scadenzario.pwa.v4', V3 = 'scadenzario.pwa.v3', V1 = 'scadenzario.pwa.v1';
 const OGGI = '2026-11-18';
@@ -34,13 +36,13 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   const erroriConsole = [];
   const risposte = { confirm: true, prompt: null, ...opzioni };
   const context = vm.createContext({
-    modello, archivioModulo,
+    modello, archivioModulo, esempioModulo,
     document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} },
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
     window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {} } },
     navigator: { ...(opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } }),
-      ...(opzioni.storage ? { storage: opzioni.storage } : {}) },
+      ...(opzioni.storage ? { storage: opzioni.storage } : {}), ...(opzioni.userAgent ? { userAgent: opzioni.userAgent, standalone: opzioni.standalone } : {}) },
     setTimeout() {}, clearTimeout() {}, console: { error(...a) { erroriConsole.push(a.join(' ')); }, warn() {} },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [`${OGGI}T12:00:00`])); } static now() { return 1; } }, Intl, Math, JSON,
     fetch: async () => { throw new Error('Rete disabilitata nel test'); },
@@ -69,6 +71,49 @@ globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, g
 }
 const v5 = (dati, revisione = 1) => JSON.stringify({ ...dati, storageRevision: revisione });
 const file = valore => { const text = typeof valore === 'string' ? valore : JSON.stringify(valore); return { size: text.length, text: async () => text }; };
+
+test('primo avvio: benvenuto in 3 passi, dati di esempio esplorabili e rimovibili, poi i dati veri', () => {
+  const h = harness();
+  assert.match(h.testo(), /Benvenuto in Scadenzario .* Inserisci il saldo del conto .* Aggiungi scadenze e abbonamenti .* Pianifica le spese grosse .* Prova con dati di esempio Ripristina un backup/);
+  h.click('carica-esempio');
+  assert.equal(h.api.dati.esempio, true);
+  assert.match(h.toast(), /Dati di esempio caricati/);
+  for (const v of ['home', 'registra', 'acqua', 'scadenze', 'report', 'impostazioni']) {
+    h.click('vista', { vista: v });
+    assert.match(h.testo(), /Stai usando dati di esempio \. Inizia con i tuoi dati/, v);
+  }
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Saldo disponibile/);
+  assert.doesNotMatch(h.testo(), /Benvenuto|Backup:/);
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Assicurazione auto/);
+  // Con dati presenti l’esempio non si ricarica sopra.
+  h.click('carica-esempio');
+  assert.match(h.toast(), /solo quando l’app è vuota/);
+  // Uscita: conferma rifiutata → nulla cambia; confermata → app vuota e di nuovo il benvenuto.
+  h.risposte.confirm = false;
+  h.click('esci-esempio');
+  assert.equal(h.api.dati.esempio, true);
+  h.risposte.confirm = true;
+  h.click('esci-esempio');
+  assert.equal(h.api.dati.esempio, undefined); assert.equal(h.api.dati.ricorrenze.length, 0);
+  assert.match(h.testo(), /Benvenuto in Scadenzario/);
+  h.saldo('800');
+  assert.doesNotMatch(h.testo(), /Benvenuto|dati di esempio/);
+});
+
+test('installazione su iPhone: istruzioni solo su iOS non installato', () => {
+  const altro = harness();
+  altro.click('vista', { vista: 'impostazioni' });
+  assert.doesNotMatch(altro.testo(), /Installa su iPhone/, 'browser non iOS');
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1';
+  const ios = harness({}, { userAgent: iphone });
+  ios.click('vista', { vista: 'impostazioni' });
+  assert.match(ios.testo(), /Installa su iPhone o iPad In Safari tocca Condividi e poi Aggiungi alla schermata Home/);
+  const installata = harness({}, { userAgent: iphone, standalone: true });
+  installata.click('vista', { vista: 'impostazioni' });
+  assert.doesNotMatch(installata.testo(), /Installa su iPhone/, 'già installata');
+});
 
 test('prima apertura: Home chiede il saldo; dopo il saldo mostra disponibile e quota accantonabile', () => {
   const h = harness();

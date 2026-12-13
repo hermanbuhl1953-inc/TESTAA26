@@ -109,7 +109,8 @@ function validaConto(c, oggi) {
 }
 export function validaDati(d, oggi) {
   verifica(oggetto(d) && d.schemaVersion === SCHEMA_MOVIMENTI, 'Versione dati non supportata.');
-  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese'].includes(k)), 'Campo dati non supportato.');
+  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese', 'esempio'].includes(k)), 'Campo dati non supportato.');
+  verifica(d.esempio === undefined || d.esempio === true, 'Indicatore dei dati di esempio non valido.');
   // Facoltativo: mesi (AAAA-MM) in cui si è scelto di pagare solo le spese fisse, senza accantonare.
   verifica(d.soloSpese === undefined || Array.isArray(d.soloSpese) && d.soloSpese.length <= MAX_ELEMENTI && new Set(d.soloSpese).size === d.soloSpese.length
     && d.soloSpese.every(m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && m <= oggi.slice(0, 7)), 'Elenco dei mesi «solo spese fisse» non valido.');
@@ -268,7 +269,7 @@ export function migraDati(grezzo, oggi) {
   let d;
   if (grezzo.schemaVersion === SCHEMA_MOVIMENTI) {
     d = copia({ schemaVersion: SCHEMA_MOVIMENTI, profilo: grezzo.profilo ?? null, categorie: grezzo.categorie, conto: grezzo.conto ?? null,
-      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null, ...(grezzo.soloSpese === undefined ? {} : { soloSpese: grezzo.soloSpese }) });
+      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null, ...(grezzo.soloSpese === undefined ? {} : { soloSpese: grezzo.soloSpese }), ...(grezzo.esempio === undefined ? {} : { esempio: grezzo.esempio }) });
     // Dati v5 salvati prima del confronto con la banca: l'ultimo controllo è la data del saldo.
     if (oggetto(d.conto) && d.conto.verificato === undefined) d.conto.verificato = d.conto.data;
   } else if (grezzo.schemaVersion === 4) {

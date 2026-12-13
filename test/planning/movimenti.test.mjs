@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { migrate } from '../../planning.js';
+import { datiEsempio } from '../../esempio.js';
 import {
   SCHEMA_MOVIMENTI, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento,
   aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, riepilogoMese, andamentoMesi,
@@ -536,4 +537,18 @@ test('scelta del mese: spese + accantonamento oppure solo spese fisse, fondo con
   assert.throws(() => validaDati({ ...d, soloSpese: ['2027-05'] }, apr), /solo spese/);
   assert.throws(() => validaDati({ ...d, soloSpese: ['2027-3'] }, apr), /solo spese/);
   assert.deepEqual(migraDati(JSON.parse(JSON.stringify(d)), apr).soloSpese, ['2027-03']);
+});
+
+test('dati di esempio: validi per ogni giorno dell’anno, nessuna scadenza da confermare, piano fattibile', () => {
+  for (let i = 0; i < 366; i += 1) {
+    const oggiProva = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
+    const d = datiEsempio(oggiProva);
+    validaDati(d, oggiProva);
+    assert.equal(d.esempio, true);
+    assert.equal(scadenzeAperte(d, oggiProva, oggiProva).length, 0, oggiProva);
+    assert.equal(fabbisognoMese(d, oggiProva).fattibilita.stato, 'fattibile', oggiProva);
+  }
+  const d = datiEsempio(oggi);
+  assert.deepEqual(migraDati(JSON.parse(JSON.stringify(d)), oggi).esempio, true, 'il backup conserva l’indicatore');
+  assert.throws(() => validaDati({ ...d, esempio: false }, oggi), /esempio/);
 });
