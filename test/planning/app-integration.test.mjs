@@ -39,9 +39,11 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
     document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} },
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
-    window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {}, search: opzioni.search ?? '' } },
+    window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {}, search: opzioni.search ?? '' },
+      ...(opzioni.BarcodeDetector ? { BarcodeDetector: opzioni.BarcodeDetector } : {}) },
+    createImageBitmap: opzioni.createImageBitmap,
     navigator: { ...(opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } }),
-      ...(opzioni.storage ? { storage: opzioni.storage } : {}), ...(opzioni.userAgent ? { userAgent: opzioni.userAgent, standalone: opzioni.standalone } : {}) },
+      ...(opzioni.storage ? { storage: opzioni.storage } : {}), ...(opzioni.clipboard ? { clipboard: opzioni.clipboard } : {}), ...(opzioni.userAgent ? { userAgent: opzioni.userAgent, standalone: opzioni.standalone } : {}) },
     setTimeout() {}, clearTimeout() {}, console: { error(...a) { erroriConsole.push(a.join(' ')); }, warn() {} },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [`${OGGI}T12:00:00`])); } static now() { return 1; } }, Intl, Math, JSON,
     fetch: async () => { throw new Error('Rete disabilitata nel test'); },
@@ -761,4 +763,173 @@ test('bundle generato app.js: avvio senza errori in console, conversione v3 e sa
   assert.equal(JSON.parse(h.storage.get(KEY)).movimenti.length, 6);
   h.click('vista', { vista: 'report' });
   assert.match(h.html(), /Novembre 2026/);
+});
+
+// ---- Step 3: scadenza da QR code e pagamento fuori dall'app ----------------
+const QR_PAGOPA = 'PAGOPA|002|301000000000123456|80001234568|12350';
+const conImpegnoDaQr = (opzioni = {}) => {
+  const h = harness({}, opzioni);
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.click('apri-qr');
+  h.node('#qr-testo').value = QR_PAGOPA;
+  h.click('leggi-qr');
+  return h;
+};
+const inviaImpegno = (h, nome = 'Multa', data = '2026-12-20') => {
+  h.node('#impegno-nome').value = nome; h.node('#impegno-importo').value = '123,50'; h.node('#impegno-data').value = data; h.node('#impegno-gia').value = '';
+  h.invia('form-impegno');
+};
+const attendi = () => new Promise(r => setImmediate(r));
+
+test('QR pagoPA: precompila importo e dati di pagamento, la data la mette l’utente; doppione segnalato', () => {
+  const h = harness();
+  h.saldo('1000');
+  // Dalla Home (nessun impegno): «Da QR code» porta ad Acqua alla gola con il pannello aperto.
+  assert.match(h.html(), /data-action="apri-qr"/);
+  h.click('apri-qr');
+  assert.equal(h.api.vista, 'acqua');
+  // Senza BarcodeDetector (iPhone): niente foto, istruzioni per incollare il testo.
+  assert.doesNotMatch(h.html(), /id="qr-foto"/);
+  assert.match(h.testo(), /non legge il QR da sola/);
+  h.node('#qr-testo').value = QR_PAGOPA;
+  h.click('leggi-qr');
+  assert.match(h.toast(), /controlla nome e importo e indica la scadenza/);
+  assert.doesNotMatch(h.html(), /id="qr-testo"/, 'pannello chiuso dopo la lettura');
+  assert.match(h.html(), /id="impegno-importo"[^>]*value="123,50"/);
+  assert.match(h.html(), /id="impegno-nome"[^>]*value="Avviso pagoPA"/);
+  assert.match(h.html(), /id="impegno-data"[^>]*value=""/);
+  assert.match(h.testo(), /Codice avviso 3010 0000 0000 1234 56 · Codice fiscale ente 80001234568/);
+  assert.match(h.testo(), /il QR non la contiene/);
+  assert.match(h.html(), /data-action="ripete-impegno" data-mesi="0" aria-pressed="true"/, 'avvisi: una tantum');
+  inviaImpegno(h);
+  const r = h.api.dati.ricorrenze.find(x => x.titolo === 'Multa');
+  assert.deepEqual({ ...r.pagaCon }, { canale: 'pagopa', codiceAvviso: '301000000000123456', cfEnte: '80001234568' });
+  assert.equal(r.importoCents, 12350); assert.equal(r.ogniMesi, 0); assert.equal(r.inizio, '2026-12-20');
+  assert.match(h.toast(), /Nel piano: Multa/);
+  assert.doesNotMatch(h.html(), /Codice avviso 3010/, 'bozza ripulita dopo il salvataggio');
+  // Stesso avviso letto di nuovo: avviso in pagina e conferma prima di aggiungerlo.
+  h.click('apri-qr');
+  h.node('#qr-testo').value = QR_PAGOPA;
+  h.click('leggi-qr');
+  assert.match(h.testo(), /già registrato in «Multa»/);
+  h.risposte.confirm = false;
+  inviaImpegno(h, 'Multa bis');
+  assert.equal(h.api.dati.ricorrenze.filter(x => x.pagaCon).length, 1);
+  h.click('togli-pagacon');
+  assert.doesNotMatch(h.testo(), /già registrato/);
+});
+
+test('QR non valido o codici scritti a mano: errori chiari, nessuna modifica ai dati', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.click('apri-qr');
+  const prima = h.storage.get(KEY);
+  h.node('#qr-testo').value = 'https://esempio.it/paga';
+  h.click('leggi-qr');
+  assert.match(h.node('#errore-qr').textContent, /QR non riconosciuto/);
+  h.node('#qr-testo').value = 'PAGOPA|002|301000000000123456|80001234560|100';
+  h.click('leggi-qr');
+  assert.match(h.node('#errore-qr').textContent, /Codice fiscale dell’ente non valido/);
+  h.node('#qr-avviso').value = '1234'; h.node('#qr-cf').value = '80001234568';
+  h.click('usa-avviso');
+  assert.match(h.node('#errore-qr').textContent, /18 cifre/);
+  h.node('#qr-avviso').value = '3010 0000 0000 1234 56';
+  h.click('usa-avviso');
+  assert.match(h.testo(), /Codice avviso 3010 0000 0000 1234 56/);
+  assert.equal(h.storage.get(KEY), prima, 'leggere un QR non salva nulla');
+  h.click('apri-qr'); h.click('chiudi-qr');
+  assert.doesNotMatch(h.html(), /id="qr-testo"/);
+});
+
+test('QR bonifico con testo malevolo: beneficiario sempre escapato, anche nel pannello Paga', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.click('apri-qr');
+  h.node('#qr-testo').value = 'BCD\n002\n1\nSCT\n\n<img src=x onerror=alert(1)>\nIT60X0542811101000000123456\nEUR80.00\n\n\n"><script>x</script>';
+  h.click('leggi-qr');
+  assert.doesNotMatch(h.html(), /<img src=x|<script>/);
+  assert.match(h.html(), /&lt;img src=x onerror=alert\(1\)&gt;/);
+  h.node('#impegno-nome').value = '<img src=x onerror=alert(1)>'; h.node('#impegno-importo').value = '80'; h.node('#impegno-data').value = '2027-01-10'; h.node('#impegno-gia').value = '';
+  h.invia('form-impegno');
+  const r = h.api.dati.ricorrenze.find(x => x.pagaCon?.canale === 'bonifico');
+  assert.equal(r.pagaCon.iban, 'IT60X0542811101000000123456');
+  h.click('paga', { id: r.id });
+  assert.match(h.testo(), /Bonifico/);
+  assert.doesNotMatch(h.html(), /<img src=x|<script>/);
+  assert.doesNotMatch(h.html(), /checkout\.pagopa/, 'bonifico: nessun link esterno');
+});
+
+test('Paga: dati da copiare, link ufficiale pagoPA, «Ho pagato» registra il pagamento dal fondo', async () => {
+  const copiati = [];
+  const h = conImpegnoDaQr({ clipboard: { writeText: async v => { copiati.push(v); } } });
+  inviaImpegno(h);
+  const r = h.api.dati.ricorrenze.find(x => x.titolo === 'Multa');
+  assert.match(h.html(), new RegExp(`data-action="paga" data-id="${r.id}"`));
+  h.click('vista', { vista: 'scadenze' });
+  assert.match(h.html(), /data-action="paga"/);
+  h.click('paga', { id: r.id });
+  const html = h.html(), testo = h.testo();
+  assert.match(testo, /Paga: Multa Avviso pagoPA · scadenza 20 dic/);
+  assert.match(html, /href="https:\/\/checkout\.pagopa\.it\/" target="_blank" rel="noopener noreferrer"/);
+  assert.match(testo, /L’app non esegue pagamenti/);
+  assert.match(testo, /Importo 123,50 €/);
+  h.click('copia', { valore: '301000000000123456', etichetta: 'Codice avviso' });
+  await attendi();
+  assert.deepEqual(copiati, ['301000000000123456']);
+  assert.match(h.toast(), /Codice avviso copiato/);
+  // Accantono, poi «Ho pagato»: l'importo esce dal fondo e il pannello si chiude.
+  h.click('accantona-impegno', { id: r.id });
+  h.click('paga', { id: r.id });
+  h.click('pagata', { id: r.id, chiave: '2026-12-20' });
+  assert.ok(h.api.dati.movimenti.some(m => m.serieId === r.id && m.chiave === '2026-12-20'));
+  assert.match(h.toast(), /Pagata: Multa .* dal fondo/);
+  assert.doesNotMatch(h.testo(), /Paga: Multa/);
+  // Id sconosciuto o senza dati di pagamento: nessun pannello.
+  h.click('paga', { id: 'non-esiste' });
+  assert.doesNotMatch(h.html(), /class="card pagamento"/);
+});
+
+test('Paga senza appunti disponibili: messaggio per copiare a mano; dati rimovibili da Modifica', () => {
+  const h = conImpegnoDaQr();
+  inviaImpegno(h);
+  const r = h.api.dati.ricorrenze.find(x => x.titolo === 'Multa');
+  h.click('paga', { id: r.id });
+  h.click('copia', { valore: '80001234568', etichetta: 'Codice fiscale ente' });
+  assert.match(h.toast(), /Copia non riuscita: tieni premuto/);
+  h.click('chiudi-pagamento');
+  assert.doesNotMatch(h.html(), /class="card pagamento"/);
+  h.click('modifica-ricorrenza', { id: r.id });
+  assert.match(h.testo(), /Dati per pagare: Avviso pagoPA/);
+  h.risposte.confirm = false;
+  h.click('rimuovi-pagacon', { id: r.id });
+  assert.ok(h.api.dati.ricorrenze.find(x => x.id === r.id).pagaCon);
+  h.risposte.confirm = true;
+  h.click('rimuovi-pagacon', { id: r.id });
+  assert.equal(h.api.dati.ricorrenze.find(x => x.id === r.id).pagaCon, undefined);
+  assert.match(h.toast(), /Dati di pagamento rimossi/);
+});
+
+test('foto del QR con BarcodeDetector (Android): lettura riuscita, foto senza QR, errore del browser', async () => {
+  let risultato = [{ rawValue: QR_PAGOPA }];
+  class BarcodeDetector { constructor(o) { assert.deepEqual([...o.formats], ['qr_code']); } async detect() { if (risultato === 'errore') throw new Error('x'); return risultato; } }
+  const h = harness({}, { BarcodeDetector, createImageBitmap: async () => ({ close() {} }) });
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.click('apri-qr');
+  assert.match(h.html(), /id="qr-foto"[^>]*accept="image\/\*" capture="environment"/);
+  const scatta = async () => { h.listeners.document.change({ target: { id: 'qr-foto', files: [{}] } }); await attendi(); };
+  risultato = [];
+  await scatta();
+  assert.match(h.node('#errore-qr').textContent, /Nessun QR trovato/);
+  risultato = 'errore';
+  await scatta();
+  assert.match(h.node('#errore-qr').textContent, /Non riesco a leggere la foto/);
+  risultato = [{ rawValue: QR_PAGOPA }];
+  await scatta();
+  assert.match(h.html(), /id="impegno-importo"[^>]*value="123,50"/);
+  // Il change di altri input non attiva la lettura.
+  h.listeners.document.change({ target: { id: 'altro', files: [{}] } });
 });

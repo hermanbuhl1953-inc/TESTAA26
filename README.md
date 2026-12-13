@@ -64,6 +64,8 @@ scripts/service-worker.template.js        ─▶ service-worker.js con l'elenco 
 - **Scadenze**: abbonamenti e ricorrenze attive con prossima data e costo medio mensile; modifica (nome, importo, categoria, fine), termina, elimina.
 - **Report**: mese con frecce. Entrate, Spese e **Saldo del mese** (entrate + prelievi − spese − accantonamenti). Spese per categoria, grafico SVG di 6 mesi, movimenti filtrabili.
 - **Impostazioni** (icona ⚙): saldo e soglia, nome profilo, categorie e fondi, backup JSON con data dell'ultimo backup, istruzioni di installazione (anche iPhone), cancellazione con doppia conferma.
+- **Da QR code** (Home e «Nuovo impegno» in Acqua alla gola): legge un avviso pagoPA (bollette, tasse, multe) o un QR per bonifico SEPA e precompila nome, importo e dati di pagamento; la data di scadenza la inserisce l'utente, perché il QR pagoPA non la contiene. Se lo stesso avviso è già registrato, l'app lo segnala e chiede conferma. Senza QR si possono scrivere codice avviso e codice fiscale dell'ente.
+- **Paga**: sulle scadenze con dati di pagamento (Home, Acqua alla gola, Scadenze) apre un pannello con i codici da copiare con un tocco, il link al sito ufficiale pagoPA e «Ho pagato: segna Pagata». I dati si vedono e si rimuovono anche da «Modifica».
 - **Grafica**: icone nella barra in basso, card principale in evidenza con la quota del mese e un anello che mostra quanto è già messo da parte, badge di stato (coperta, in linea, in ritardo). Layout pensato per schermi da 360 px in su, con tema chiaro e scuro.
 - **Primo avvio**: benvenuto in 3 passi con il saldo del conto, «Prova con dati di esempio» (rimovibili con «Inizia con i tuoi dati») e «Ripristina un backup».
 
@@ -82,13 +84,23 @@ scripts/service-worker.template.js        ─▶ service-worker.js con l'elenco 
 - **Scelta del mese**: nel mese corrente scegli «Spese + accantonamento» (accantona le quote) oppure «Solo spese fisse». Con «solo spese» questo mese non si accantona nulla, quanto già nei fondi resta e le quote si ridistribuiscono sui mesi rimasti (l'app mostra prima di quanto salgono); la scelta si annulla o si cambia («Ho cambiato idea»). Se un impegno scade proprio nel mese saltato, la parte non coperta dal fondo diventa spesa del mese. La tabella «Le tue scelte» riporta, mese per mese, la scelta, il versato e il totale nei fondi. Dato salvato: campo facoltativo `soloSpese` (mesi AAAA-MM), incluso nel backup.
 - **Confronta con la banca** (Home): inserisci il saldo *disponibile* della banca. Se non coincide, l'app mostra la differenza e le scadenze ancora da confermare, poi puoi registrare la differenza come «Non registrato» (visibile nel Report) oppure ripartire da un nuovo saldo. Dopo 7 giorni senza controllo compare un promemoria.
 
+## QR code e pagamenti
+
+**Cosa fa oggi l'app (senza servizi esterni)**
+- Legge il **testo** di due formati: avviso pagoPA `PAGOPA|002|<codice avviso 18 cifre>|<CF ente 11 cifre>|<importo in centesimi>` e QR bancario EPC (`BCD`, bonifico SEPA). Controlla codice avviso, codice fiscale dell'ente (cifra di controllo) e IBAN (mod 97). Tutto in `qr.js`, senza rete.
+- **Lettura dalla foto**: dove il browser offre `BarcodeDetector` (Chrome su Android) compare «Fotografa il QR dell'avviso». Su iPhone/Safari l'API non esiste: si inquadra il QR con la fotocamera, si copia il testo e lo si incolla, oppure si scrivono i codici a mano. Per leggere il QR anche su iPhone servirebbe una libreria di decodifica (ad esempio ZXing o jsQR) copiata nel progetto: è una nuova dipendenza, quindi non è inclusa.
+- **Pagamento fuori dall'app**: l'app non esegue pagamenti, non tocca denaro e non chiede credenziali. Mostra i dati da copiare, apre `https://checkout.pagopa.it/` (o rimanda all'app della banca per il bonifico) e dopo il pagamento si conferma con «Ho pagato». Se la scadenza è nel piano, l'importo esce prima dal fondo.
+
+**Cosa richiederebbe un pagamento dentro l'app**
+- Un contratto con un prestatore di servizi di pagamento (PSP) aderente a pagoPA o un'integrazione PISP (PSD2), con requisiti di autorizzazione, antiriciclaggio e sicurezza (SCA), più un backend. Il punto di estensione è `istruzioniPagamento` in `pagamenti.js`, che oggi restituisce solo canali esterni.
+
 ## Dati, privacy e sicurezza
 
 - I dati stanno solo nel browser (chiave `scadenzario.pwa.v5`), nessuna richiesta di rete con dati dell'utente. Dopo il primo salvataggio l'app chiede al browser l'**archiviazione permanente**.
 - **Backup**: esportazione JSON completa; il ripristino accetta backup v1–v5, li valida (limite 5 MB), rifiuta file non riconosciuti o malevoli e chiede conferma mostrando cosa contengono. In Home compare un **promemoria** se non c'è un backup recente delle ultime modifiche (dopo 5 salvataggi, poi ogni 14 giorni).
 - **Migrazione**: al primo avvio vengono convertiti i dati `v4`, `v3` o `v1`; le chiavi vecchie restano intatte per il rollback finché non si cancella tutto.
 - Formato: `{ schemaVersion: 5, profilo, categorie, conto, movimenti[], ricorrenze[], archivioV3, soloSpese?, esempio? }`. Importi sempre in centesimi interi. Una ricorrenza di spesa può avere il campo facoltativo `pagaCon` (`{canale:'pagopa', codiceAvviso, cfEnte}` oppure `{canale:'bonifico', iban, beneficiario, causale?}`): sono solo dati per pagare, mai credenziali.
-- Protezioni: `escapeHtml` su ogni valore mostrato, Content Security Policy (solo lo script della build, nessuna risorsa esterna, niente form verso l'esterno), blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce (es. memoria piena).
+- Protezioni: `escapeHtml` su ogni valore mostrato (anche il testo letto dai QR), Content Security Policy (solo lo script della build, nessuna risorsa esterna, niente form verso l'esterno), blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce (es. memoria piena).
 
 ## Pubblicazione negli store
 

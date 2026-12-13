@@ -1,7 +1,8 @@
 // Controllo senza dipendenze: sintassi di tutti i sorgenti JavaScript del prodotto, degli script e dei test.
 // _archivio/ è escluso: non fa parte del prodotto.
 import { execFileSync } from 'node:child_process';
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
+import { MODULI, INTERFACCIA } from './moduli.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,3 +26,17 @@ for (const f of file) {
 }
 if (errori) { console.error(`${errori} file con errori di sintassi.`); process.exit(1); }
 console.info(`Sintassi corretta in ${file.length} file.`);
+
+// I moduli finiscono in un unico bundle: due dichiarazioni di primo livello con lo stesso nome
+// si sovrascriverebbero in silenzio (es. due funzioni «copia»). Qui diventano un errore.
+const dichiarati = new Map();
+for (const f of [...MODULI, INTERFACCIA]) {
+  const testo = await readFile(path.join(root, f), 'utf8');
+  for (const [, nome] of testo.matchAll(/^(?:export\s+)?(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm)) {
+    dichiarati.set(nome, [...(dichiarati.get(nome) ?? []), f]);
+  }
+}
+const doppioni = [...dichiarati].filter(([, dove]) => dove.length > 1);
+for (const [nome, dove] of doppioni) console.error(`✗ «${nome}» dichiarato più volte nel bundle: ${dove.join(', ')}`);
+if (doppioni.length) process.exit(1);
+console.info(`Nessun nome duplicato tra i ${MODULI.length + 1} moduli del bundle.`);

@@ -1,6 +1,8 @@
-import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi } from './movimenti.js';
+import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi, scadenzaConStessoPagamento } from './movimenti.js';
 import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
 import { datiEsempio } from './esempio.js';
+import { leggiQr, ErroreQr, codiceAvvisoValido, codiceFiscaleEnteValido } from './qr.js';
+import { pagaConDaQr, istruzioniPagamento } from './pagamenti.js';
 
 // Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
@@ -31,6 +33,7 @@ const ICONE = {
   acqua: '<path d="M12 3.5c3.2 4 6 7.2 6 10.3a6 6 0 0 1-12 0c0-3.1 2.8-6.3 6-10.3z"/><path d="M8.5 14.5a3.5 3.5 0 0 0 3.5 3"/>',
   scadenze: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
   report: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+  qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
 };
 const icona = id => `<svg class="icona" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONE[id]}</svg>`;
 const LIMITE_BACKUP = 5 * 1024 * 1024;
@@ -45,7 +48,15 @@ let modificaConto = false;
 let confronto = null;
 const GIORNI_PROMEMORIA_BANCA = 7;
 const CADENZE_IMPEGNO = [[0, 'Una volta'], [12, 'Ogni anno'], [6, 'Ogni 6 mesi'], [3, 'Ogni 3 mesi']];
-const bozzaImpegno = { ripete: 12, categoria: null };
+// Bozza del nuovo impegno: i campi sopravvivono ai re-render (chip) e possono arrivare da un QR code.
+const nuovaBozzaImpegno = () => ({ ripete: 12, categoria: null, nome: '', importo: '', data: '', gia: '', pagaCon: null });
+const bozzaImpegno = nuovaBozzaImpegno();
+// Pannello «Da QR code» aperto nel modulo del nuovo impegno.
+let pannelloQr = false;
+// Scadenza di cui mostrare i dati per pagarla fuori dall'app: id della ricorrenza oppure null.
+let pagamentoAperto = null;
+// Lettura del QR dalla foto: solo dove il browser offre BarcodeDetector (Chrome su Android). Su iPhone si incolla il testo.
+const lettoreQrDisponibile = () => typeof window.BarcodeDetector === 'function';
 // Mese mostrato in «Quanto versare»: si riallinea da solo al mese corrente quando questo cambia.
 let meseAcqua = meseDi(todayIso());
 let contoNegativo = false;
@@ -417,6 +428,9 @@ function vistaRegistra() {
     ${ricorrente && !inModificaRicorrenza ? `<button type="button" class="chip chip-larga" data-action="prima-pagata" aria-pressed="${bozza.primaPagata}">${tipo === 'entrata' ? 'Prima entrata già incassata' : 'Prima scadenza già pagata'} (se la data è oggi o passata)</button>` : ''}
     ${pianoChip}
     ${!ricorrente && TIPI_RICORRENZA.includes(tipo) && !inModifica ? '<p class="nota-piccola">Con una data futura diventa una scadenza programmata.</p>' : ''}
+    ${ricorrenzaInModifica?.pagaCon ? `<div class="dati-pagamento"><div class="card-testa"><strong>Dati per pagare: ${escapeHtml(istruzioniPagamento(ricorrenzaInModifica.pagaCon, '').titolo)}</strong>${bottonePaga(ricorrenzaInModifica)}</div>
+      <p class="riga-dettaglio">${istruzioniPagamento(ricorrenzaInModifica.pagaCon, '').voci.filter(v => v.copia).map(v => `${escapeHtml(v.etichetta)} ${escapeHtml(v.mostra)}`).join(' · ')}</p>
+      <button type="button" class="text-button" data-action="rimuovi-pagacon" data-id="${escapeHtml(ricorrenzaInModifica.id)}">Rimuovi i dati di pagamento</button></div>` : ''}
     <p class="errore" id="errore-movimento" role="alert"></p>
     <div class="azioni"><button class="button primario" type="submit">${inModifica || inModificaRicorrenza ? 'Salva modifiche' : 'Salva'}</button>${inModifica || inModificaRicorrenza ? '<button class="button" type="button" data-action="annulla-modifica">Annulla modifica</button>' : ''}</div>
   </form>
@@ -457,7 +471,7 @@ function righeScadenze(elenco) {
     <span class="riga-data">${escapeHtml(dataBreve(s.data))}</span>
     <span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span><span class="riga-dettaglio">${s.scaduta ? 'Scaduta · ' : ''}${escapeHtml(s.categoria)}${s.ricorrente ? ' · ricorrente' : ''}</span></span>
     <strong class="importo-${escapeHtml(s.tipo)}">${segnoTipo[s.tipo]}${escapeHtml(euro(s.importoCents))}</strong>
-    <span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button><button type="button" class="button piccolo" data-action="salta" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="Salta: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">Salta</button></span>
+    <span class="riga-azioni">${s.tipo === 'spesa' ? bottonePaga(dati.ricorrenze.find(r => r.id === s.serieId) ?? {}) : ''}<button type="button" class="button piccolo primario" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button><button type="button" class="button piccolo" data-action="salta" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="Salta: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">Salta</button></span>
   </li>`).join('')}</ul>`;
 }
 function vistaHome() {
@@ -623,7 +637,7 @@ function cardAccantonaHome(oggi) {
     return `<section class="card accantona-home" aria-labelledby="titolo-accantona">
       <h2 id="titolo-accantona">Programma le spese certe</h2>
       <p>Assicurazione, tasse, bollo, manutenzioni: inseriscile una volta e l’app ti dice quanto mettere da parte ogni mese per avere i soldi pronti.${p.candidati.length ? ` Hai già ${p.candidati.length} ${p.candidati.length === 1 ? 'scadenza grossa da preparare' : 'scadenze grosse da preparare'}.` : ''}</p>
-      <div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button></div>
+      <div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button></div>
     </section>`;
   }
   const ritardo = attivi.reduce((t, v) => t + (v.ritardoCents ?? 0), 0);
@@ -648,7 +662,7 @@ function cardAccantonaHome(oggi) {
     ${p.daVersareCents > 0 && !p.soloSpese ? `<div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button></div>` : ''}
     <h3>Prossime spese certe</h3>
     <ul class="barre">${prossimi}</ul>
-    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="acqua">Piano completo</button><button class="button" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button></div>
+    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="acqua">Piano completo</button><button class="button" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR</span></button></div>
   </section>`;
 }
 // Stato leggibile di un impegno: coperto, in ritardo, in linea. Testo + simbolo, mai solo colore.
@@ -672,7 +686,7 @@ function vistaAcqua() {
       <p class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))} · ${escapeHtml(fra(v.prossima))} · ${escapeHtml(etichettaCadenza(r.ogniMesi))} · <span class="stato">${escapeHtml(STATI_IMPEGNO[v.stato])}</span></p>
       <div class="barra-traccia" role="img" aria-label="Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))}"><div class="barra barra-fondo" style="width:${Math.max(percento ? 1 : 0, percento)}%"></div></div>
       <p class="riga-dettaglio">Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))} · ${statoCopertura(v)}</p>
-      <div class="riga-azioni">${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Accantona ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}<button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button><button type="button" class="button piccolo" data-action="togli-impegno" data-id="${escapeHtml(r.id)}" aria-label="Togli ${escapeHtml(r.titolo)} dal piano">Togli dal piano</button></div>
+      <div class="riga-azioni">${bottonePaga(r)}${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Accantona ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}<button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button><button type="button" class="button piccolo" data-action="togli-impegno" data-id="${escapeHtml(r.id)}" aria-label="Togli ${escapeHtml(r.titolo)} dal piano">Togli dal piano</button></div>
     </li>`;
   }).join('');
   const pesanti = p.mesiPesanti.filter(m => m.cents > 0);
@@ -686,13 +700,16 @@ function vistaAcqua() {
       <p class="nota-piccola">Queste scadenze sono grosse o rare: mettile nel piano per non farti trovare scoperto.</p>
       <ul class="righe">${p.candidati.map(r => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><span class="riga-dettaglio">${escapeHtml(etichettaCadenza(r.ogniMesi))} · prossima ${escapeHtml(dataBreve(prossimaData(dati, r, oggi)))}</span></span><strong class="importo-spesa">${escapeHtml(euro(r.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="prepara-impegno" data-id="${escapeHtml(r.id)}">Metti nel piano</button></span></li>`).join('')}</ul></section>` : '';
   const categorie = dati.categorie.spesa, sceltaCat = bozzaImpegno.categoria && categorie.includes(bozzaImpegno.categoria) ? bozzaImpegno.categoria : categorie.includes('Altro') ? 'Altro' : categorie[0];
-  const form = `<section class="card" aria-labelledby="titolo-nuovo-impegno"><h2 id="titolo-nuovo-impegno">Nuovo impegno</h2>
+  const b = bozzaImpegno;
+  const form = `<section class="card" aria-labelledby="titolo-nuovo-impegno"><div class="card-testa"><h2 id="titolo-nuovo-impegno">Nuovo impegno</h2>${pannelloQr ? '' : `<button type="button" class="button piccolo" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button>`}</div>
+    ${pannelloQr ? pannelloLetturaQr() : ''}
     <form id="form-impegno" class="registra" novalidate autocomplete="off">
+      ${b.pagaCon ? datiPagamentoBozza(b.pagaCon) : ''}
       <div class="riga-campi">
-        <label class="campo" for="impegno-nome"><span>Cosa (es. Assicurazione auto, IMU, bollo)</span><input id="impegno-nome" maxlength="100" required></label>
-        <label class="campo" for="impegno-importo"><span>Importo previsto (€)</span><input id="impegno-importo" inputmode="decimal" placeholder="0,00" aria-describedby="errore-impegno" required></label>
-        <label class="campo" for="impegno-data"><span>Quando scade</span><input id="impegno-data" type="date" required></label>
-        <label class="campo" for="impegno-gia"><span>Già messo da parte (facoltativo, €)</span><input id="impegno-gia" inputmode="decimal" placeholder="0"></label>
+        <label class="campo" for="impegno-nome"><span>Cosa (es. Assicurazione auto, IMU, bollo, multa)</span><input id="impegno-nome" maxlength="100" value="${escapeHtml(b.nome)}" required></label>
+        <label class="campo" for="impegno-importo"><span>Importo previsto (€)</span><input id="impegno-importo" inputmode="decimal" placeholder="0,00" value="${escapeHtml(b.importo)}" aria-describedby="errore-impegno" required></label>
+        <label class="campo" for="impegno-data"><span>Quando scade${b.pagaCon ? ' (copiala dall’avviso: il QR non la contiene)' : ''}</span><input id="impegno-data" type="date" value="${escapeHtml(b.data)}" required></label>
+        <label class="campo" for="impegno-gia"><span>Già messo da parte (facoltativo, €)</span><input id="impegno-gia" inputmode="decimal" placeholder="0" value="${escapeHtml(b.gia)}"></label>
       </div>
       <fieldset class="chips"><legend>Si ripete</legend>${CADENZE_IMPEGNO.map(([n, etichetta]) => `<button type="button" class="chip" data-action="ripete-impegno" data-mesi="${n}" aria-pressed="${n === bozzaImpegno.ripete}">${etichetta}</button>`).join('')}</fieldset>
       <fieldset class="chips"><legend>Categoria della spesa</legend>${categorie.map(c => `<button type="button" class="chip" data-action="categoria-impegno" data-categoria="${escapeHtml(c)}" aria-pressed="${c === sceltaCat}">${escapeHtml(c)}</button>`).join('')}</fieldset>
@@ -821,6 +838,91 @@ function tabellaStorico(oggi) {
     <tbody>${righe.map(r => `<tr><th scope="row">${escapeHtml(nomeMese(r.mese))}</th><td>${escapeHtml(SCELTE[r.scelta])}</td><td class="num">${escapeHtml(euro(r.versatoCents))}</td><td class="num">${escapeHtml(euro(r.saldoFondiCents))}</td></tr>`).join('')}</tbody></table>
     <p class="nota-piccola">«Nei fondi» è il totale messo da parte per gli impegni a fine mese, al netto di quanto usato per pagarli.</p></section>`;
 }
+// ---- QR code e pagamento (fuori dall'app) ---------------------------------
+function pannelloLetturaQr() {
+  const foto = lettoreQrDisponibile()
+    ? `<label class="button primario" for="qr-foto">${icona('qr')}<span>Fotografa il QR dell’avviso</span></label><input id="qr-foto" class="visually-hidden" type="file" accept="image/*" capture="environment">`
+    : '<p class="nota-piccola">Su questo telefono l’app non legge il QR da sola: inquadralo con la fotocamera, copia il testo che compare e incollalo qui sotto.</p>';
+  return `<div class="pannello-qr" role="group" aria-labelledby="titolo-qr"><h3 id="titolo-qr">Leggi un avviso di pagamento</h3>
+    <p class="nota-piccola">Avvisi pagoPA (bollette, tasse, multe) e QR per bonifico. I dati restano sul telefono.</p>
+    ${foto}
+    <label class="campo" for="qr-testo"><span>Testo del QR</span><textarea id="qr-testo" rows="3" maxlength="1000" placeholder="PAGOPA|002|…" aria-describedby="errore-qr"></textarea></label>
+    <div class="azioni"><button type="button" class="button" data-action="leggi-qr">Leggi il testo</button></div>
+    <details class="avviso-manuale"><summary>Non hai il QR? Scrivi i codici dell’avviso</summary>
+      <div class="riga-campi">
+        <label class="campo" for="qr-avviso"><span>Codice avviso (18 cifre)</span><input id="qr-avviso" inputmode="numeric" maxlength="24" autocomplete="off"></label>
+        <label class="campo" for="qr-cf"><span>Codice fiscale ente (11 cifre)</span><input id="qr-cf" inputmode="numeric" maxlength="11" autocomplete="off"></label>
+      </div>
+      <div class="azioni"><button type="button" class="button" data-action="usa-avviso">Usa questi codici</button></div>
+    </details>
+    <p class="errore" id="errore-qr" role="alert"></p>
+    <div class="azioni"><button type="button" class="text-button" data-action="chiudi-qr">Chiudi</button></div>
+  </div>`;
+}
+function datiPagamentoBozza(pagaCon) {
+  const istruzioni = istruzioniPagamento(pagaCon, '');
+  const doppione = scadenzaConStessoPagamento(dati, pagaCon);
+  return `<div class="dati-pagamento"><div class="card-testa"><strong>${escapeHtml(istruzioni.titolo)}</strong><button type="button" class="text-button" data-action="togli-pagacon">Rimuovi</button></div>
+    <p class="riga-dettaglio">${istruzioni.voci.filter(v => v.copia).map(v => `${escapeHtml(v.etichetta)} ${escapeHtml(v.mostra)}`).join(' · ')}</p>
+    ${doppione ? `<p class="avviso-doppione" role="note">Attenzione: già registrato in «${escapeHtml(doppione.titolo)}».</p>` : ''}</div>`;
+}
+// Dal testo del QR alla bozza dell'impegno: nome e importo precompilati, la data la inserisce l'utente.
+function usaQr(testo) {
+  let q;
+  try { q = leggiQr(testo); } catch (e) { erroreForm(e instanceof ErroreQr ? e.message : 'QR non riconosciuto.', '#errore-qr', '#qr-testo'); return; }
+  const nome = q.tipo === 'pagopa' ? (bozzaImpegno.nome || 'Avviso pagoPA') : q.beneficiario.slice(0, 100);
+  precompilaDaPagamento(pagaConDaQr(q), nome, q.importoCents);
+}
+function usaCodiciAvviso() {
+  const avviso = valoreCampo('#qr-avviso').replace(/\s+/g, ''), cf = valoreCampo('#qr-cf').replace(/\s+/g, '');
+  if (!codiceAvvisoValido(avviso)) { erroreForm('Codice avviso non valido: sono 18 cifre, le trovi sull’avviso sopra il QR.', '#errore-qr', '#qr-avviso'); return; }
+  if (!codiceFiscaleEnteValido(cf)) { erroreForm('Codice fiscale dell’ente non valido: sono 11 cifre.', '#errore-qr', '#qr-cf'); return; }
+  precompilaDaPagamento({ canale: 'pagopa', codiceAvviso: avviso, cfEnte: cf }, bozzaImpegno.nome || 'Avviso pagoPA', null);
+}
+function precompilaDaPagamento(pagaCon, nome, importoCents) {
+  // Bollette, tasse e multe sono di solito una tantum: la cadenza resta modificabile.
+  Object.assign(bozzaImpegno, { pagaCon, nome, ripete: 0, ...(importoCents ? { importo: importoPerCampo(importoCents) } : {}) });
+  pannelloQr = false;
+  render();
+  showToast('Dati dell’avviso letti: controlla nome e importo e indica la scadenza.');
+  document.querySelector('#impegno-data')?.focus();
+}
+async function leggiFotoQr(file) {
+  try {
+    const rilevatore = new window.BarcodeDetector({ formats: ['qr_code'] });
+    const immagine = await createImageBitmap(file);
+    const codici = await rilevatore.detect(immagine);
+    immagine.close?.();
+    if (!codici.length) { erroreForm('Nessun QR trovato nella foto: riprova più vicino e con più luce, oppure incolla il testo.', '#errore-qr', '#qr-testo'); return; }
+    usaQr(codici[0].rawValue);
+  } catch {
+    erroreForm('Non riesco a leggere la foto: incolla il testo del QR o scrivi i codici dell’avviso.', '#errore-qr', '#qr-testo');
+  }
+}
+function bottonePaga(r) {
+  return r.pagaCon ? `<button type="button" class="button piccolo primario" data-action="paga" data-id="${escapeHtml(r.id)}" aria-label="Paga ${escapeHtml(r.titolo)}">Paga</button>` : '';
+}
+// Dati per pagare fuori dall'app (pagoPA o banca). L'app non tocca denaro né credenziali: poi si conferma con «Pagata».
+function pannelloPagamento() {
+  const r = dati.ricorrenze.find(x => x.id === pagamentoAperto);
+  if (!r?.pagaCon) return '';
+  const oggi = todayIso();
+  const chiave = scadenzeAperte(dati, oggi, oggi).find(s => s.serieId === r.id)?.chiave ?? prossimaData(dati, r, oggi);
+  const istr = istruzioniPagamento(r.pagaCon, euro(r.importoCents));
+  return `<section class="card pagamento" aria-labelledby="titolo-paga"><h2 id="titolo-paga">Paga: ${escapeHtml(r.titolo)}</h2>
+    <p class="riga-dettaglio">${escapeHtml(istr.titolo)}${chiave ? ` · scadenza ${escapeHtml(dataBreve(chiave))}` : ''}</p>
+    <dl class="dati-paga">${istr.voci.map(v => `<div><dt>${escapeHtml(v.etichetta)}</dt><dd>${escapeHtml(v.mostra)}</dd>${v.copia ? `<button type="button" class="button piccolo" data-action="copia" data-valore="${escapeHtml(v.copia)}" data-etichetta="${escapeHtml(v.etichetta)}" aria-label="Copia ${escapeHtml(v.etichetta)}">Copia</button>` : ''}</div>`).join('')}</dl>
+    ${istr.link ? `<a class="button primario" href="${escapeHtml(istr.link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(istr.link.etichetta)} ↗</a>` : ''}
+    <p class="nota-piccola">${escapeHtml(istr.nota)}</p>
+    <p class="nota-piccola">L’app non esegue pagamenti e non vede i tuoi dati bancari: paghi sul canale ufficiale, poi conferma qui.</p>
+    <div class="azioni">${chiave ? `<button type="button" class="button primario" data-action="pagata" data-id="${escapeHtml(r.id)}" data-chiave="${escapeHtml(chiave)}">Ho pagato: segna Pagata</button>` : ''}<button type="button" class="button" data-action="chiudi-pagamento">Chiudi</button></div>
+  </section>`;
+}
+function copiaNegliAppunti(valore, etichetta) {
+  const fallita = () => showToast(`Copia non riuscita: tieni premuto su ${etichetta} per copiarlo.`, true);
+  if (!navigator.clipboard?.writeText) { fallita(); return; }
+  navigator.clipboard.writeText(valore).then(() => showToast(`${etichetta} copiato.`), fallita);
+}
 function salvaImpegno() {
   const oggi = todayIso();
   const titolo = valoreCampo('#impegno-nome').trim();
@@ -835,9 +937,12 @@ function salvaImpegno() {
   if (gia === null) { erroreForm('Importo già messo da parte non valido: lascia vuoto o inserisci un importo.', '#errore-impegno', '#impegno-gia'); return; }
   const categorie = dati.categorie.spesa;
   const categoria = bozzaImpegno.categoria && categorie.includes(bozzaImpegno.categoria) ? bozzaImpegno.categoria : categorie.includes('Altro') ? 'Altro' : categorie[0];
-  commit(d => aggiungiImpegno(d, { id: nuovoId(), titolo, importoCents: cents, categoria, inizio: data, ogniMesi: bozzaImpegno.ripete, giaAccantonatoCents: gia, idAccantonato: nuovoId() }, oggi), {
+  const { pagaCon } = bozzaImpegno;
+  const doppione = pagaCon ? scadenzaConStessoPagamento(dati, pagaCon) : null;
+  if (doppione && !window.confirm(`Questo avviso è già registrato in «${doppione.titolo}». Aggiungerlo di nuovo?`)) return;
+  commit(d => aggiungiImpegno(d, { id: nuovoId(), titolo, importoCents: cents, categoria, inizio: data, ogniMesi: bozzaImpegno.ripete, giaAccantonatoCents: gia, idAccantonato: nuovoId(), pagaCon }, oggi), {
     messaggio: `Nel piano: ${titolo} ${euro(cents)} il ${dataBreve(data)}.`, errore,
-    dopo: () => { bozzaImpegno.ripete = 12; bozzaImpegno.categoria = null; },
+    dopo: () => { Object.assign(bozzaImpegno, nuovaBozzaImpegno()); },
   });
 }
 function accantonaPiano(soloId = null) {
@@ -865,7 +970,7 @@ function vistaScadenze() {
     <span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span>
       <span class="riga-dettaglio">${r.fondo ? 'Nel piano · ' : ''}${escapeHtml(r.categoria)} · ${escapeHtml(etichettaCadenza(r.ogniMesi))}${prossima ? ` · prossima ${escapeHtml(dataBreve(prossima))}` : ''}${arretrata ? ' · da confermare' : ''}${r.fine ? ` · fino al ${escapeHtml(dataBreve(r.fine))}` : ''}</span></span>
     <strong class="importo-${escapeHtml(r.tipo)}">${segnoTipo[r.tipo]}${escapeHtml(euro(r.importoCents))}</strong>
-    <span class="riga-azioni"><button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button>${r.inizio <= oggi || pagamenti
+    <span class="riga-azioni">${prossima || arretrata ? bottonePaga(r) : ''}<button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button>${r.inizio <= oggi || pagamenti
       ? `${prossima ? `<button type="button" class="button piccolo" data-action="termina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Termina ${escapeHtml(r.titolo)}">Termina</button>` : ''}`
       : `<button type="button" class="button piccolo" data-action="elimina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Elimina ${escapeHtml(r.titolo)}">Elimina</button>`}</span>
   </li>`;
@@ -997,7 +1102,7 @@ function render() {
   app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
   <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${icona(id)}<span>${etichetta}</span></button>`).join('')}</nav>
   ${dati.esempio ? '<p class="banner-esempio" role="note"><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>' : ''}
-  <main class="contenuto vista-${vista}">${contenuto}</main>`;
+  <main class="contenuto vista-${vista}">${pagamentoAperto ? pannelloPagamento() : ''}${contenuto}</main>`;
   if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();
   focusImporto = false;
 }
@@ -1055,7 +1160,27 @@ function handleClick(event) {
       }
       break;
     case 'periodo': if (PERIODI.includes(Number(mesi))) { periodo = Number(mesi); render(); } break;
-    case 'pagata': pagata(id, chiave); break;
+    case 'pagata': pagamentoAperto = null; pagata(id, chiave); break;
+    case 'paga': if (dati.ricorrenze.some(r => r.id === id && r.pagaCon)) { pagamentoAperto = id; render(); window.scrollTo?.(0, 0); } break;
+    case 'chiudi-pagamento': pagamentoAperto = null; render(); break;
+    case 'copia': copiaNegliAppunti(button.dataset.valore ?? '', button.dataset.etichetta ?? 'Il dato'); break;
+    case 'apri-qr': {
+      // Anche dalla Home: porta al modulo del nuovo impegno (in fondo ad Acqua alla gola) con il pannello aperto.
+      pannelloQr = true;
+      if (vista !== 'acqua') vai('acqua'); else render();
+      document.querySelector('#titolo-nuovo-impegno')?.scrollIntoView?.({ block: 'start' });
+      document.querySelector('#qr-testo')?.focus();
+      break;
+    }
+    case 'chiudi-qr': pannelloQr = false; render(); break;
+    case 'leggi-qr': usaQr(valoreCampo('#qr-testo')); break;
+    case 'usa-avviso': usaCodiciAvviso(); break;
+    case 'togli-pagacon': bozzaImpegno.pagaCon = null; render(); break;
+    case 'rimuovi-pagacon': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r?.pagaCon && window.confirm(`Rimuovere i dati di pagamento da «${r.titolo}»? La scadenza resta.`)) commit(d => modificaRicorrenza(d, id, { pagaCon: null }, todayIso()), { messaggio: `Dati di pagamento rimossi da ${r.titolo}.` });
+      break;
+    }
     case 'salta': salta(id, chiave); break;
     case 'correggi-saldo': confronto = null; modificaConto = true; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#saldo')?.focus(); break;
     case 'annulla-conto': modificaConto = false; contoNegativo = false; render(); break;
@@ -1146,6 +1271,10 @@ function handleInput(event) {
   else if (id === 'data') bozza.data = event.target.value || null;
   else if (id === 'nota') bozza.nota = event.target.value;
   else if (id === 'fine') bozza.fine = event.target.value;
+  else if (id === 'impegno-nome') bozzaImpegno.nome = event.target.value;
+  else if (id === 'impegno-importo') bozzaImpegno.importo = event.target.value;
+  else if (id === 'impegno-data') bozzaImpegno.data = event.target.value;
+  else if (id === 'impegno-gia') bozzaImpegno.gia = event.target.value;
 }
 
 function showUpdateReady(registration = updateRegistration) {
@@ -1179,6 +1308,7 @@ function registerServiceWorker() {
 document.addEventListener('click', handleClick);
 document.addEventListener('submit', handleSubmit);
 document.addEventListener('input', handleInput);
+document.addEventListener('change', event => { const file = event.target?.id === 'qr-foto' ? event.target.files?.[0] : null; if (file) leggiFotoQr(file); });
 backupFileInput?.addEventListener('change', () => { const file = backupFileInput.files?.[0]; if (file) restoreBackup(file); });
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();

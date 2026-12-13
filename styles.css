@@ -332,3 +332,27 @@ body { -webkit-font-smoothing: antialiased; }
 .anello span { display: grid; gap: 0; line-height: 1.05; text-align: center; }
 .anello small { font-size: .62rem; font-weight: 600; color: var(--su-hero-2); }
 .dettaglio-voci .riga-dettaglio { white-space: normal; }
+
+/* ---- QR code e pagamento (step 3) ---------------------------------------- */
+.card-testa { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.card-testa h2 { margin: 0; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; text-decoration: none; color: inherit; }
+.button.primario { color: var(--su-primario); }
+.button .icona { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.campo textarea { font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; padding: .6rem .7rem; border: 1px solid var(--bordo-campo); border-radius: 10px; background: var(--superficie); color: var(--testo); resize: vertical; width: 100%; }
+.pannello-qr { display: grid; gap: .6rem; margin: .75rem 0; padding: .9rem; border-radius: 12px; background: var(--linea-sfondo); }
+.pannello-qr h3 { margin: 0; color: inherit; font-size: 1rem; }
+.pannello-qr .button.primario { justify-self: start; }
+.avviso-manuale summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primario); font-weight: 600; }
+.dati-pagamento { display: grid; gap: .3rem; padding: .75rem .9rem; border-radius: 12px; border: 1px dashed var(--bordo-campo); }
+.dati-pagamento .riga-dettaglio { white-space: normal; overflow-wrap: anywhere; }
+.dati-pagamento .text-button { justify-self: start; }
+.avviso-doppione { margin: 0; color: var(--errore); font-weight: 600; font-size: .9rem; }
+.pagamento { border: 2px solid var(--primario); display: grid; gap: .5rem; margin-bottom: 1rem; }
+.pagamento h2 { margin: 0; }
+.dati-paga { margin: 0; display: grid; gap: .5rem; }
+.dati-paga > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "dt bt" "dd bt"; align-items: center; column-gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--linea); }
+.dati-paga dt { grid-area: dt; color: var(--testo-2); font-size: .8rem; }
+.dati-paga dd { grid-area: dd; margin: 0; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dati-paga .button { grid-area: bt; }
+.pagamento > a.button { justify-self: stretch; }
