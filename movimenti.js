@@ -807,6 +807,8 @@ function aggiungiFondoAllElenco(next, fondo) {
 }
 // Nuovo impegno: una scadenza di spesa con il suo fondo. giaAccantonatoCents registra subito quanto è già da parte.
 export function aggiungiImpegno(d, { id, titolo, importoCents, categoria, inizio, ogniMesi, giaAccantonatoCents = 0, idAccantonato }, oggi) {
+  // Una spesa una tantum nel piano ha senso solo da oggi in poi (le ricorrenti possono essere iniziate prima).
+  verifica(ogniMesi > 0 || validDate(inizio) && inizio >= oggi, 'Una spesa una tantum da pianificare deve avere una data da oggi in poi.');
   return conValidazione(d, oggi, next => {
     const fondo = nomeFondoLibero(next, titolo);
     next.ricorrenze.push({ id, tipo: 'spesa', titolo: titolo.trim(), importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [], fondo, pianoDal: oggi });
@@ -824,10 +826,19 @@ export function preparaImpegno(d, id, oggi) {
     aggiungiFondoAllElenco(next, r.fondo);
   });
 }
-// Torna una scadenza normale: il denaro nel fondo resta lì, prelevabile da Registra.
-export function togliImpegno(d, id, oggi) {
-  return conValidazione(d, oggi, next => { const r = trovaRicorrenza(next, id); verifica(r.fondo, 'Non è un impegno.'); delete r.fondo; delete r.pianoDal; });
+// Torna una scadenza normale. Con idPrelievo quanto c'è nel fondo torna nel saldo; senza, resta nel fondo
+// (visibile tra i fondi e prelevabile da Registra).
+export function togliImpegno(d, id, oggi, idPrelievo = null) {
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    verifica(r.fondo, 'Non è un impegno.');
+    const cents = saldoFondo(next.movimenti, r.fondo);
+    if (idPrelievo && cents > 0) next.movimenti.push({ id: idPrelievo, tipo: 'prelievo', importoCents: cents, categoria: r.fondo, data: oggi, nota: `Tolto dal piano: ${r.titolo}`.slice(0, 200) });
+    delete r.fondo; delete r.pianoDal;
+  });
 }
+// Quanto c'è nel fondo di un impegno (per chiedere all'utente cosa farne prima di toglierlo dal piano).
+export function fondoDi(d, id) { const r = trovaRicorrenza(d, id); return r.fondo ? saldoFondo(d.movimenti, r.fondo) : 0; }
 // Rimette nel saldo quanto resta nel fondo di un impegno concluso (o tolto dal piano).
 export function liberaFondo(d, id, oggi, idMovimento) {
   const r = trovaRicorrenza(d, id);

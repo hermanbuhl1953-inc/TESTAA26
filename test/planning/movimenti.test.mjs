@@ -12,7 +12,7 @@ import {
   movimentiDelMese, spostaMese, nomeMese, riepilogoArchivio, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza,
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
-  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo,
+  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -631,4 +631,19 @@ test('correzioni: data di una spesa saltuaria spostabile; pagamento corretto agg
   p = modificaMovimento(p, { ...pagamento, importoCents: 70000 }, oggi);
   assert.equal(p.movimenti.find(m => m.id === 'pag:fondo').importoCents, 60000);
   assert.deepEqual(fondi(p.movimenti), []);
+});
+
+test('limiti chiusi: una tantum con data passata rifiutata; togliere dal piano può rimettere il fondo nel saldo', () => {
+  assert.throws(() => aggiungiImpegno(conConto(), { id: 'x', titolo: 'Vecchia', importoCents: 1000, categoria: 'Casa', inizio: '2026-11-17', ogniMesi: 0 }, oggi), /da oggi in poi/);
+  assert.equal(aggiungiImpegno(conConto(), { id: 'x', titolo: 'Oggi', importoCents: 1000, categoria: 'Casa', inizio: oggi, ogniMesi: 0 }, oggi).ricorrenze.length, 1);
+  assert.equal(aggiungiImpegno(conConto(), impegno({ inizio: '2026-03-15' }), oggi).ricorrenze.length, 1, 'ricorrente iniziata in passato: ammessa');
+  const d = aggiungiImpegno(conConto(100000), impegno({ giaAccantonatoCents: 20000, idAccantonato: 'g' }), oggi);
+  assert.equal(fondoDi(d, 'rca'), 20000);
+  const resta = togliImpegno(d, 'rca', oggi);
+  assert.deepEqual(fondi(resta.movimenti), [{ nome: 'Assicurazione auto', cents: 20000 }]);
+  assert.equal(saldoAttuale(resta), 80000);
+  const libero = togliImpegno(d, 'rca', oggi, 'lib');
+  assert.deepEqual(fondi(libero.movimenti), []);
+  assert.equal(saldoAttuale(libero), 100000);
+  assert.equal(libero.ricorrenze[0].fondo, undefined); assert.equal(libero.ricorrenze[0].pianoDal, undefined);
 });

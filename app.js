@@ -1,5 +1,5 @@
 // Generato: modificare app-source.js, archivio.js, esempio.js, movimenti.js, planning.js, index.template.html e styles.css.
-const SHELL_ID = "cacfc6cbff72b5f8c913";
+const SHELL_ID = "006a6a5a73d462b4791b";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
@@ -1110,6 +1110,8 @@ function aggiungiFondoAllElenco(next, fondo) {
 }
 // Nuovo impegno: una scadenza di spesa con il suo fondo. giaAccantonatoCents registra subito quanto è già da parte.
 function aggiungiImpegno(d, { id, titolo, importoCents, categoria, inizio, ogniMesi, giaAccantonatoCents = 0, idAccantonato }, oggi) {
+  // Una spesa una tantum nel piano ha senso solo da oggi in poi (le ricorrenti possono essere iniziate prima).
+  verifica(ogniMesi > 0 || validDate(inizio) && inizio >= oggi, 'Una spesa una tantum da pianificare deve avere una data da oggi in poi.');
   return conValidazione(d, oggi, next => {
     const fondo = nomeFondoLibero(next, titolo);
     next.ricorrenze.push({ id, tipo: 'spesa', titolo: titolo.trim(), importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [], fondo, pianoDal: oggi });
@@ -1127,10 +1129,19 @@ function preparaImpegno(d, id, oggi) {
     aggiungiFondoAllElenco(next, r.fondo);
   });
 }
-// Torna una scadenza normale: il denaro nel fondo resta lì, prelevabile da Registra.
-function togliImpegno(d, id, oggi) {
-  return conValidazione(d, oggi, next => { const r = trovaRicorrenza(next, id); verifica(r.fondo, 'Non è un impegno.'); delete r.fondo; delete r.pianoDal; });
+// Torna una scadenza normale. Con idPrelievo quanto c'è nel fondo torna nel saldo; senza, resta nel fondo
+// (visibile tra i fondi e prelevabile da Registra).
+function togliImpegno(d, id, oggi, idPrelievo = null) {
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    verifica(r.fondo, 'Non è un impegno.');
+    const cents = saldoFondo(next.movimenti, r.fondo);
+    if (idPrelievo && cents > 0) next.movimenti.push({ id: idPrelievo, tipo: 'prelievo', importoCents: cents, categoria: r.fondo, data: oggi, nota: `Tolto dal piano: ${r.titolo}`.slice(0, 200) });
+    delete r.fondo; delete r.pianoDal;
+  });
 }
+// Quanto c'è nel fondo di un impegno (per chiedere all'utente cosa farne prima di toglierlo dal piano).
+function fondoDi(d, id) { const r = trovaRicorrenza(d, id); return r.fondo ? saldoFondo(d.movimenti, r.fondo) : 0; }
 // Rimette nel saldo quanto resta nel fondo di un impegno concluso (o tolto dal piano).
 function liberaFondo(d, id, oggi, idMovimento) {
   const r = trovaRicorrenza(d, id);
@@ -2441,7 +2452,12 @@ function handleClick(event) {
     }
     case 'togli-impegno': {
       const r = dati.ricorrenze.find(x => x.id === id);
-      if (r && window.confirm(`Togliere «${r.titolo}» dal piano? Resta una scadenza normale; il denaro nel fondo resta lì.`)) commit(d => togliImpegno(d, id, todayIso()), { messaggio: `Tolto dal piano: ${r.titolo}.` });
+      if (!r || !window.confirm(`Togliere «${r.titolo}» dal piano? Resta una scadenza normale, senza quota da accantonare.`)) break;
+      const nelFondo = fondoDi(dati, id);
+      // Con denaro nel fondo si sceglie: rimetterlo nel saldo (OK) oppure lasciarlo nel fondo (Annulla).
+      const libera = nelFondo > 0 && window.confirm(`Nel fondo ci sono ${euro(nelFondo)}. Rimetterli nel saldo? (Annulla = restano nel fondo)`);
+      const idPrelievo = libera ? nuovoId() : null;
+      commit(d => togliImpegno(d, id, todayIso(), idPrelievo), { messaggio: `Tolto dal piano: ${r.titolo}.${libera ? ` ${euro(nelFondo)} tornati nel saldo.` : nelFondo > 0 ? ` ${euro(nelFondo)} restano nel fondo.` : ''}` });
       break;
     }
     case 'ripete-impegno': if (CADENZE_IMPEGNO.some(([n]) => n === Number(mesi))) { bozzaImpegno.ripete = Number(mesi); render(); } break;

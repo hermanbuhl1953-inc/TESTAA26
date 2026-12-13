@@ -486,6 +486,28 @@ test('ritardo e avanzi in vista: ritardo dopo un mese saltato, avanzo rimesso ne
   assert.equal(modello.saldoAttuale(h.api.dati), saldo);
 });
 
+test('togli dal piano: con denaro nel fondo si sceglie se rimetterlo nel saldo', () => {
+  let risposte = [];
+  const h = harness();
+  // window.confirm risponde in ordine dalla coda `risposte`.
+  Object.defineProperty(h.risposte, 'confirm', { get: () => risposte.shift() ?? true, configurable: true });
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.node('#impegno-nome').value = 'Bollo'; h.node('#impegno-importo').value = '200'; h.node('#impegno-data').value = '2027-03-10'; h.node('#impegno-gia').value = '50';
+  h.invia('form-impegno');
+  const id = h.api.dati.ricorrenze[0].id;
+  // Prima conferma sì, seconda (rimettere nel saldo) no: il fondo resta.
+  risposte = [true, false];
+  h.click('togli-impegno', { id });
+  assert.match(h.toast(), /restano nel fondo/);
+  assert.equal(modello.saldoAttuale(h.api.dati), 95000);
+  h.click('prepara-impegno', { id });
+  risposte = [true, true];
+  h.click('togli-impegno', { id });
+  assert.match(h.toast(), /tornati nel saldo/);
+  assert.equal(modello.saldoAttuale(h.api.dati), 100000);
+});
+
 test('acqua alla gola: nome impegno con HTML escapato', () => {
   const h = harness();
   h.saldo('1000');
