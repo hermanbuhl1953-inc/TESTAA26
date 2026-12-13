@@ -7,10 +7,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import * as modello from '../../movimenti.js';
+import { MODULI, INTERFACCIA, IMPORT_LOCALE } from '../../scripts/moduli.mjs';
 
 const radice = new URL('../../', import.meta.url);
-const sorgente = (await readFile(new URL('app-source.js', radice), 'utf8'))
-  .replace(/^import \{([^}]*)\} from '\.\/movimenti\.js';/m, 'const {$1} = modello;');
+// Ogni import locale di app-source.js diventa una lettura dal modulo vero (stesso elenco della build).
+const moduli = Object.fromEntries(await Promise.all(MODULI.map(async f => [f.replace('.js', ''), await import(new URL(f, radice))])));
+const sorgente = (await readFile(new URL(INTERFACCIA, radice), 'utf8'))
+  .replace(IMPORT_LOCALE, (_, nomi, modulo) => `const {${nomi}} = moduli[${JSON.stringify(modulo)}];\n`);
 const backupV3 = JSON.parse(await readFile(new URL('test/planning/fixtures/backup-v3.json', radice), 'utf8'));
 const KEY = 'scadenzario.pwa.v5', V4 = 'scadenzario.pwa.v4', V3 = 'scadenzario.pwa.v3', V1 = 'scadenzario.pwa.v1';
 const OGGI = '2026-11-18';
@@ -32,19 +35,22 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   const erroriConsole = [];
   const risposte = { confirm: true, prompt: null, ...opzioni };
   const context = vm.createContext({
-    modello,
+    modello, moduli,
     document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} },
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
-    window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {} } },
-    navigator: opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } },
+    window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {}, search: opzioni.search ?? '' },
+      ...(opzioni.BarcodeDetector ? { BarcodeDetector: opzioni.BarcodeDetector } : {}) },
+    createImageBitmap: opzioni.createImageBitmap,
+    navigator: { ...(opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } }),
+      ...(opzioni.storage ? { storage: opzioni.storage } : {}), ...(opzioni.clipboard ? { clipboard: opzioni.clipboard } : {}), ...(opzioni.userAgent ? { userAgent: opzioni.userAgent, standalone: opzioni.standalone } : {}) },
     setTimeout() {}, clearTimeout() {}, console: { error(...a) { erroriConsole.push(a.join(' ')); }, warn() {} },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [`${OGGI}T12:00:00`])); } static now() { return 1; } }, Intl, Math, JSON,
     fetch: async () => { throw new Error('Rete disabilitata nel test'); },
-    Blob, URL: { createObjectURL(value) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
+    Blob, URLSearchParams, URL: { createObjectURL(value) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
   });
   vm.runInContext(`${codice}
-globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get bloccato() { return storageBlocked; }, bozza, render, handleClick, handleSubmit, handleInput, restoreBackup, exportBackup };`, context);
+globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get bloccato() { return archivio.bloccato; }, bozza, render, handleClick, handleSubmit, handleInput, restoreBackup, exportBackup };`, context);
   const api = context.api;
   const h = {
     api, storage, node, listeners, risposte, erroriConsole,
@@ -66,6 +72,58 @@ globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, g
 }
 const v5 = (dati, revisione = 1) => JSON.stringify({ ...dati, storageRevision: revisione });
 const file = valore => { const text = typeof valore === 'string' ? valore : JSON.stringify(valore); return { size: text.length, text: async () => text }; };
+
+test('primo avvio: benvenuto in 3 passi, dati di esempio esplorabili e rimovibili, poi i dati veri', () => {
+  const h = harness();
+  assert.match(h.testo(), /Benvenuto in Scadenzario .* Inserisci il saldo del conto .* Aggiungi scadenze e abbonamenti .* Pianifica le spese grosse .* Prova con dati di esempio Ripristina un backup/);
+  h.click('carica-esempio');
+  assert.equal(h.api.dati.esempio, true);
+  assert.match(h.toast(), /Dati di esempio caricati/);
+  for (const v of ['home', 'registra', 'acqua', 'scadenze', 'report', 'impostazioni']) {
+    h.click('vista', { vista: v });
+    assert.match(h.testo(), /Stai usando dati di esempio \. Inizia con i tuoi dati/, v);
+  }
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Saldo disponibile/);
+  assert.doesNotMatch(h.testo(), /Benvenuto|Backup:/);
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Assicurazione auto/);
+  // Con dati presenti l’esempio non si ricarica sopra.
+  h.click('carica-esempio');
+  assert.match(h.toast(), /solo quando l’app è vuota/);
+  // Uscita: conferma rifiutata → nulla cambia; confermata → app vuota e di nuovo il benvenuto.
+  h.risposte.confirm = false;
+  h.click('esci-esempio');
+  assert.equal(h.api.dati.esempio, true);
+  h.risposte.confirm = true;
+  h.click('esci-esempio');
+  assert.equal(h.api.dati.esempio, undefined); assert.equal(h.api.dati.ricorrenze.length, 0);
+  assert.match(h.testo(), /Benvenuto in Scadenzario/);
+  h.saldo('800');
+  assert.doesNotMatch(h.testo(), /Benvenuto|dati di esempio/);
+});
+
+test('scorciatoie del manifest: ?vista= apre la scheda richiesta, valori sconosciuti ignorati', async () => {
+  assert.equal(harness({}, { search: '?vista=acqua' }).api.vista, 'acqua');
+  assert.equal(harness({}, { search: '?vista=registra' }).api.vista, 'registra');
+  assert.equal(harness({}, { search: '?vista=<script>' }).api.vista, 'home');
+  const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', radice), 'utf8'));
+  for (const s of manifest.shortcuts) assert.match(s.url, /^\.\/\?vista=(acqua|registra)$/);
+  assert.ok(manifest.categories.includes('finance'));
+});
+
+test('installazione su iPhone: istruzioni solo su iOS non installato', () => {
+  const altro = harness();
+  altro.click('vista', { vista: 'impostazioni' });
+  assert.doesNotMatch(altro.testo(), /Installa su iPhone/, 'browser non iOS');
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1';
+  const ios = harness({}, { userAgent: iphone });
+  ios.click('vista', { vista: 'impostazioni' });
+  assert.match(ios.testo(), /Installa su iPhone o iPad In Safari tocca Condividi e poi Aggiungi alla schermata Home/);
+  const installata = harness({}, { userAgent: iphone, standalone: true });
+  installata.click('vista', { vista: 'impostazioni' });
+  assert.doesNotMatch(installata.testo(), /Installa su iPhone/, 'già installata');
+});
 
 test('prima apertura: Home chiede il saldo; dopo il saldo mostra disponibile e quota accantonabile', () => {
   const h = harness();
@@ -285,7 +343,8 @@ test('acqua alla gola: nuovo impegno, quota del mese, accantona e annulla, pagam
   assert.match(h.testo(), /Assicurazione auto per il 18 apr 2027 · 6 quote rimaste 100,00 €/);
   assert.match(h.testo(), /Assicurazione auto 600,00 €/);
   h.click('vista', { vista: 'home' });
-  assert.match(h.testo(), /questo mese metti da parte ancora 100,00 €/);
+  // Cambio intenzionale: la Home apre con «Da accantonare questo mese».
+  assert.match(h.testo(), /Da accantonare questo mese 100,00 €/);
   h.click('accantona-piano');
   assert.match(testoPiano(h.toast()), /Accantonati 100,00 €/);
   assert.equal(modello.saldoAttuale(h.api.dati), 290000);
@@ -357,8 +416,8 @@ test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fat
   assert.match(h.testo(), /Questo mese: solo spese fisse \(800,00 €\). Nei fondi restano 0,00 €/);
   assert.match(h.testo(), /Rimandato: questo mese solo spese fisse/);
   h.click('vista', { vista: 'home' });
-  assert.match(h.testo(), /questo mese paghi solo le spese fisse/);
-  assert.doesNotMatch(h.testo(), /metti da parte ancora/);
+  assert.match(h.testo(), /Questo mese: solo spese fisse/);
+  assert.doesNotMatch(h.testo(), /Da accantonare questo mese/);
   h.click('annulla');
   assert.equal(h.api.dati.soloSpese, undefined);
   // Di nuovo solo spese, poi «Ho cambiato idea»: toglie la scelta e accantona in un solo passo.
@@ -370,6 +429,84 @@ test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fat
   assert.match(h.testo(), /Le tue scelte Mese Scelta Versato Nei fondi Novembre 2026 Spese \+ accantonamento 100,00 € 100,00 €/);
   h.click('annulla');
   assert.deepEqual([...h.api.dati.soloSpese], ['2026-11'], 'annullare ripristina anche la scelta precedente');
+});
+
+test('Home mobile: prima «quanto accantonare», spese certe con copertura; creazione rapida da Registra nel piano', () => {
+  const h = harness();
+  h.saldo('2000');
+  assert.match(h.testo(), /Programma le spese certe .* \+ Spesa futura/);
+  h.click('nuova-spesa-futura');
+  assert.equal(h.api.vista, 'acqua');
+  // Registra: spesa una tantum futura → nel piano per impostazione predefinita.
+  h.click('vista', { vista: 'registra' });
+  assert.match(h.testo(), /Se la data è futura: metti da parte una quota ogni mese/);
+  h.click('categoria', { categoria: 'Casa' });
+  h.registra('300', { data: '2027-01-20', nota: 'Caldaia' });
+  const [caldaia] = h.api.dati.ricorrenze;
+  assert.equal(caldaia.fondo, 'Caldaia'); assert.equal(caldaia.pianoDal, OGGI);
+  assert.match(h.toast(), /Nel piano/);
+  // Spesa ogni 6 mesi con il piano disattivato → scadenza normale.
+  h.click('ripete', { mesi: '6' });
+  assert.match(h.testo(), /Metti da parte una quota ogni mese per questa spesa/);
+  h.click('nel-piano');
+  h.registra('80', { data: '2027-03-01', nota: 'Revisione' });
+  assert.equal(h.api.dati.ricorrenze[1].fondo, undefined);
+  // Mensile: niente piano (si paga col mese).
+  h.click('ripete', { mesi: '1' });
+  assert.doesNotMatch(h.testo(), /metti da parte una quota/i);
+  // Spesa quotidiana: non cambia la cifra da accantonare.
+  h.click('vista', { vista: 'home' });
+  const prima = h.testo().match(/Da accantonare questo mese ([\d.,]+ €)/)[1];
+  h.click('vista', { vista: 'registra' });
+  h.click('ripete', { mesi: '0' });
+  h.click('categoria', { categoria: 'Trasporti' });
+  h.registra('60', { nota: 'Benzina' });
+  h.click('vista', { vista: 'home' });
+  assert.equal(h.testo().match(/Da accantonare questo mese ([\d.,]+ €)/)[1], prima);
+  assert.equal(prima, '100,00 €', 'Caldaia 300 € in 3 quote (nov, dic, gen)');
+  assert.match(h.testo(), /Prossime spese certe Caldaia 20 gen 2027 0,00 € \/ 300,00 € In linea · coperta al 0% · quota 100,00 € al mese/);
+});
+
+test('ritardo e avanzi in vista: ritardo dopo un mese saltato, avanzo rimesso nel saldo con annulla', () => {
+  // Impegno nel piano da ottobre (dati salvati), a novembre nulla nel fondo: in ritardo.
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-10-01', sogliaCents: 0 }, '2026-10-01');
+  d = modello.aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Trasporti', inizio: '2027-03-15', ogniMesi: 12 }, '2026-10-01');
+  d = modello.aggiungiImpegno(d, { id: 'tari', titolo: 'TARI', importoCents: 10000, categoria: 'Casa', inizio: '2026-11-10', ogniMesi: 0, giaAccantonatoCents: 15000, idAccantonato: 'g' }, '2026-10-01');
+  d = modello.pagaScadenza(d, 'tari', '2026-11-10', OGGI, 'p');
+  const h = harness({ [KEY]: v5(d) });
+  // Ott–mar = 6 quote da 100: a novembre attesi 100, nel fondo 0.
+  assert.match(h.testo(), /In ritardo di 100,00 € rispetto a quote costanti/);
+  assert.match(h.testo(), /Assicurazione .* ! In ritardo di 100,00 € · coperta al 0%/);
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Avanzi da rimettere nel saldo TARI Pagata · avanzati nel fondo 50,00 € Rimetti nel saldo/);
+  const saldo = modello.saldoAttuale(h.api.dati);
+  h.click('libera-fondo', { id: 'tari' });
+  assert.equal(modello.saldoAttuale(h.api.dati), saldo + 5000);
+  assert.doesNotMatch(h.testo(), /Avanzi da rimettere/);
+  h.click('annulla');
+  assert.equal(modello.saldoAttuale(h.api.dati), saldo);
+});
+
+test('togli dal piano: con denaro nel fondo si sceglie se rimetterlo nel saldo', () => {
+  let risposte = [];
+  const h = harness();
+  // window.confirm risponde in ordine dalla coda `risposte`.
+  Object.defineProperty(h.risposte, 'confirm', { get: () => risposte.shift() ?? true, configurable: true });
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.node('#impegno-nome').value = 'Bollo'; h.node('#impegno-importo').value = '200'; h.node('#impegno-data').value = '2027-03-10'; h.node('#impegno-gia').value = '50';
+  h.invia('form-impegno');
+  const id = h.api.dati.ricorrenze[0].id;
+  // Prima conferma sì, seconda (rimettere nel saldo) no: il fondo resta.
+  risposte = [true, false];
+  h.click('togli-impegno', { id });
+  assert.match(h.toast(), /restano nel fondo/);
+  assert.equal(modello.saldoAttuale(h.api.dati), 95000);
+  h.click('prepara-impegno', { id });
+  risposte = [true, true];
+  h.click('togli-impegno', { id });
+  assert.match(h.toast(), /tornati nel saldo/);
+  assert.equal(modello.saldoAttuale(h.api.dati), 100000);
 });
 
 test('acqua alla gola: nome impegno con HTML escapato', () => {
@@ -396,10 +533,17 @@ test('scadenze: modifica importo, termina ed elimina con annullamento', () => {
   const [palestra, corso] = h.api.dati.ricorrenze;
   h.click('modifica-ricorrenza', { id: palestra.id });
   assert.match(h.html(), /Modifica scadenza/);
-  h.node('#importo').value = '12'; h.node('#nota').value = 'Palestra'; h.node('#fine').value = '';
+  // Il campo data è precompilato con la data della scadenza (nessun pagamento: si potrebbe spostare).
+  h.node('#importo').value = '12'; h.node('#nota').value = 'Palestra'; h.node('#fine').value = ''; h.node('#data').value = '2026-11-01';
   h.invia('form-movimento');
   assert.equal(h.api.dati.ricorrenze[0].importoCents, 1200);
   assert.equal(h.api.dati.ricorrenze[0].inizio, '2026-11-01', 'date e cadenza invariate');
+  // Spostare la data del corso (non ancora pagato) in avanti.
+  h.click('modifica-ricorrenza', { id: corso.id });
+  assert.match(h.testo(), /Puoi spostare la data finché non ci sono pagamenti/);
+  h.node('#importo').value = '50'; h.node('#nota').value = 'Corso'; h.node('#data').value = '2027-02-15';
+  h.invia('form-movimento');
+  assert.equal(h.api.dati.ricorrenze[1].inizio, '2027-02-15');
   h.click('termina-ricorrenza', { id: palestra.id });
   assert.equal(h.api.dati.ricorrenze[0].fine, OGGI);
   h.click('elimina-ricorrenza', { id: corso.id });
@@ -507,6 +651,31 @@ test('modifica ed eliminazione di un movimento con un tocco, con annullamento', 
   assert.equal(h.api.dati.movimenti[0].importoCents, 1150);
 });
 
+test('backup e archiviazione: promemoria in Home dopo 5 salvataggi, sparisce dopo l’esportazione; permanente richiesta una volta', async () => {
+  let richieste = 0;
+  const h = harness({}, { storage: { persisted: async () => false, persist: async () => { richieste += 1; return true; } } });
+  h.saldo('1000');
+  h.click('vista', { vista: 'registra' });
+  for (const importo of ['1', '2', '3']) h.registra(importo);
+  h.click('vista', { vista: 'home' });
+  assert.doesNotMatch(h.testo(), /Backup:/, '4 salvataggi: ancora nessun promemoria');
+  h.click('vista', { vista: 'registra' }); h.registra('4');
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Backup: Non hai ancora un backup dei tuoi dati\. I dati stanno solo in questo browser\. Esporta ora/);
+  h.click('esporta');
+  assert.match(h.toast(), /conservalo fuori dal telefono/);
+  assert.doesNotMatch(h.testo(), /Backup:/);
+  assert.deepEqual(JSON.parse(h.storage.get('scadenzario.pwa.ultimo-backup')), { data: OGGI, revisione: 5 });
+  await new Promise(r => setImmediate(r));
+  assert.equal(richieste, 1, 'archiviazione permanente chiesta una sola volta');
+  h.click('vista', { vista: 'impostazioni' });
+  assert.match(h.testo(), /Ultimo backup: 18 nov \(oggi\), nessuna modifica dopo\. Archiviazione permanente attiva/);
+  // La cancellazione totale dimentica anche la data dell’ultimo backup.
+  h.risposte.prompt = 'CANCELLA';
+  h.click('cancella-tutto');
+  assert.equal(h.storage.has('scadenzario.pwa.ultimo-backup'), false);
+});
+
 test('conflitto tra schede: evento storage blocca i salvataggi senza sovrascrivere', () => {
   const h = harness();
   h.saldo('1');
@@ -570,6 +739,20 @@ test('shell: build, worker e pagine pubblicano solo la PWA', async () => {
   assert.ok(JSON.parse(release).files.some(f => f.path === './movimenti.js'));
 });
 
+test('shell: index.html generato dal template, CSP con hash esatto dello script in linea, nessuna risorsa esterna', async () => {
+  const { createHash } = await import('node:crypto');
+  const [index, template] = await Promise.all(['index.html', 'index.template.html'].map(f => readFile(new URL(f, radice), 'utf8')));
+  assert.match(template, /<script src="\.\/app\.js" type="module"><\/script>/);
+  assert.ok(template.split('\n').length < 40, 'il template resta leggibile');
+  const csp = index.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1];
+  assert.ok(csp, 'CSP presente');
+  assert.ok(index.indexOf('<meta charset="utf-8">') < index.indexOf('Content-Security-Policy'), 'charset prima di tutto');
+  for (const regola of ["default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "connect-src 'self'"]) assert.ok(csp.includes(regola), regola);
+  const script = index.match(/<script type="module" data-scadenzario-runtime="[^"]+">([\s\S]*?)<\/script>/)[1];
+  assert.ok(csp.includes(`'sha256-${createHash('sha256').update(script).digest('base64')}'`), 'hash dello script in linea');
+  assert.doesNotMatch(index, /<(?:script|link)[^>]+(?:src|href)="https?:/, 'nessuna risorsa da altri domini');
+});
+
 test('bundle generato app.js: avvio senza errori in console, conversione v3 e salvataggio funzionanti', async () => {
   const bundle = await readFile(new URL('app.js', radice), 'utf8');
   const h = harness({ [V3]: JSON.stringify(backupV3) }, {}, bundle);
@@ -580,4 +763,173 @@ test('bundle generato app.js: avvio senza errori in console, conversione v3 e sa
   assert.equal(JSON.parse(h.storage.get(KEY)).movimenti.length, 6);
   h.click('vista', { vista: 'report' });
   assert.match(h.html(), /Novembre 2026/);
+});
+
+// ---- Step 3: scadenza da QR code e pagamento fuori dall'app ----------------
+const QR_PAGOPA = 'PAGOPA|002|301000000000123456|80001234568|12350';
+const conImpegnoDaQr = (opzioni = {}) => {
+  const h = harness({}, opzioni);
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.click('apri-qr');
+  h.node('#qr-testo').value = QR_PAGOPA;
+  h.click('leggi-qr');
+  return h;
+};
+const inviaImpegno = (h, nome = 'Multa', data = '2026-12-20') => {
+  h.node('#impegno-nome').value = nome; h.node('#impegno-importo').value = '123,50'; h.node('#impegno-data').value = data; h.node('#impegno-gia').value = '';
+  h.invia('form-impegno');
+};
+const attendi = () => new Promise(r => setImmediate(r));
+
+test('QR pagoPA: precompila importo e dati di pagamento, la data la mette l’utente; doppione segnalato', () => {
+  const h = harness();
+  h.saldo('1000');
+  // Dalla Home (nessun impegno): «Da QR code» porta ad Acqua alla gola con il pannello aperto.
+  assert.match(h.html(), /data-action="apri-qr"/);
+  h.click('apri-qr');
+  assert.equal(h.api.vista, 'acqua');
+  // Senza BarcodeDetector (iPhone): niente foto, istruzioni per incollare il testo.
+  assert.doesNotMatch(h.html(), /id="qr-foto"/);
+  assert.match(h.testo(), /non legge il QR da sola/);
+  h.node('#qr-testo').value = QR_PAGOPA;
+  h.click('leggi-qr');
+  assert.match(h.toast(), /controlla nome e importo e indica la scadenza/);
+  assert.doesNotMatch(h.html(), /id="qr-testo"/, 'pannello chiuso dopo la lettura');
+  assert.match(h.html(), /id="impegno-importo"[^>]*value="123,50"/);
+  assert.match(h.html(), /id="impegno-nome"[^>]*value="Avviso pagoPA"/);
+  assert.match(h.html(), /id="impegno-data"[^>]*value=""/);
+  assert.match(h.testo(), /Codice avviso 3010 0000 0000 1234 56 · Codice fiscale ente 80001234568/);
+  assert.match(h.testo(), /il QR non la contiene/);
+  assert.match(h.html(), /data-action="ripete-impegno" data-mesi="0" aria-pressed="true"/, 'avvisi: una tantum');
+  inviaImpegno(h);
+  const r = h.api.dati.ricorrenze.find(x => x.titolo === 'Multa');
+  assert.deepEqual({ ...r.pagaCon }, { canale: 'pagopa', codiceAvviso: '301000000000123456', cfEnte: '80001234568' });
+  assert.equal(r.importoCents, 12350); assert.equal(r.ogniMesi, 0); assert.equal(r.inizio, '2026-12-20');
+  assert.match(h.toast(), /Nel piano: Multa/);
+  assert.doesNotMatch(h.html(), /Codice avviso 3010/, 'bozza ripulita dopo il salvataggio');
+  // Stesso avviso letto di nuovo: avviso in pagina e conferma prima di aggiungerlo.
+  h.click('apri-qr');
+  h.node('#qr-testo').value = QR_PAGOPA;
+  h.click('leggi-qr');
+  assert.match(h.testo(), /già registrato in «Multa»/);
+  h.risposte.confirm = false;
+  inviaImpegno(h, 'Multa bis');
+  assert.equal(h.api.dati.ricorrenze.filter(x => x.pagaCon).length, 1);
+  h.click('togli-pagacon');
+  assert.doesNotMatch(h.testo(), /già registrato/);
+});
+
+test('QR non valido o codici scritti a mano: errori chiari, nessuna modifica ai dati', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.click('apri-qr');
+  const prima = h.storage.get(KEY);
+  h.node('#qr-testo').value = 'https://esempio.it/paga';
+  h.click('leggi-qr');
+  assert.match(h.node('#errore-qr').textContent, /QR non riconosciuto/);
+  h.node('#qr-testo').value = 'PAGOPA|002|301000000000123456|80001234560|100';
+  h.click('leggi-qr');
+  assert.match(h.node('#errore-qr').textContent, /Codice fiscale dell’ente non valido/);
+  h.node('#qr-avviso').value = '1234'; h.node('#qr-cf').value = '80001234568';
+  h.click('usa-avviso');
+  assert.match(h.node('#errore-qr').textContent, /18 cifre/);
+  h.node('#qr-avviso').value = '3010 0000 0000 1234 56';
+  h.click('usa-avviso');
+  assert.match(h.testo(), /Codice avviso 3010 0000 0000 1234 56/);
+  assert.equal(h.storage.get(KEY), prima, 'leggere un QR non salva nulla');
+  h.click('apri-qr'); h.click('chiudi-qr');
+  assert.doesNotMatch(h.html(), /id="qr-testo"/);
+});
+
+test('QR bonifico con testo malevolo: beneficiario sempre escapato, anche nel pannello Paga', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.click('apri-qr');
+  h.node('#qr-testo').value = 'BCD\n002\n1\nSCT\n\n<img src=x onerror=alert(1)>\nIT60X0542811101000000123456\nEUR80.00\n\n\n"><script>x</script>';
+  h.click('leggi-qr');
+  assert.doesNotMatch(h.html(), /<img src=x|<script>/);
+  assert.match(h.html(), /&lt;img src=x onerror=alert\(1\)&gt;/);
+  h.node('#impegno-nome').value = '<img src=x onerror=alert(1)>'; h.node('#impegno-importo').value = '80'; h.node('#impegno-data').value = '2027-01-10'; h.node('#impegno-gia').value = '';
+  h.invia('form-impegno');
+  const r = h.api.dati.ricorrenze.find(x => x.pagaCon?.canale === 'bonifico');
+  assert.equal(r.pagaCon.iban, 'IT60X0542811101000000123456');
+  h.click('paga', { id: r.id });
+  assert.match(h.testo(), /Bonifico/);
+  assert.doesNotMatch(h.html(), /<img src=x|<script>/);
+  assert.doesNotMatch(h.html(), /checkout\.pagopa/, 'bonifico: nessun link esterno');
+});
+
+test('Paga: dati da copiare, link ufficiale pagoPA, «Ho pagato» registra il pagamento dal fondo', async () => {
+  const copiati = [];
+  const h = conImpegnoDaQr({ clipboard: { writeText: async v => { copiati.push(v); } } });
+  inviaImpegno(h);
+  const r = h.api.dati.ricorrenze.find(x => x.titolo === 'Multa');
+  assert.match(h.html(), new RegExp(`data-action="paga" data-id="${r.id}"`));
+  h.click('vista', { vista: 'scadenze' });
+  assert.match(h.html(), /data-action="paga"/);
+  h.click('paga', { id: r.id });
+  const html = h.html(), testo = h.testo();
+  assert.match(testo, /Paga: Multa Avviso pagoPA · scadenza 20 dic/);
+  assert.match(html, /href="https:\/\/checkout\.pagopa\.it\/" target="_blank" rel="noopener noreferrer"/);
+  assert.match(testo, /L’app non esegue pagamenti/);
+  assert.match(testo, /Importo 123,50 €/);
+  h.click('copia', { valore: '301000000000123456', etichetta: 'Codice avviso' });
+  await attendi();
+  assert.deepEqual(copiati, ['301000000000123456']);
+  assert.match(h.toast(), /Codice avviso copiato/);
+  // Accantono, poi «Ho pagato»: l'importo esce dal fondo e il pannello si chiude.
+  h.click('accantona-impegno', { id: r.id });
+  h.click('paga', { id: r.id });
+  h.click('pagata', { id: r.id, chiave: '2026-12-20' });
+  assert.ok(h.api.dati.movimenti.some(m => m.serieId === r.id && m.chiave === '2026-12-20'));
+  assert.match(h.toast(), /Pagata: Multa .* dal fondo/);
+  assert.doesNotMatch(h.testo(), /Paga: Multa/);
+  // Id sconosciuto o senza dati di pagamento: nessun pannello.
+  h.click('paga', { id: 'non-esiste' });
+  assert.doesNotMatch(h.html(), /class="card pagamento"/);
+});
+
+test('Paga senza appunti disponibili: messaggio per copiare a mano; dati rimovibili da Modifica', () => {
+  const h = conImpegnoDaQr();
+  inviaImpegno(h);
+  const r = h.api.dati.ricorrenze.find(x => x.titolo === 'Multa');
+  h.click('paga', { id: r.id });
+  h.click('copia', { valore: '80001234568', etichetta: 'Codice fiscale ente' });
+  assert.match(h.toast(), /Copia non riuscita: tieni premuto/);
+  h.click('chiudi-pagamento');
+  assert.doesNotMatch(h.html(), /class="card pagamento"/);
+  h.click('modifica-ricorrenza', { id: r.id });
+  assert.match(h.testo(), /Dati per pagare: Avviso pagoPA/);
+  h.risposte.confirm = false;
+  h.click('rimuovi-pagacon', { id: r.id });
+  assert.ok(h.api.dati.ricorrenze.find(x => x.id === r.id).pagaCon);
+  h.risposte.confirm = true;
+  h.click('rimuovi-pagacon', { id: r.id });
+  assert.equal(h.api.dati.ricorrenze.find(x => x.id === r.id).pagaCon, undefined);
+  assert.match(h.toast(), /Dati di pagamento rimossi/);
+});
+
+test('foto del QR con BarcodeDetector (Android): lettura riuscita, foto senza QR, errore del browser', async () => {
+  let risultato = [{ rawValue: QR_PAGOPA }];
+  class BarcodeDetector { constructor(o) { assert.deepEqual([...o.formats], ['qr_code']); } async detect() { if (risultato === 'errore') throw new Error('x'); return risultato; } }
+  const h = harness({}, { BarcodeDetector, createImageBitmap: async () => ({ close() {} }) });
+  h.saldo('1000');
+  h.click('vista', { vista: 'acqua' });
+  h.click('apri-qr');
+  assert.match(h.html(), /id="qr-foto"[^>]*accept="image\/\*" capture="environment"/);
+  const scatta = async () => { h.listeners.document.change({ target: { id: 'qr-foto', files: [{}] } }); await attendi(); };
+  risultato = [];
+  await scatta();
+  assert.match(h.node('#errore-qr').textContent, /Nessun QR trovato/);
+  risultato = 'errore';
+  await scatta();
+  assert.match(h.node('#errore-qr').textContent, /Non riesco a leggere la foto/);
+  risultato = [{ rawValue: QR_PAGOPA }];
+  await scatta();
+  assert.match(h.html(), /id="impegno-importo"[^>]*value="123,50"/);
+  // Il change di altri input non attiva la lettura.
+  h.listeners.document.change({ target: { id: 'altro', files: [{}] } });
 });

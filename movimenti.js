@@ -2,6 +2,7 @@
 // Nessun accesso al browser. Le occorrenze delle ricorrenze sono generate dal motore collaudato di planning.js.
 // I nomi interni non devono coincidere con quelli di planning.js: il bundle concatena i due moduli.
 import { validDate, shiftMonth, migrate, occurrences, validateSeries } from './planning.js';
+import { pagaConValido } from './pagamenti.js';
 
 export const SCHEMA_MOVIMENTI = 5;
 // risparmio = versamento in un fondo di accantonamento; prelievo = ritorno dal fondo al saldo.
@@ -62,7 +63,11 @@ export function etichettaCadenza(mesi) {
   return CADENZE.find(([n]) => n === mesi)?.[1] ?? `Ogni ${mesi} mesi`;
 }
 export function validaRicorrenza(r) {
-  verifica(oggetto(r) && Object.keys(r).every(k => ['id', 'tipo', 'titolo', 'importoCents', 'categoria', 'inizio', 'ogniMesi', 'fine', 'saltate', 'importi', 'regolaMensile', 'mesiEsclusi', 'fondo'].includes(k)), 'Scadenza non valida.');
+  verifica(oggetto(r) && Object.keys(r).every(k => ['id', 'tipo', 'titolo', 'importoCents', 'categoria', 'inizio', 'ogniMesi', 'fine', 'saltate', 'importi', 'regolaMensile', 'mesiEsclusi', 'fondo', 'pianoDal', 'pagaCon'].includes(k)), 'Scadenza non valida.');
+  // pagaCon: dati per pagare fuori dall'app (avviso pagoPA o bonifico), solo per le spese.
+  verifica(r.pagaCon === undefined || r.tipo === 'spesa' && pagaConValido(r.pagaCon), 'Dati di pagamento della scadenza non validi.');
+  // pianoDal: giorno in cui la spesa è entrata nel piano di accantonamento (serve a misurare il ritardo).
+  verifica(r.pianoDal === undefined || r.fondo !== undefined && validDate(r.pianoDal), 'Data di inizio del piano non valida.');
   verifica(r.fondo === undefined || r.tipo === 'spesa' && testo(r.fondo, 40), 'Fondo dell’impegno non valido.');
   verifica(testo(r.id, 200), 'Scadenza senza identificativo.');
   verifica(TIPI_RICORRENZA.includes(r.tipo), 'Una scadenza può essere solo una spesa o un’entrata.');
@@ -109,7 +114,8 @@ function validaConto(c, oggi) {
 }
 export function validaDati(d, oggi) {
   verifica(oggetto(d) && d.schemaVersion === SCHEMA_MOVIMENTI, 'Versione dati non supportata.');
-  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese'].includes(k)), 'Campo dati non supportato.');
+  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese', 'esempio'].includes(k)), 'Campo dati non supportato.');
+  verifica(d.esempio === undefined || d.esempio === true, 'Indicatore dei dati di esempio non valido.');
   // Facoltativo: mesi (AAAA-MM) in cui si è scelto di pagare solo le spese fisse, senza accantonare.
   verifica(d.soloSpese === undefined || Array.isArray(d.soloSpese) && d.soloSpese.length <= MAX_ELEMENTI && new Set(d.soloSpese).size === d.soloSpese.length
     && d.soloSpese.every(m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && m <= oggi.slice(0, 7)), 'Elenco dei mesi «solo spese fisse» non valido.');
@@ -268,7 +274,7 @@ export function migraDati(grezzo, oggi) {
   let d;
   if (grezzo.schemaVersion === SCHEMA_MOVIMENTI) {
     d = copia({ schemaVersion: SCHEMA_MOVIMENTI, profilo: grezzo.profilo ?? null, categorie: grezzo.categorie, conto: grezzo.conto ?? null,
-      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null, ...(grezzo.soloSpese === undefined ? {} : { soloSpese: grezzo.soloSpese }) });
+      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null, ...(grezzo.soloSpese === undefined ? {} : { soloSpese: grezzo.soloSpese }), ...(grezzo.esempio === undefined ? {} : { esempio: grezzo.esempio }) });
     // Dati v5 salvati prima del confronto con la banca: l'ultimo controllo è la data del saldo.
     if (oggetto(d.conto) && d.conto.verificato === undefined) d.conto.verificato = d.conto.data;
   } else if (grezzo.schemaVersion === 4) {
@@ -319,6 +325,14 @@ export function modificaMovimento(d, m, oggi) {
     // Il collegamento alla scadenza pagata resta, salvo cambio di tipo.
     if (serieId !== undefined && m.tipo === next.movimenti[i].tipo && next.movimenti[i].serieId === undefined) Object.assign(next.movimenti[i], { serieId, chiave });
     if (next.conto && next.movimenti[i].data !== next.conto.data) next.conto.inclusi = next.conto.inclusi.filter(id => id !== m.id);
+    // Pagamento di un impegno corretto: il prelievo dal fondo segue il nuovo importo (fino a quanto c'è nel fondo).
+    const j = next.movimenti.findIndex(x => x.id === `${m.id}${SUFFISSO_FONDO}`);
+    if (j >= 0) {
+      const p = next.movimenti[j];
+      const disponibile = saldoFondo(next.movimenti, p.categoria) + p.importoCents;
+      const usa = next.movimenti[i].tipo === 'spesa' ? Math.min(disponibile, next.movimenti[i].importoCents) : 0;
+      if (usa > 0) Object.assign(p, { importoCents: usa, data: next.movimenti[i].data }); else next.movimenti.splice(j, 1);
+    }
   });
 }
 export function eliminaMovimento(d, id, oggi) {
@@ -334,8 +348,19 @@ export function eliminaMovimento(d, id, oggi) {
 export function aggiungiRicorrenza(d, r, oggi) { return conValidazione(d, oggi, next => { next.ricorrenze.push(copia(r)); }); }
 // Si modificano nome, importo, categoria e fine; per cambiare date o cadenza si termina e se ne crea una nuova.
 export function modificaRicorrenza(d, id, campi, oggi) {
-  verifica(Object.keys(campi).every(k => ['titolo', 'importoCents', 'categoria', 'fine'].includes(k)), 'Modifica scadenza non supportata.');
-  return conValidazione(d, oggi, next => { Object.assign(trovaRicorrenza(next, id), copia(campi)); });
+  verifica(Object.keys(campi).every(k => ['titolo', 'importoCents', 'categoria', 'fine', 'inizio', 'pagaCon'].includes(k)), 'Modifica scadenza non supportata.');
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    // Spostare la data è possibile solo se nessuna scadenza è stata già pagata o saltata (le chiavi dipendono dalla data).
+    if (campi.inizio !== undefined && campi.inizio !== r.inizio) {
+      verifica(!next.movimenti.some(m => m.serieId === id) && r.saltate.length === 0, 'Questa scadenza ha già pagamenti o date saltate: per cambiarle data terminala e creane una nuova.');
+      verifica(validDate(campi.inizio) && campi.inizio >= oggi, 'La nuova data deve essere da oggi in poi.');
+      if (r.fine !== null && r.fine < campi.inizio) r.fine = null;
+    }
+    const { pagaCon, ...altri } = campi;
+    Object.assign(r, copia(altri));
+    if (pagaCon === null) delete r.pagaCon; else if (pagaCon !== undefined) r.pagaCon = copia(pagaCon);
+  });
 }
 // Termina dopo oggi: le occorrenze passate restano (pagate o da confermare), le future spariscono.
 export function terminaRicorrenza(d, id, oggi) {
@@ -557,6 +582,12 @@ export function costoMensile(d, oggi) {
 // nel fondo; quando la spesa arriva si paga dal fondo e il saldo disponibile non subisce il colpo.
 export const SUFFISSO_FONDO = ':fondo';
 export const SOGLIA_SPESA_GROSSA = 10000;
+// Orizzonte di calcolo per una ricorrenza: almeno `mesi` mesi da oggi (o due cicli), e comunque fino
+// alla sua prima data. Così una spesa certa lontana (es. fra 3 anni) resta nel piano.
+export function orizzonteDi(r, oggi, mesi = 24) {
+  const base = shiftMonth(oggi, Math.max(mesi, r.ogniMesi * 2));
+  return r.inizio > base ? r.inizio : base;
+}
 export function mesiTra(meseA, meseB) {
   return (Number(meseB.slice(0, 4)) - Number(meseA.slice(0, 4))) * 12 + Number(meseB.slice(5, 7)) - Number(meseA.slice(5, 7));
 }
@@ -619,14 +650,27 @@ export function simulaImpegno(d, r, oggi, fine) {
   }
   return { eventi, cicli };
 }
+// Primo mese di quota del ciclo che termina con `chiave`: il mese dopo la scadenza precedente
+// (ricorrenti) oppure il mese in cui la spesa è entrata nel piano. null se non si può sapere.
+function meseInizioCiclo(d, r, chiave) {
+  const dal = r.pianoDal ? meseDi(r.pianoDal) : null;
+  if (r.ogniMesi > 0) {
+    const precedente = spostaMese(meseDi(chiave), -r.ogniMesi);
+    if (meseDi(r.inizio) <= precedente) { // c'è stata una scadenza precedente: il ciclo parte dal mese dopo
+      const da = spostaMese(precedente, 1);
+      return dal && dal > da ? dal : da;
+    }
+  }
+  return dal && dal <= meseDi(chiave) ? dal : null;
+}
 // Piano del mese per la vista "Acqua alla gola".
 export function pianoAccantonamenti(d, oggi) {
-  const meseOggi = meseDi(oggi), orizzonte = shiftMonth(oggi, 24);
+  const meseOggi = meseDi(oggi);
   const impegni = [];
   let quotaMeseCents = 0, versatoMeseCents = 0, daVersareCents = 0, regimeCents = 0;
   const soloSpese = meseSoloSpese(d, meseOggi);
   for (const r of d.ricorrenze.filter(x => x.fondo)) {
-    const { cicli } = simulaImpegno(d, r, oggi, orizzonte);
+    const { cicli } = simulaImpegno(d, r, oggi, orizzonteDi(r, oggi));
     const fondoCents = saldoFondo(d.movimenti, r.fondo);
     const versato = versatoNelMese(d.movimenti, r.fondo, meseOggi);
     const ciclo = cicli[0] ?? null;
@@ -635,6 +679,18 @@ export function pianoAccantonamenti(d, oggi) {
     const voce = { ricorrenza: r, fondoCents, versatoMeseCents: versato, prossima: ciclo?.chiave ?? null, importoCents: ciclo?.importoCents ?? r.importoCents,
       mesi: ciclo?.mesi ?? null, quotaCents: ciclo?.quotaCents ?? 0, quotaMeseCents: ciclo?.quotaOraCents ?? 0, daVersareCents: ciclo?.daVersareOraCents ?? 0 };
     voce.mancanoCents = ciclo ? Math.max(0, voce.importoCents - fondoCents) : 0;
+    voce.coperturaPercento = ciclo ? Math.min(100, Math.floor(fondoCents / Math.max(1, voce.importoCents) * 100)) : null;
+    // Ritardo rispetto a un piano a quote costanti iniziato con il ciclo: atteso = importo × mesi passati / mesi del ciclo.
+    const inizioCiclo = ciclo ? meseInizioCiclo(d, r, ciclo.chiave) : null;
+    if (inizioCiclo && ciclo.chiave >= oggi) {
+      const totali = mesiTra(inizioCiclo, meseDi(ciclo.chiave)) + 1, passati = Math.min(totali, Math.max(0, mesiTra(inizioCiclo, meseOggi)));
+      voce.attesoCents = Math.floor(voce.importoCents * passati / totali);
+      voce.ritardoCents = Math.max(0, voce.attesoCents - fondoCents);
+    } else if (ciclo && ciclo.chiave < oggi) {
+      voce.attesoCents = voce.importoCents; voce.ritardoCents = voce.mancanoCents;
+    } else { voce.attesoCents = null; voce.ritardoCents = null; }
+    // Impegno concluso (una tantum pagata) con denaro rimasto nel fondo: da restituire al saldo.
+    voce.avanzoCents = ciclo ? 0 : fondoCents;
     voce.stato = !ciclo ? 'concluso' : voce.mancanoCents === 0 ? 'coperto' : ciclo.chiave < oggi || mesiTra(meseOggi, meseDi(ciclo.chiave)) <= 1 ? 'urgente'
       : soloSpese ? 'rimandato' : voce.daVersareCents === 0 ? 'in-linea' : 'da-versare';
     impegni.push(voce);
@@ -700,7 +756,7 @@ export function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
   const accantonamenti = [];
   for (const r of d.ricorrenze.filter(x => x.fondo)) {
     // Orizzonte lungo: la scadenza che la quota del mese prepara può cadere molto dopo il mese scelto.
-    const { eventi, cicli } = simulaImpegno(d, r, oggi, shiftMonth(fine, 24));
+    const { eventi, cicli } = simulaImpegno(d, r, oggi, orizzonteDi(r, fine));
     // Parte di un impegno in scadenza nel mese che il fondo non copre: è una spesa del mese.
     for (const e of eventi) {
       if (e.quota || e.cents >= 0 || meseDi(e.data) !== mese) continue;
@@ -755,10 +811,12 @@ function aggiungiFondoAllElenco(next, fondo) {
   if (!next.categorie.risparmio.some(n => stessoNome(n, fondo)) && next.categorie.risparmio.length < MAX_CATEGORIE) next.categorie.risparmio.push(fondo);
 }
 // Nuovo impegno: una scadenza di spesa con il suo fondo. giaAccantonatoCents registra subito quanto è già da parte.
-export function aggiungiImpegno(d, { id, titolo, importoCents, categoria, inizio, ogniMesi, giaAccantonatoCents = 0, idAccantonato }, oggi) {
+export function aggiungiImpegno(d, { id, titolo, importoCents, categoria, inizio, ogniMesi, giaAccantonatoCents = 0, idAccantonato, pagaCon }, oggi) {
+  // Una spesa una tantum nel piano ha senso solo da oggi in poi (le ricorrenti possono essere iniziate prima).
+  verifica(ogniMesi > 0 || validDate(inizio) && inizio >= oggi, 'Una spesa una tantum da pianificare deve avere una data da oggi in poi.');
   return conValidazione(d, oggi, next => {
     const fondo = nomeFondoLibero(next, titolo);
-    next.ricorrenze.push({ id, tipo: 'spesa', titolo: titolo.trim(), importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [], fondo });
+    next.ricorrenze.push({ id, tipo: 'spesa', titolo: titolo.trim(), importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [], fondo, pianoDal: oggi, ...(pagaCon ? { pagaCon: copia(pagaCon) } : {}) });
     aggiungiFondoAllElenco(next, fondo);
     if (giaAccantonatoCents > 0) next.movimenti.push({ id: idAccantonato, tipo: 'risparmio', importoCents: giaAccantonatoCents, categoria: fondo, data: oggi, nota: `Già da parte per ${titolo.trim()}`.slice(0, 200) });
   });
@@ -769,12 +827,32 @@ export function preparaImpegno(d, id, oggi) {
     const r = trovaRicorrenza(next, id);
     verifica(r.tipo === 'spesa' && !r.fondo, 'Solo una scadenza di spesa non ancora preparata può diventare un impegno.');
     r.fondo = nomeFondoLibero(next, r.titolo);
+    r.pianoDal = oggi;
     aggiungiFondoAllElenco(next, r.fondo);
   });
 }
-// Torna una scadenza normale: il denaro nel fondo resta lì, prelevabile da Registra.
-export function togliImpegno(d, id, oggi) {
-  return conValidazione(d, oggi, next => { const r = trovaRicorrenza(next, id); verifica(r.fondo, 'Non è un impegno.'); delete r.fondo; });
+// Torna una scadenza normale. Con idPrelievo quanto c'è nel fondo torna nel saldo; senza, resta nel fondo
+// (visibile tra i fondi e prelevabile da Registra).
+export function togliImpegno(d, id, oggi, idPrelievo = null) {
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    verifica(r.fondo, 'Non è un impegno.');
+    const cents = saldoFondo(next.movimenti, r.fondo);
+    if (idPrelievo && cents > 0) next.movimenti.push({ id: idPrelievo, tipo: 'prelievo', importoCents: cents, categoria: r.fondo, data: oggi, nota: `Tolto dal piano: ${r.titolo}`.slice(0, 200) });
+    delete r.fondo; delete r.pianoDal;
+  });
+}
+// Quanto c'è nel fondo di un impegno (per chiedere all'utente cosa farne prima di toglierlo dal piano).
+export function fondoDi(d, id) { const r = trovaRicorrenza(d, id); return r.fondo ? saldoFondo(d.movimenti, r.fondo) : 0; }
+// Rimette nel saldo quanto resta nel fondo di un impegno concluso (o tolto dal piano).
+export function liberaFondo(d, id, oggi, idMovimento) {
+  const r = trovaRicorrenza(d, id);
+  verifica(r.fondo, 'Non è un impegno.');
+  const cents = saldoFondo(d.movimenti, r.fondo);
+  verifica(cents > 0, 'Nel fondo non c’è niente da rimettere nel saldo.');
+  return conValidazione(d, oggi, next => {
+    next.movimenti.push({ id: idMovimento, tipo: 'prelievo', importoCents: cents, categoria: r.fondo, data: oggi, nota: `Avanzo di ${r.titolo}`.slice(0, 200) });
+  });
 }
 // Accantona in un tocco le quote ancora da versare questo mese (tutte, o solo un impegno).
 export function accantonaQuote(d, oggi, prefissoId, soloId = null) {
@@ -828,9 +906,15 @@ export function pagaScadenza(d, id, chiave, oggi, idMovimento) {
   });
 }
 
+// Scadenza già registrata con lo stesso avviso pagoPA (o stesso IBAN e causale): evita i doppioni da QR.
+export function scadenzaConStessoPagamento(d, pagaCon) {
+  return d.ricorrenze.find(r => r.pagaCon && r.pagaCon.canale === pagaCon.canale && (pagaCon.canale === 'pagopa'
+    ? r.pagaCon.codiceAvviso === pagaCon.codiceAvviso
+    : r.pagaCon.iban === pagaCon.iban && (r.pagaCon.causale ?? '') === (pagaCon.causale ?? '') && (pagaCon.causale ?? '') !== '')) ?? null;
+}
 // Prossima scadenza da pagare (né saltata né già pagata) da oggi in poi.
 export function prossimaData(d, r, oggi) {
-  const fine = r.fine ?? shiftMonth(oggi, Math.max(12, r.ogniMesi * 2));
+  const fine = r.fine ?? orizzonteDi(r, oggi, 12);
   const pagate = new Set(d.movimenti.filter(m => m.serieId === r.id).map(m => m.chiave));
   return dateRicorrenza(r, oggi, fine).find(k => !r.saltate.includes(k) && !pagate.has(k)) ?? null;
 }

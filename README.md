@@ -1,27 +1,78 @@
 # Scadenzario
 
-PWA per tenere sotto controllo saldo del conto, scadenze, abbonamenti, uscite ed entrate, e per capire quanto si può accantonare. Funziona offline e salva i dati solo nel browser (localStorage). HTML, CSS e JavaScript vanilla, nessuna dipendenza.
+App mobile (PWA installabile) che risponde a una domanda: **quanto devo mettere da parte questo mese per avere i soldi pronti alle spese certe?** Inserisci una volta le spese future sicure, ripetitive (assicurazione, bollo, abbonamenti annuali) o una tantum (TARI, caldaia, tasse), e l'app calcola la quota di ogni mese, la registra con un tocco e ti dice se sei in linea o in ritardo. Tiene anche il saldo vero del conto e le scadenze in arrivo.
 
-## Avvio
+**Regola del prodotto:** le spese di tutti i giorni (benzina, spesa, svago) **non entrano mai** nella cifra da accantonare. Pesano solo sul saldo reale.
+
+Funziona offline e tiene i dati solo sul dispositivo. HTML, CSS e JavaScript vanilla: nessuna dipendenza, nessun server applicativo, nessun tracciamento.
+
+## Avvio rapido
+
+Requisiti: Node.js 20 o successivo (solo per build, test e server locale).
 
 ```bash
-npm run build   # rigenera app.js, runtime, index.html e service-worker.js
-npm start       # http://127.0.0.1:4173
-npm test        # test di modello, migrazione, interfaccia e service worker
+npm run verify   # build + controllo sintassi + tutti i test
+npm start        # http://127.0.0.1:4173
 ```
 
-Il service worker si attiva solo in HTTPS o su localhost.
+Il service worker (offline e installazione) si attiva solo in HTTPS o su localhost. Dopo un aggiornamento l'app mostra «Aggiorna ora».
 
-## Viste
+## Comandi
 
-- **Home**: saldo disponibile; quanto puoi accantonare senza scendere sotto la soglia minima; saldo previsto e punto più basso; totale nei fondi. Sotto, le scadenze programmate (per default 3 mesi; 1, 3, 6 o 12 mesi) con **Pagata/Incassata** e **Salta**. Le scadute non confermate stanno in "Da confermare".
-- **Registra**: spesa, entrata o accantonamento (anche le entrate possono ripetersi: pulsante «+ Nuova entrata ricorrente» in Home e Scadenze) (versa o preleva da un fondo). Si ripete: mai, ogni 1, 2, 3, 6 o 12 mesi. Con una data futura e "Mai" diventa una scadenza programmata. Invio con Enter. Sotto, gli ultimi 10 movimenti del mese: tocca per modificare, × per eliminare (con Annulla).
-- **Acqua alla gola**: le spese grosse che sai che arriveranno (assicurazioni, tasse, bollo…). Per ognuna: importo, data, ogni quanto si ripete, quanto hai già da parte. L'app calcola la **quota del mese** per arrivarci coperto, la registra con un tocco («Accantona X € ora») nel fondo dell'impegno, segnala gli impegni urgenti, mostra i **mesi pesanti** dei prossimi 12 mesi, verifica che il piano a regime stia nel margine tra entrate e uscite ricorrenti e propone le scadenze grosse o rare non ancora pianificate («Metti nel piano»).
+| Comando | Cosa fa |
+|---|---|
+| `npm run build` | Genera `index.html`, `app.js`, `assets/shell/runtime-*.js`, `assets/shell/release.json` e `service-worker.js`. Va eseguito dopo ogni modifica ai sorgenti. |
+| `npm run check` | Controlla la sintassi di tutti i file JavaScript (escluso `_archivio/`). |
+| `npm test` | Test di modello, archivio locale, interfaccia, migrazioni, service worker e build (Node test runner). |
+| `npm run verify` | Le tre cose sopra in ordine: è il controllo da fare prima di ogni commit. |
+| `npm start` | Server statico locale: serve solo i file pubblici, mai sorgenti o cartelle nascoste. |
+| `npm run build:pages` | Crea `site/` per GitHub Pages. |
+
+La CI (`.github/workflows/pages.yml`) esegue controllo e test su ogni pull request e su `main`; pubblica su GitHub Pages solo da `main` e solo se la variabile `PUBLISH_GITHUB_PAGES` vale `true`.
+
+## Architettura
+
+```
+Sorgenti (si modificano)                 Generati da npm run build (non modificare)
+─────────────────────────                 ─────────────────────────────────────────
+planning.js     motore ricorrenze, v1–v3  ┐
+qr.js           lettura QR pagoPA / SEPA   │
+pagamenti.js    dati di pagamento          │
+movimenti.js    modello puro v5            │  app.js  e  assets/shell/runtime-<hash>.js
+archivio.js     salvataggio locale         ├─▶ (bundle unico, stesso contenuto)
+esempio.js      dati di prova              │
+app-source.js   interfaccia                ┘
+styles.css                                 ─▶ index.html: CSS e bundle in linea + CSP con hash
+index.template.html                        ─▶
+scripts/service-worker.template.js        ─▶ service-worker.js con l'elenco sigillato dei file (sha256)
+```
+
+- **`movimenti.js`**: tutto il dominio (conto, movimenti, ricorrenze, fondi, proiezione, piano «Acqua alla gola», report, validazione, migrazioni). Funzioni pure: ricevono i dati e restituiscono una copia nuova validata.
+- **`scripts/moduli.mjs`**: elenco unico, in ordine, dei moduli inclusi nel bundle; lo usano sia la build sia i test.
+- **`qr.js`**: legge il testo di un QR code (avviso pagoPA, bonifico SEPA/EPC) e controlla codice avviso, codice fiscale dell'ente e IBAN. Non usa la rete.
+- **`pagamenti.js`**: valida i dati di pagamento salvati su una scadenza (`pagaCon`) e prepara le istruzioni per pagare fuori dall'app.
+- **`archivio.js`**: unico punto che legge e scrive `localStorage`. Scrive solo dentro un Web Lock esclusivo e solo se nessun'altra scheda ha salvato nel frattempo; tiene la revisione e il promemoria del backup.
+- **`app-source.js`**: viste (Home, Registra, Acqua alla gola, Scadenze, Report, Impostazioni), eventi e service worker. Ogni modifica passa da `commit()`: calcola i dati nuovi, li valida, li salva; se qualcosa fallisce non cambia nulla, né in memoria né nel browser.
+- **Service worker**: installa una release solo se tutti i file corrispondono agli hash; non aggiorna mai la cache file per file; il passaggio alla nuova versione avviene con il consenso dell'utente.
+- `planning.js`, `movimenti.js` e `styles.css` sono pubblicati anche come file separati e `app.js` resta disponibile per compatibilità con installazioni di versioni molto vecchie.
+
+## Funzioni
+
+- **Home**: in alto **quanto accantonare questo mese** (con «Accantona ora»), l'eventuale ritardo complessivo e le prossime 3 spese certe con barra di copertura e stato (✓ coperta, in linea, ! in ritardo); senza spese pianificate, l'invito «+ Spesa futura». Sotto, il saldo disponibile; quanto puoi accantonare senza scendere sotto la soglia minima; saldo previsto e punto più basso; totale nei fondi. Sotto, le scadenze programmate (per default 3 mesi; 1, 3, 6 o 12 mesi) con **Pagata/Incassata** e **Salta**. Le scadute non confermate stanno in "Da confermare".
+- **Registra**: spesa, entrata o accantonamento (anche le entrate possono ripetersi: pulsante «+ Nuova entrata ricorrente» in Home e Scadenze) (versa o preleva da un fondo). Si ripete: mai, ogni 1, 2, 3, 6 o 12 mesi. Con una data futura e "Mai" diventa una scadenza programmata. Una spesa futura o che si ripete ogni 2 mesi o più entra **nel piano di accantonamento** (opzione attiva per impostazione predefinita, disattivabile); le mensili (affitto, bollette) no, si pagano col mese. Invio con Enter. Sotto, gli ultimi 10 movimenti del mese: tocca per modificare, × per eliminare (con Annulla).
+- **Acqua alla gola**: le spese grosse che sai che arriveranno (assicurazioni, tasse, bollo…). Per ognuna: importo, data, ogni quanto si ripete, quanto hai già da parte. L'app calcola la **quota del mese** per arrivarci coperto, la registra con un tocco («Accantona X € ora») nel fondo dell'impegno, segnala gli impegni urgenti, mostra i **mesi pesanti** dei prossimi 12 mesi, propone le scadenze grosse o rare non ancora pianificate («Metti nel piano»). Ogni impegno si può modificare (anche la data, finché non è pagato); l'avanzo di una spesa una tantum pagata si rimette nel saldo con «Rimetti nel saldo». «Togli dal piano» chiede cosa fare del denaro nel fondo: rimetterlo nel saldo o lasciarlo nel fondo. Una spesa una tantum si pianifica solo con data da oggi in poi.
 - **Scadenze**: abbonamenti e ricorrenze attive con prossima data e costo medio mensile; modifica (nome, importo, categoria, fine), termina, elimina.
 - **Report**: mese con frecce. Entrate, Spese e **Saldo del mese** (entrate + prelievi − spese − accantonamenti). Spese per categoria, grafico SVG di 6 mesi, movimenti filtrabili.
-- **Impostazioni** (icona ⚙): saldo e soglia, nome profilo, categorie e fondi, backup JSON, cancellazione con doppia conferma.
+- **Impostazioni** (icona ⚙): saldo e soglia, nome profilo, categorie e fondi, backup JSON con data dell'ultimo backup, istruzioni di installazione (anche iPhone), cancellazione con doppia conferma.
+- **Da QR code** (Home e «Nuovo impegno» in Acqua alla gola): legge un avviso pagoPA (bollette, tasse, multe) o un QR per bonifico SEPA e precompila nome, importo e dati di pagamento; la data di scadenza la inserisce l'utente, perché il QR pagoPA non la contiene. Se lo stesso avviso è già registrato, l'app lo segnala e chiede conferma. Senza QR si possono scrivere codice avviso e codice fiscale dell'ente.
+- **Paga**: sulle scadenze con dati di pagamento (Home, Acqua alla gola, Scadenze) apre un pannello con i codici da copiare con un tocco, il link al sito ufficiale pagoPA e «Ho pagato: segna Pagata». I dati si vedono e si rimuovono anche da «Modifica».
+- **Grafica**: icone nella barra in basso, card principale in evidenza con la quota del mese e un anello che mostra quanto è già messo da parte, badge di stato (coperta, in linea, in ritardo). Layout pensato per schermi da 360 px in su, con tema chiaro e scuro.
+- **Primo avvio**: benvenuto in 3 passi con il saldo del conto, «Prova con dati di esempio» (rimovibili con «Inizia con i tuoi dati») e «Ripristina un backup».
 
-## Regole del saldo
+### Regole del saldo e del piano
+
+- **Cosa conta per l'accantonamento**: solo le spese certe pianificate (impegni con fondo). Le spese correnti registrate senza scadenza non cambiano né la quota né le «spese del mese» programmate. Le spese certe molto lontane (anche oltre 2 anni) restano nel piano con la loro quota.
+- **Copertura e ritardo**: copertura = quanto c'è nel fondo ÷ importo. Ritardo = quanto avresti dovuto avere a quote costanti (dal mese dopo la scadenza precedente, o dal mese in cui la spesa è entrata nel piano) meno quanto hai davvero. Le quote dei mesi successivi lo recuperano automaticamente.
 
 - Il saldo inserito vale a fine giornata. I movimenti già registrati quel giorno sono considerati inclusi; quelli successivi lo aggiornano.
 - Una scadenza cambia il saldo solo quando la confermi con Pagata. Il pagamento è collegato alla scadenza e si può correggere (importo e data) toccandolo.
@@ -33,28 +84,40 @@ Il service worker si attiva solo in HTTPS o su localhost.
 - **Scelta del mese**: nel mese corrente scegli «Spese + accantonamento» (accantona le quote) oppure «Solo spese fisse». Con «solo spese» questo mese non si accantona nulla, quanto già nei fondi resta e le quote si ridistribuiscono sui mesi rimasti (l'app mostra prima di quanto salgono); la scelta si annulla o si cambia («Ho cambiato idea»). Se un impegno scade proprio nel mese saltato, la parte non coperta dal fondo diventa spesa del mese. La tabella «Le tue scelte» riporta, mese per mese, la scelta, il versato e il totale nei fondi. Dato salvato: campo facoltativo `soloSpese` (mesi AAAA-MM), incluso nel backup.
 - **Confronta con la banca** (Home): inserisci il saldo *disponibile* della banca. Se non coincide, l'app mostra la differenza e le scadenze ancora da confermare, poi puoi registrare la differenza come «Non registrato» (visibile nel Report) oppure ripartire da un nuovo saldo. Dopo 7 giorni senza controllo compare un promemoria.
 
-## File
+## QR code e pagamenti
 
-| File | Ruolo |
-|---|---|
-| `movimenti.js` | Modello puro v5: conto, movimenti, ricorrenze, fondi, quadro del saldo, migrazione, report. |
-| `planning.js` | Motore delle ricorrenze (fine mese, bisestili, regole) e validatore dei dati v1–v3. |
-| `app-source.js` | Interfaccia e salvataggio. Da qui si modifica l'app. |
-| `index.html`, `styles.css` | Shell e stile (tema chiaro e scuro dal sistema). |
-| `scripts/build-shell.mjs` | Genera `app.js`, `assets/shell/runtime-*.js`, `index.html` autosufficiente e `service-worker.js` con gli hash della release. |
-| `scripts/service-worker.template.js` | Sorgente del worker: cache sigillata `scadenzario-shell-v17`. |
-| `scripts/build-pages.mjs` | Crea `site/` per GitHub Pages. |
+**Cosa fa oggi l'app (senza servizi esterni)**
+- Legge il **testo** di due formati: avviso pagoPA `PAGOPA|002|<codice avviso 18 cifre>|<CF ente 11 cifre>|<importo in centesimi>` e QR bancario EPC (`BCD`, bonifico SEPA). Controlla codice avviso, codice fiscale dell'ente (cifra di controllo) e IBAN (mod 97). Tutto in `qr.js`, senza rete.
+- **Lettura dalla foto**: dove il browser offre `BarcodeDetector` (Chrome su Android) compare «Fotografa il QR dell'avviso». Su iPhone/Safari l'API non esiste: si inquadra il QR con la fotocamera, si copia il testo e lo si incolla, oppure si scrivono i codici a mano. Per leggere il QR anche su iPhone servirebbe una libreria di decodifica (ad esempio ZXing o jsQR) copiata nel progetto: è una nuova dipendenza, quindi non è inclusa.
+- **Pagamento fuori dall'app**: l'app non esegue pagamenti, non tocca denaro e non chiede credenziali. Mostra i dati da copiare, apre `https://checkout.pagopa.it/` (o rimanda all'app della banca per il bonifico) e dopo il pagamento si conferma con «Ho pagato». Se la scadenza è nel piano, l'importo esce prima dal fondo.
 
-`app.js`, `service-worker.js` e lo script incorporato in `index.html` sono generati: non modificarli a mano.
+**Cosa richiederebbe un pagamento dentro l'app**
+- Un contratto con un prestatore di servizi di pagamento (PSP) aderente a pagoPA o un'integrazione PISP (PSD2), con requisiti di autorizzazione, antiriciclaggio e sicurezza (SCA), più un backend. Il punto di estensione è `istruzioniPagamento` in `pagamenti.js`, che oggi restituisce solo canali esterni.
 
-## Dati
+## Dati, privacy e sicurezza
 
-- Chiave `scadenzario.pwa.v5`: `{ schemaVersion: 5, profilo, categorie {spesa, entrata, risparmio}, conto, movimenti[], ricorrenze[], archivioV3 }`.
-- Conto: `{ saldoCents, data, sogliaCents, inclusi[], verificato }`. Movimento: `{ id, tipo: spesa|entrata|risparmio|prelievo, importoCents, categoria, data, nota?, serieId?, chiave? }`. Ricorrenza: `{ id, tipo: spesa|entrata, titolo, importoCents, categoria, inizio, ogniMesi, fine, saltate[] }`. Importi in centesimi interi.
-- **Migrazione**: al primo avvio vengono convertiti i dati `v4`, `v3` o `v1`. Dal vecchio Scadenzario tornano attivi pagamenti effettivi, scadenze, entrate previste, saldo e riserva (che diventa la soglia). Restano solo nell'archivio originale `archivioV3`, incluso nel backup: serie archiviate, promemoria senza importo e date spostate a mano. Le chiavi vecchie non vengono toccate.
-- Il ripristino accetta backup v1–v5, li valida e chiede conferma prima di sostituire i dati.
-- Protezioni: `escapeHtml` su ogni valore mostrato, Web Lock per le scritture, blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce.
+- I dati stanno solo nel browser (chiave `scadenzario.pwa.v5`), nessuna richiesta di rete con dati dell'utente. Dopo il primo salvataggio l'app chiede al browser l'**archiviazione permanente**.
+- **Backup**: esportazione JSON completa; il ripristino accetta backup v1–v5, li valida (limite 5 MB), rifiuta file non riconosciuti o malevoli e chiede conferma mostrando cosa contengono. In Home compare un **promemoria** se non c'è un backup recente delle ultime modifiche (dopo 5 salvataggi, poi ogni 14 giorni).
+- **Migrazione**: al primo avvio vengono convertiti i dati `v4`, `v3` o `v1`; le chiavi vecchie restano intatte per il rollback finché non si cancella tutto.
+- Formato: `{ schemaVersion: 5, profilo, categorie, conto, movimenti[], ricorrenze[], archivioV3, soloSpese?, esempio? }`. Importi sempre in centesimi interi. Una ricorrenza di spesa può avere il campo facoltativo `pagaCon` (`{canale:'pagopa', codiceAvviso, cfEnte}` oppure `{canale:'bonifico', iban, beneficiario, causale?}`): sono solo dati per pagare, mai credenziali.
+- Protezioni: `escapeHtml` su ogni valore mostrato (anche il testo letto dai QR), Content Security Policy (solo lo script della build, nessuna risorsa esterna, niente form verso l'esterno), blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce (es. memoria piena).
+
+## Pubblicazione negli store
+
+L'app è già installabile da browser (Android: «Installa app»; iPhone: Condividi → «Aggiungi alla schermata Home», le istruzioni sono in Impostazioni). Il manifest ha nome, icone, categoria finanza, orientamento verticale e scorciatoie («Accantona», «Registra»). Per vendere negli store senza riscrivere nulla:
+
+- **Google Play**: pacchetto TWA (Trusted Web Activity) generato con Bubblewrap o PWABuilder dall'URL pubblicato in HTTPS; serve un account Google Play Console e il file `.well-known/assetlinks.json` sul dominio.
+- **App Store**: involucro nativo (PWABuilder o Capacitor) con WebView; serve un account Apple Developer. Apple chiede funzioni che giustifichino l'app: offline, dati locali e backup sono già presenti.
+- **Pagamenti e store**: l'app non vende né incassa nulla al suo interno e non esegue pagamenti (apre il sito ufficiale pagoPA o rimanda all'app della banca), quindi non rientra nelle regole sui pagamenti in-app né richiede licenze finanziarie. Nella scheda dello store va descritta come «promemoria e pianificazione», non come app di pagamento. La foto del QR usa il selettore di file del sistema: non serve il permesso della fotocamera.
+- **QR su iPhone dentro l'involucro nativo**: con Capacitor si può aggiungere un plugin di scansione nativo per avere la fotocamera anche su iOS; il formato letto resta quello di `qr.js`.
+- Prima della pubblicazione servono: dominio HTTPS definitivo, informativa privacy (i dati restano sul dispositivo, nessuna raccolta), icone «maskable» e screenshot per le schede degli store.
+
+## Rilascio
+
+1. `npm run verify` deve essere verde.
+2. Commit dei sorgenti **e** dei file generati (il sito è statico e viene servito così com'è).
+3. Merge su `main`: la CI ripete i test e pubblica.
 
 ## Archivio
 
-Il codice tolto con la semplificazione (bonus e radar, monitoraggio fonti con OpenAI, Flutter, vecchia interfaccia e i suoi test) è in [`_archivio/`](_archivio/README.md).
+`_archivio/` contiene il codice tolto con la semplificazione (bonus e radar con OpenAI, Flutter, vecchia interfaccia, documenti). Non fa parte del prodotto: non entra nella build, nel sito, nei controlli né nei test. Dettagli in [`_archivio/README.md`](_archivio/README.md).

@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -13,7 +14,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -28,6 +29,9 @@ jobs:
         with:
           node-version: 24
 
+      - name: Controlla la sintassi
+        run: npm run check
+
       - name: Esegue i test
         run: npm test
 
@@ -36,15 +40,15 @@ jobs:
 
       - name: Configura GitHub Pages
         uses: actions/configure-pages@v5
-        if: ${{ vars.PUBLISH_GITHUB_PAGES == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && vars.PUBLISH_GITHUB_PAGES == 'true' }}
 
       - name: Carica il sito
         uses: actions/upload-pages-artifact@v3
-        if: ${{ vars.PUBLISH_GITHUB_PAGES == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && vars.PUBLISH_GITHUB_PAGES == 'true' }}
         with:
           path: site
 
       - name: Pubblica su GitHub Pages
         uses: actions/deploy-pages@v4
-        if: ${{ vars.PUBLISH_GITHUB_PAGES == 'true' }}
+        if: ${{ github.event_name != 'pull_request' && vars.PUBLISH_GITHUB_PAGES == 'true' }}
         id: deployment

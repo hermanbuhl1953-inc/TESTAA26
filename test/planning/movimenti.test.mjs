@@ -5,13 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { migrate } from '../../planning.js';
+import { datiEsempio } from '../../esempio.js';
 import {
   SCHEMA_MOVIMENTI, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento,
   aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, riepilogoMese, andamentoMesi,
   movimentiDelMese, spostaMese, nomeMese, riepilogoArchivio, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza,
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
-  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano,
+  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -201,8 +202,11 @@ test('ricorrenze: modifica, termine, eliminazione, costo mensile e prossima data
   assert.equal(prossimaData(d, d.ricorrenze[0], oggi), '2026-11-20');
   d = modificaRicorrenza(d, 'netflix', { importoCents: 1599 }, oggi);
   assert.equal(d.ricorrenze[0].importoCents, 1599);
-  assert.throws(() => modificaRicorrenza(d, 'netflix', { inizio: '2026-01-01' }, oggi), /non supportata/);
+  // Cambio intenzionale: la data si può spostare (solo in avanti da oggi e senza pagamenti né date saltate).
+  assert.throws(() => modificaRicorrenza(d, 'netflix', { inizio: '2026-01-01' }, oggi), /da oggi in poi/);
+  assert.throws(() => modificaRicorrenza(d, 'netflix', { tipo: 'entrata' }, oggi), /non supportata/);
   d = aggiungiMovimento(d, pagamentoDaScadenza(d, 'netflix', '2026-11-20', oggi, 'p'), oggi);
+  assert.throws(() => modificaRicorrenza(d, 'netflix', { inizio: '2026-12-01' }, oggi), /già pagamenti/);
   assert.throws(() => eliminaRicorrenza(d, 'netflix', oggi), /terminala/);
   assert.equal(prossimaData(d, d.ricorrenze[0], oggi), '2026-12-20', 'la rata già pagata viene saltata');
   d = terminaRicorrenza(d, 'netflix', oggi);
@@ -536,4 +540,110 @@ test('scelta del mese: spese + accantonamento oppure solo spese fisse, fondo con
   assert.throws(() => validaDati({ ...d, soloSpese: ['2027-05'] }, apr), /solo spese/);
   assert.throws(() => validaDati({ ...d, soloSpese: ['2027-3'] }, apr), /solo spese/);
   assert.deepEqual(migraDati(JSON.parse(JSON.stringify(d)), apr).soloSpese, ['2027-03']);
+});
+
+test('dati di esempio: validi per ogni giorno dell’anno, nessuna scadenza da confermare, piano fattibile', () => {
+  for (let i = 0; i < 366; i += 1) {
+    const oggiProva = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
+    const d = datiEsempio(oggiProva);
+    validaDati(d, oggiProva);
+    assert.equal(d.esempio, true);
+    assert.equal(scadenzeAperte(d, oggiProva, oggiProva).length, 0, oggiProva);
+    assert.equal(fabbisognoMese(d, oggiProva).fattibilita.stato, 'fattibile', oggiProva);
+  }
+  const d = datiEsempio(oggi);
+  assert.deepEqual(migraDati(JSON.parse(JSON.stringify(d)), oggi).esempio, true, 'il backup conserva l’indicatore');
+  assert.throws(() => validaDati({ ...d, esempio: false }, oggi), /esempio/);
+});
+
+// ---- Motore per spese future certe: orizzonte, ritardo, avanzi, correzioni ----
+test('spese certe lontane: una spesa fra 3 anni resta nel piano con la sua quota', () => {
+  const d = aggiungiImpegno(conConto(), { id: 'auto', titolo: 'Auto nuova', importoCents: 900000, categoria: 'Trasporti', inizio: '2029-06-30', ogniMesi: 0 }, oggi);
+  const [v] = pianoAccantonamenti(d, oggi).impegni;
+  // Da novembre 2026 a giugno 2029 compresi: 32 quote.
+  assert.deepEqual([v.stato, v.prossima, v.mesi, v.quotaCents], ['da-versare', '2029-06-30', 32, Math.ceil(900000 / 32)]);
+  assert.equal(fabbisognoMese(d, oggi).accantonamentoCents, Math.ceil(900000 / 32));
+  assert.equal(prossimaData(d, d.ricorrenze[0], oggi), '2029-06-30');
+});
+
+test('spese quotidiane (benzina, svago, spesa) non cambiano mai la quota da accantonare', () => {
+  let d = aggiungiImpegno(conConto(500000), impegno(), oggi);
+  const prima = fabbisognoMese(d, oggi);
+  for (const [id, categoria, cents] of [['b', 'Trasporti', 7000], ['s', 'Svago', 25000], ['a', 'Spesa alimentare', 18000], ['x', 'Altro', 400000]]) {
+    d = aggiungiMovimento(d, { id, tipo: 'spesa', importoCents: cents, categoria, data: oggi }, oggi);
+  }
+  const dopo = fabbisognoMese(d, oggi);
+  assert.equal(dopo.accantonamentoCents, prima.accantonamentoCents);
+  assert.equal(dopo.speseCents, prima.speseCents, 'le spese correnti non sono «spese del mese» programmate');
+  assert.equal(pianoAccantonamenti(d, oggi).impegni[0].quotaCents, prima.accantonamenti[0].quotaCents);
+  assert.equal(saldoAttuale(d), 500000 - 450000, 'pesano solo sul saldo reale');
+});
+
+test('ritardo: rispetto a quote costanti dall’ingresso nel piano; il mese saltato si vede come ritardo', () => {
+  // Bollo 180 € a settembre, nel piano da gennaio: 9 quote da 20 €.
+  const gen = '2027-01-10';
+  let d = impostaConto(datiVuoti(), { saldoCents: 300000, data: '2027-01-01', sogliaCents: 0 }, gen);
+  d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 18000, categoria: 'Trasporti', inizio: '2027-09-15', ogniMesi: 12 }, gen);
+  assert.equal(d.ricorrenze[0].pianoDal, gen);
+  let v = pianoAccantonamenti(d, gen).impegni[0];
+  assert.deepEqual([v.attesoCents, v.ritardoCents, v.coperturaPercento], [0, 0, 0], 'appena creato: nessun ritardo');
+  d = accantonaQuote(d, gen, 'q1');
+  // Marzo senza aver versato a febbraio: attesi 2 × 20 = 40, nel fondo 20 → ritardo 20.
+  v = pianoAccantonamenti(d, '2027-03-05').impegni[0];
+  assert.deepEqual([v.attesoCents, v.ritardoCents, v.coperturaPercento], [4000, 2000, 11]);
+  // Ricorrente: dal secondo ciclo il ritardo si misura dal mese dopo la scadenza precedente.
+  let r = aggiungiImpegno(conConto(), { id: 'ass', titolo: 'Ass', importoCents: 120000, categoria: 'Trasporti', inizio: '2026-06-15', ogniMesi: 12 }, oggi);
+  r = { ...r, ricorrenze: r.ricorrenze.map(x => { const { pianoDal, ...resto } = x; return resto; }) };
+  v = pianoAccantonamenti(r, oggi).impegni[0];
+  // Ciclo lug 2026 – giu 2027 (12 mesi), a novembre ne sono passati 4: attesi 400 €.
+  assert.deepEqual([v.prossima, v.attesoCents, v.ritardoCents], ['2027-06-15', 40000, 40000]);
+  // Prima scadenza senza data di ingresso nel piano (dati precedenti): ritardo non stimabile.
+  const vecchio = { ...aggiungiImpegno(conConto(), impegno(), oggi) };
+  vecchio.ricorrenze = vecchio.ricorrenze.map(x => { const { pianoDal, ...resto } = x; return resto; });
+  assert.equal(pianoAccantonamenti(vecchio, oggi).impegni[0].ritardoCents, null);
+  assert.throws(() => validaDati({ ...vecchio, ricorrenze: [{ ...ric(), pianoDal: oggi }] }, oggi), /inizio del piano/);
+});
+
+test('una tantum pagata con avanzo: resta visibile e si rimette nel saldo con un tocco', () => {
+  let d = aggiungiImpegno(conConto(100000), { id: 'tari', titolo: 'TARI', importoCents: 20000, categoria: 'Casa', inizio: '2026-11-20', ogniMesi: 0, giaAccantonatoCents: 25000, idAccantonato: 'g' }, oggi);
+  d = pagaScadenza(d, 'tari', '2026-11-20', oggi, 'p');
+  const v = pianoAccantonamenti(d, oggi).impegni[0];
+  assert.deepEqual([v.stato, v.avanzoCents], ['concluso', 5000]);
+  const saldoPrima = saldoAttuale(d);
+  d = liberaFondo(d, 'tari', oggi, 'lib');
+  assert.equal(saldoAttuale(d), saldoPrima + 5000);
+  assert.equal(pianoAccantonamenti(d, oggi).impegni[0].avanzoCents, 0);
+  assert.throws(() => liberaFondo(d, 'tari', oggi, 'lib2'), /niente/);
+});
+
+test('correzioni: data di una spesa saltuaria spostabile; pagamento corretto aggiorna il prelievo dal fondo', () => {
+  let d = aggiungiImpegno(conConto(100000), { id: 'imu', titolo: 'IMU', importoCents: 50000, categoria: 'Casa', inizio: '2027-06-16', ogniMesi: 0 }, oggi);
+  d = modificaRicorrenza(d, 'imu', { inizio: '2027-07-31' }, oggi);
+  assert.equal(pianoAccantonamenti(d, oggi).impegni[0].prossima, '2027-07-31');
+  // Pagamento da 600 con 600 nel fondo, corretto a 450: il prelievo scende a 450 e 150 restano nel fondo.
+  let p = aggiungiImpegno(conConto(100000), { id: 'ass', titolo: 'Ass', importoCents: 60000, categoria: 'Trasporti', inizio: '2026-11-17', ogniMesi: 12, giaAccantonatoCents: 60000, idAccantonato: 'g' }, oggi);
+  p = pagaScadenza(p, 'ass', '2026-11-17', oggi, 'pag');
+  const pagamento = p.movimenti.find(m => m.id === 'pag');
+  p = modificaMovimento(p, { ...pagamento, importoCents: 45000 }, oggi);
+  assert.equal(p.movimenti.find(m => m.id === 'pag:fondo').importoCents, 45000);
+  assert.deepEqual(fondi(p.movimenti), [{ nome: 'Ass', cents: 15000 }]);
+  // Corretto a 700: il fondo copre fino a 600, il resto esce dal saldo.
+  p = modificaMovimento(p, { ...pagamento, importoCents: 70000 }, oggi);
+  assert.equal(p.movimenti.find(m => m.id === 'pag:fondo').importoCents, 60000);
+  assert.deepEqual(fondi(p.movimenti), []);
+});
+
+test('limiti chiusi: una tantum con data passata rifiutata; togliere dal piano può rimettere il fondo nel saldo', () => {
+  assert.throws(() => aggiungiImpegno(conConto(), { id: 'x', titolo: 'Vecchia', importoCents: 1000, categoria: 'Casa', inizio: '2026-11-17', ogniMesi: 0 }, oggi), /da oggi in poi/);
+  assert.equal(aggiungiImpegno(conConto(), { id: 'x', titolo: 'Oggi', importoCents: 1000, categoria: 'Casa', inizio: oggi, ogniMesi: 0 }, oggi).ricorrenze.length, 1);
+  assert.equal(aggiungiImpegno(conConto(), impegno({ inizio: '2026-03-15' }), oggi).ricorrenze.length, 1, 'ricorrente iniziata in passato: ammessa');
+  const d = aggiungiImpegno(conConto(100000), impegno({ giaAccantonatoCents: 20000, idAccantonato: 'g' }), oggi);
+  assert.equal(fondoDi(d, 'rca'), 20000);
+  const resta = togliImpegno(d, 'rca', oggi);
+  assert.deepEqual(fondi(resta.movimenti), [{ nome: 'Assicurazione auto', cents: 20000 }]);
+  assert.equal(saldoAttuale(resta), 80000);
+  const libero = togliImpegno(d, 'rca', oggi, 'lib');
+  assert.deepEqual(fondi(libero.movimenti), []);
+  assert.equal(saldoAttuale(libero), 100000);
+  assert.equal(libero.ricorrenze[0].fondo, undefined); assert.equal(libero.ricorrenze[0].pianoDal, undefined);
 });

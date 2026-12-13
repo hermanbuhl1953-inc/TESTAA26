@@ -1,10 +1,10 @@
-// Generato: modificare app-source.js, movimenti.js, planning.js, index.html e styles.css.
-const SHELL_ID = "db838c9782da1e1a8081";
+// Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, app-source.js, index.template.html e styles.css.
+const SHELL_ID = "1686bb23ea7320d2e21d";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
   style.dataset.scadenzarioShell = SHELL_ID;
-  style.textContent = "/* Scadenzario: una colonna mobile-first, tema chiaro e scuro dal sistema, nessuna animazione. */\n:root {\n  color-scheme: light;\n  --pagina: #f6f5f1;\n  --superficie: #ffffff;\n  --tenue: #eef1f5;\n  --testo: #14202c;\n  --testo-2: #56636f;\n  --linea: #dfe3e8;\n  --bordo-campo: #7b8794;\n  --primario: #0a2540;\n  --su-primario: #ffffff;\n  --fuoco: #2f6fb3;\n  --spesa: #a8331f;\n  --entrata: #17613f;\n  --risparmio: #1f5fae;\n  --errore: #a8261b;\n  --errore-sfondo: #fbe9e7;\n  --attenzione: #7a4a00;\n  --attenzione-sfondo: #fdf0d9;\n  --serie-spese: #f47230;\n  --serie-saldo: #257de0;\n  --traccia: #e7eaee;\n  --raggio: 12px;\n  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;\n  font-size: 16px;\n  line-height: 1.45;\n  color: var(--testo);\n  background: var(--pagina);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    color-scheme: dark;\n    --pagina: #121a22;\n    --superficie: #1b2530;\n    --tenue: #24303c;\n    --testo: #eef2f6;\n    --testo-2: #a6b2bd;\n    --linea: #2e3b48;\n    --bordo-campo: #8593a1;\n    --primario: #9cc7ff;\n    --su-primario: #0b1622;\n    --fuoco: #9cc7ff;\n    --spesa: #ff9a85;\n    --entrata: #7fd6a6;\n    --risparmio: #8fbcff;\n    --errore: #ff9a8f;\n    --errore-sfondo: #3a1f1c;\n    --attenzione: #ffd08a;\n    --attenzione-sfondo: #3a2c14;\n    --serie-spese: #e76624;\n    --serie-saldo: #338ced;\n    --traccia: #2a3642;\n  }\n}\n\n* { box-sizing: border-box; }\nhtml, body { margin: 0; }\nbody { min-height: 100vh; background: var(--pagina); }\nh1, h2, h3, p { margin: 0; }\nh1 { font-size: 1.35rem; }\nh2 { font-size: 1.02rem; margin-bottom: .75rem; }\nh3 { font-size: .9rem; color: var(--testo-2); margin: .75rem 0 .4rem; font-weight: 600; }\nbutton, input { font: inherit; color: inherit; }\n:focus-visible { outline: 3px solid var(--fuoco); outline-offset: 2px; }\n.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n.avvio { padding: 2rem; text-align: center; color: var(--testo-2); }\n\n/* Struttura */\n.app { max-width: 1120px; margin: 0 auto; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }\n.testata { display: flex; align-items: center; gap: .6rem; padding: .5rem 1rem; }\n.marchio { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--primario); color: var(--su-primario); font-weight: 700; }\n.nome-app { font-weight: 700; }\n.profilo { margin-left: auto; color: var(--testo-2); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }\n.testata .impostazioni { margin-left: auto; }\n.profilo + .impostazioni { margin-left: 0; }\n.testata .impostazioni[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); }\n.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }\n.scheda { min-height: 56px; padding: 0 2px; border: 0; background: none; font-weight: 600; font-size: .8rem; line-height: 1.15; color: var(--testo-2); cursor: pointer; }\n.scheda[aria-current=\"page\"] { color: var(--primario); box-shadow: inset 0 3px 0 var(--primario); }\n.contenuto { display: grid; gap: 1rem; padding: 0 1rem 1rem; }\n.vista-registra { max-width: 640px; margin: 0 auto; }\n.card { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); padding: 1rem; min-width: 0; }\ndetails.card > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }\n.centrato { text-align: center; }\n.vuoto { color: var(--testo-2); }\n.nota-piccola { color: var(--testo-2); font-size: .85rem; }\n.negativo { color: var(--spesa); }\n.importo-spesa, .importo-risparmio { color: var(--spesa); }\n.importo-entrata, .importo-prelievo { color: var(--entrata); }\n\n/* Controlli: tutti almeno 44px, nessuna dipendenza da hover */\n.button { min-height: 48px; padding: 0 1.1rem; border-radius: 10px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.button.primario { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.button.distruttivo { border-color: var(--errore); color: var(--errore); }\n.button.piccolo { min-height: 44px; padding: 0 .8rem; font-size: .9rem; }\n.text-button { min-height: 44px; padding: 0 .5rem; border: 0; background: none; color: var(--primario); font-weight: 600; text-decoration: underline; cursor: pointer; }\n.icon-button { min-width: 44px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); font-size: 1.3rem; line-height: 1; cursor: pointer; }\n.azioni { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }\n.azioni .button { flex: 1 1 auto; }\n.campo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); min-width: 0; }\n.campo input { min-height: 48px; width: 100%; padding: 0 .75rem; border: 1px solid var(--bordo-campo); border-radius: 10px; background: var(--superficie); color: var(--testo); }\n.errore { color: var(--errore); font-weight: 600; }\n.errore:empty { display: none; }\n\n/* Registra */\n.registra { display: grid; gap: 1rem; }\n.registra .azioni { margin-top: 0; }\n.tipo-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--tenue); border-radius: 12px; }\n.tipo { min-height: 52px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--testo-2); cursor: pointer; }\n.tipo[aria-pressed=\"true\"] { background: var(--superficie); box-shadow: 0 0 0 2px currentColor inset; }\n.tipo-spesa[aria-pressed=\"true\"] { color: var(--spesa); }\n.tipo-risparmio[aria-pressed=\"true\"] { color: var(--risparmio); }\n.tipo-entrata[aria-pressed=\"true\"] { color: var(--entrata); }\n.tipo-fisso { font-weight: 700; color: var(--testo-2); }\n.campo-importo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); }\n.campo-importo input { width: 100%; min-height: 72px; padding: 0 1rem; font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); }\n.chips { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; margin: 0; padding: 0; list-style: none; }\n.chips legend { font-size: .9rem; color: var(--testo-2); margin-bottom: .4rem; padding: 0; }\n.chip { min-height: 44px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.chip[aria-pressed=\"true\"] { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.chip[aria-pressed=\"true\"]::before { content: '✓ '; }\n.chip-nuova { border-style: dashed; color: var(--testo-2); }\n.chip-larga { justify-self: start; text-align: left; border-radius: 10px; }\n.chip-statica { display: inline-flex; align-items: center; gap: .1rem; padding-right: 0; cursor: default; }\n.chip-x { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 1.2rem; color: var(--testo-2); cursor: pointer; }\n.riga-campi { display: grid; gap: .75rem; }\n\n/* Righe: movimenti, scadenze, ricorrenze */\n.righe { list-style: none; margin: 0; padding: 0; }\n.riga { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--linea); min-height: 56px; }\n.riga:first-child { border-top: 0; }\n.riga-apri { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border: 0; background: none; text-align: left; cursor: pointer; }\n.riga-testo { flex: 1; min-width: 0; display: grid; }\n.riga-titolo { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga-dettaglio { color: var(--testo-2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga strong { font-variant-numeric: tabular-nums; white-space: nowrap; }\n.riga-elimina { border-color: transparent; color: var(--testo-2); }\n.riga-data { min-width: 3.6rem; font-size: .85rem; font-weight: 600; color: var(--testo-2); }\n.riga-azioni { display: flex; gap: .4rem; }\n.riga-scadenza, .riga-ricorrenza { flex-wrap: wrap; padding: .5rem 0; }\n.riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: 100%; justify-content: flex-end; }\n.riga.scaduta .riga-data, .riga.scaduta .riga-dettaglio { color: var(--attenzione); font-weight: 700; }\n.titolo-scadute { color: var(--attenzione); }\n\n/* Home */\n.saldo-card { display: grid; gap: .5rem; }\n.etichetta { font-size: .95rem; color: var(--testo-2); font-weight: 600; }\n.saldo-grande { font-size: 2.4rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }\n.cifre { display: grid; gap: .75rem; }\n.cifre > div { display: grid; }\n.cifre span { color: var(--testo-2); font-size: .9rem; }\n.cifre strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }\n.cifre small { color: var(--testo-2); font-size: .82rem; }\n.cifre .evidenza { color: var(--risparmio); }\n.avviso-riga { padding: .6rem .8rem; border-radius: 10px; background: var(--attenzione-sfondo); color: var(--attenzione); }\n.intestazione { display: grid; gap: .5rem; margin-bottom: .5rem; }\n.intestazione h2 { margin: 0; }\n.periodo .chip { min-height: 44px; padding: 0 .8rem; }\n.totali { color: var(--testo-2); font-size: .92rem; margin-bottom: .25rem; }\n.form-conto { display: grid; gap: .75rem; }\n.form-conto .azioni { margin-top: 0; }\n\n/* Report */\n.mese-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }\n.mese-nav h1 { text-align: center; }\n.report-griglia { display: grid; gap: 1rem; }\n.barre { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }\n.barra-testa { display: flex; justify-content: space-between; gap: .5rem; font-size: .92rem; }\n.barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }\n.barra-traccia { height: 10px; margin-top: .25rem; border-radius: 4px; background: var(--traccia); }\n.barra { height: 100%; border-radius: 0 4px 4px 0; background: var(--serie-spese); }\n/* Acqua alla gola: impegni con fondo e barra di copertura (colore del saldo = denaro messo da parte). */\n.impegni { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }\n.impegno { padding: .75rem; border: 1px solid var(--linea); border-radius: 10px; }\n.impegno-urgente { border-color: var(--serie-spese); border-width: 2px; }\n.impegno-coperto .stato::before { content: \"✓ \"; }\n.impegno-urgente .stato { font-weight: 700; }\n.impegno-urgente .stato::before { content: \"! \"; }\n.impegno-testa { display: flex; justify-content: space-between; gap: .5rem; font-variant-numeric: tabular-nums; }\n.impegno .riga-azioni { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }\n.barra-fondo { background: var(--serie-saldo); }\n/* Quanto versare: dettaglio voci ed esito della verifica sulle entrate (testo + icona, mai solo colore). */\n.saldo-card h3 { margin: .9rem 0 .3rem; font-size: .95rem; }\n.dettaglio-voci { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }\n.dettaglio-voci li { display: flex; justify-content: space-between; gap: .75rem; font-variant-numeric: tabular-nums; }\n.dettaglio-voci strong { white-space: nowrap; }\n.esito { margin: .75rem 0 0; padding: .6rem .75rem; border-radius: 8px; border: 1px solid var(--linea); }\n.esito-ok::before { content: \"✓ \"; font-weight: 700; }\n.esito-ko { border: 2px solid var(--serie-spese); }\n.esito-ko::before { content: \"! \"; font-weight: 700; }\n.mese-nav h2 { margin: 0; text-align: center; }\n.icon-button[disabled] { opacity: .35; cursor: default; }\n.scelta-mese { display: grid; gap: .5rem; margin-top: .5rem; }\n.scelta-mese .button { display: grid; gap: .15rem; justify-items: start; text-align: left; min-height: 56px; padding: .5rem .9rem; }\n.scelta-mese .button span { font-weight: 400; font-size: .85rem; }\n.tabella-storico { width: 100%; border-collapse: collapse; font-size: .92rem; }\n.tabella-storico th, .tabella-storico td { padding: .4rem .3rem; border-bottom: 1px solid var(--linea); text-align: left; }\n.tabella-storico .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }\n@media (min-width: 600px) { .scelta-mese { grid-template-columns: 1fr 1fr; } }\n.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n.legenda { display: flex; gap: 1rem; font-size: .88rem; color: var(--testo-2); margin-bottom: .4rem; }\n.legenda span { display: inline-flex; align-items: center; gap: .35rem; }\n.campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }\n.campione.serie-spese { background: var(--serie-spese); }\n.campione.serie-saldo { background: var(--serie-saldo); }\n.grafico { width: 100%; height: auto; display: block; }\n.grafico path.serie-spese { fill: var(--serie-spese); }\n.grafico path.serie-saldo { fill: var(--serie-saldo); }\n.grafico .asse-zero { stroke: var(--bordo-campo); stroke-width: 1; }\n.grafico .asse-testo { fill: var(--testo-2); font-size: 11px; }\n.grafico .asse-testo.corrente { fill: var(--testo); font-weight: 700; }\n.grafico .area-tocco { fill: transparent; }\n.tabella-valori { margin-top: .5rem; font-size: .9rem; }\n.tabella-valori summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primario); font-weight: 600; }\n.tabella-valori table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }\n.tabella-valori th, .tabella-valori td { padding: .35rem .25rem; border-top: 1px solid var(--linea); text-align: right; }\n.tabella-valori th[scope=\"row\"], .tabella-valori thead th:first-child { text-align: left; font-weight: 500; }\n.filtro { margin-bottom: .5rem; }\n\n/* Impostazioni */\n.riga-form { display: grid; gap: .6rem; }\n.pericolo { border-color: var(--errore); }\n.pericolo p { margin-bottom: .75rem; }\n\n/* Avvisi e toast */\n.avviso { position: fixed; z-index: 6; top: .5rem; left: .5rem; right: .5rem; max-width: 640px; margin: 0 auto; padding: .75rem 1rem; border-radius: 10px; background: var(--superficie); border: 1px solid var(--linea); }\n.avviso-errore { background: var(--errore-sfondo); border-color: var(--errore); }\n.toast { position: fixed; z-index: 7; left: 1rem; right: 1rem; bottom: calc(68px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border-radius: 10px; background: var(--testo); color: var(--pagina); font-weight: 600; }\n.toast.errore { background: var(--errore); color: #fff; }\n.toast-azione { min-height: 44px; padding: 0 .9rem; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; font-weight: 700; cursor: pointer; }\n[hidden] { display: none !important; }\n\n/* Tablet e desktop: navigazione in alto, saldo e report su più colonne visibili senza scorrere */\n@media (min-width: 640px) {\n  .riga-campi { grid-template-columns: 180px 1fr; }\n  .riga-campi .campo:nth-child(3) { grid-column: 1 / -1; max-width: 240px; }\n  .riga-form { grid-template-columns: 1fr auto; align-items: end; }\n  .cifre { grid-template-columns: repeat(3, 1fr); }\n  .intestazione { grid-template-columns: 1fr auto; align-items: center; }\n  .riga-scadenza, .riga-ricorrenza { flex-wrap: nowrap; }\n  .riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: auto; }\n}\n@media (min-width: 900px) {\n  .app { padding-bottom: 1rem; }\n  .testata { padding: 1rem 1.5rem .5rem; }\n  .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }\n  .scheda { flex: 1; min-height: 44px; border-radius: 9px; font-size: .92rem; }\n  .scheda[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); box-shadow: none; }\n  .contenuto { padding: 0 1.5rem 1.5rem; }\n  .vista-home { grid-template-columns: minmax(320px, 2fr) 3fr; align-items: start; }\n  .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }\n  .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }\n  .report-griglia .kpi { grid-column: 1 / -1; }\n  .toast { bottom: 1.5rem; }\n}\n";
+  style.textContent = "/* Scadenzario: una colonna mobile-first, tema chiaro e scuro dal sistema, nessuna animazione. */\n:root {\n  color-scheme: light;\n  --pagina: #f6f5f1;\n  --superficie: #ffffff;\n  --tenue: #eef1f5;\n  --testo: #14202c;\n  --testo-2: #56636f;\n  --linea: #dfe3e8;\n  --bordo-campo: #7b8794;\n  --primario: #0a2540;\n  --su-primario: #ffffff;\n  --fuoco: #2f6fb3;\n  --spesa: #a8331f;\n  --entrata: #17613f;\n  --risparmio: #1f5fae;\n  --errore: #a8261b;\n  --errore-sfondo: #fbe9e7;\n  --attenzione: #7a4a00;\n  --attenzione-sfondo: #fdf0d9;\n  --serie-spese: #f47230;\n  --serie-saldo: #257de0;\n  --traccia: #e7eaee;\n  --raggio: 12px;\n  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;\n  font-size: 16px;\n  line-height: 1.45;\n  color: var(--testo);\n  background: var(--pagina);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    color-scheme: dark;\n    --pagina: #121a22;\n    --superficie: #1b2530;\n    --tenue: #24303c;\n    --testo: #eef2f6;\n    --testo-2: #a6b2bd;\n    --linea: #2e3b48;\n    --bordo-campo: #8593a1;\n    --primario: #9cc7ff;\n    --su-primario: #0b1622;\n    --fuoco: #9cc7ff;\n    --spesa: #ff9a85;\n    --entrata: #7fd6a6;\n    --risparmio: #8fbcff;\n    --errore: #ff9a8f;\n    --errore-sfondo: #3a1f1c;\n    --attenzione: #ffd08a;\n    --attenzione-sfondo: #3a2c14;\n    --serie-spese: #e76624;\n    --serie-saldo: #338ced;\n    --traccia: #2a3642;\n  }\n}\n\n* { box-sizing: border-box; }\nhtml, body { margin: 0; }\nbody { min-height: 100vh; background: var(--pagina); }\nh1, h2, h3, p { margin: 0; }\nh1 { font-size: 1.35rem; }\nh2 { font-size: 1.02rem; margin-bottom: .75rem; }\nh3 { font-size: .9rem; color: var(--testo-2); margin: .75rem 0 .4rem; font-weight: 600; }\nbutton, input { font: inherit; color: inherit; }\n:focus-visible { outline: 3px solid var(--fuoco); outline-offset: 2px; }\n.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n.avvio { padding: 2rem; text-align: center; color: var(--testo-2); }\n\n/* Struttura */\n.app { max-width: 1120px; margin: 0 auto; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }\n.testata { display: flex; align-items: center; gap: .6rem; padding: .5rem 1rem; }\n.marchio { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--primario); color: var(--su-primario); font-weight: 700; }\n.nome-app { font-weight: 700; }\n.profilo { margin-left: auto; color: var(--testo-2); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }\n.testata .impostazioni { margin-left: auto; }\n.profilo + .impostazioni { margin-left: 0; }\n.testata .impostazioni[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); }\n.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }\n.scheda { min-height: 56px; padding: 0 2px; border: 0; background: none; font-weight: 600; font-size: .8rem; line-height: 1.15; color: var(--testo-2); cursor: pointer; }\n.scheda[aria-current=\"page\"] { color: var(--primario); box-shadow: inset 0 3px 0 var(--primario); }\n.contenuto { display: grid; gap: 1rem; padding: 0 1rem 1rem; }\n.vista-registra { max-width: 640px; margin: 0 auto; }\n.card { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); padding: 1rem; min-width: 0; }\ndetails.card > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }\n.centrato { text-align: center; }\n.vuoto { color: var(--testo-2); }\n.nota-piccola { color: var(--testo-2); font-size: .85rem; }\n.negativo { color: var(--spesa); }\n.importo-spesa, .importo-risparmio { color: var(--spesa); }\n.importo-entrata, .importo-prelievo { color: var(--entrata); }\n\n/* Controlli: tutti almeno 44px, nessuna dipendenza da hover */\n.button { min-height: 48px; padding: 0 1.1rem; border-radius: 10px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.button.primario { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.button.distruttivo { border-color: var(--errore); color: var(--errore); }\n.button.piccolo { min-height: 44px; padding: 0 .8rem; font-size: .9rem; }\n.text-button { min-height: 44px; padding: 0 .5rem; border: 0; background: none; color: var(--primario); font-weight: 600; text-decoration: underline; cursor: pointer; }\n.icon-button { min-width: 44px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); font-size: 1.3rem; line-height: 1; cursor: pointer; }\n.azioni { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }\n.azioni .button { flex: 1 1 auto; }\n.campo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); min-width: 0; }\n.campo input { min-height: 48px; width: 100%; padding: 0 .75rem; border: 1px solid var(--bordo-campo); border-radius: 10px; background: var(--superficie); color: var(--testo); }\n.errore { color: var(--errore); font-weight: 600; }\n.errore:empty { display: none; }\n\n/* Registra */\n.registra { display: grid; gap: 1rem; }\n.registra .azioni { margin-top: 0; }\n.tipo-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--tenue); border-radius: 12px; }\n.tipo { min-height: 52px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--testo-2); cursor: pointer; }\n.tipo[aria-pressed=\"true\"] { background: var(--superficie); box-shadow: 0 0 0 2px currentColor inset; }\n.tipo-spesa[aria-pressed=\"true\"] { color: var(--spesa); }\n.tipo-risparmio[aria-pressed=\"true\"] { color: var(--risparmio); }\n.tipo-entrata[aria-pressed=\"true\"] { color: var(--entrata); }\n.tipo-fisso { font-weight: 700; color: var(--testo-2); }\n.campo-importo { display: grid; gap: .3rem; font-size: .9rem; color: var(--testo-2); }\n.campo-importo input { width: 100%; min-height: 72px; padding: 0 1rem; font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); }\n.chips { display: flex; flex-wrap: wrap; gap: .5rem; border: 0; margin: 0; padding: 0; list-style: none; }\n.chips legend { font-size: .9rem; color: var(--testo-2); margin-bottom: .4rem; padding: 0; }\n.chip { min-height: 44px; padding: 0 .95rem; border-radius: 999px; border: 1px solid var(--bordo-campo); background: var(--superficie); font-weight: 600; cursor: pointer; }\n.chip[aria-pressed=\"true\"] { background: var(--primario); color: var(--su-primario); border-color: var(--primario); }\n.chip[aria-pressed=\"true\"]::before { content: '✓ '; }\n.chip-nuova { border-style: dashed; color: var(--testo-2); }\n.chip-larga { justify-self: start; text-align: left; border-radius: 10px; }\n.chip-statica { display: inline-flex; align-items: center; gap: .1rem; padding-right: 0; cursor: default; }\n.chip-x { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 1.2rem; color: var(--testo-2); cursor: pointer; }\n.riga-campi { display: grid; gap: .75rem; }\n\n/* Righe: movimenti, scadenze, ricorrenze */\n.righe { list-style: none; margin: 0; padding: 0; }\n.riga { display: flex; align-items: center; gap: .5rem; border-top: 1px solid var(--linea); min-height: 56px; }\n.riga:first-child { border-top: 0; }\n.riga-apri { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: .75rem; padding: .5rem 0; border: 0; background: none; text-align: left; cursor: pointer; }\n.riga-testo { flex: 1; min-width: 0; display: grid; }\n.riga-titolo { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga-dettaglio { color: var(--testo-2); font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.riga strong { font-variant-numeric: tabular-nums; white-space: nowrap; }\n.riga-elimina { border-color: transparent; color: var(--testo-2); }\n.riga-data { min-width: 3.6rem; font-size: .85rem; font-weight: 600; color: var(--testo-2); }\n.riga-azioni { display: flex; gap: .4rem; }\n.riga-scadenza, .riga-ricorrenza { flex-wrap: wrap; padding: .5rem 0; }\n.riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: 100%; justify-content: flex-end; }\n.riga.scaduta .riga-data, .riga.scaduta .riga-dettaglio { color: var(--attenzione); font-weight: 700; }\n.titolo-scadute { color: var(--attenzione); }\n\n/* Home */\n.saldo-card { display: grid; gap: .5rem; }\n.etichetta { font-size: .95rem; color: var(--testo-2); font-weight: 600; }\n.saldo-grande { font-size: 2.4rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }\n.cifre { display: grid; gap: .75rem; }\n.cifre > div { display: grid; }\n.cifre span { color: var(--testo-2); font-size: .9rem; }\n.cifre strong { font-size: 1.4rem; font-variant-numeric: tabular-nums; }\n.cifre small { color: var(--testo-2); font-size: .82rem; }\n.cifre .evidenza { color: var(--risparmio); }\n.avviso-riga { padding: .6rem .8rem; border-radius: 10px; background: var(--attenzione-sfondo); color: var(--attenzione); }\n.intestazione { display: grid; gap: .5rem; margin-bottom: .5rem; }\n.intestazione h2 { margin: 0; }\n.periodo .chip { min-height: 44px; padding: 0 .8rem; }\n.totali { color: var(--testo-2); font-size: .92rem; margin-bottom: .25rem; }\n.form-conto { display: grid; gap: .75rem; }\n.form-conto .azioni { margin-top: 0; }\n\n/* Report */\n.mese-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }\n.mese-nav h1 { text-align: center; }\n.report-griglia { display: grid; gap: 1rem; }\n.barre { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }\n.barra-testa { display: flex; justify-content: space-between; gap: .5rem; font-size: .92rem; }\n.barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }\n.barra-traccia { height: 10px; margin-top: .25rem; border-radius: 4px; background: var(--traccia); }\n.barra { height: 100%; border-radius: 0 4px 4px 0; background: var(--serie-spese); }\n/* Acqua alla gola: impegni con fondo e barra di copertura (colore del saldo = denaro messo da parte). */\n.impegni { list-style: none; margin: 0; padding: 0; display: grid; gap: .9rem; }\n.impegno { padding: .75rem; border: 1px solid var(--linea); border-radius: 10px; }\n.impegno-urgente { border-color: var(--serie-spese); border-width: 2px; }\n.impegno-coperto .stato::before { content: \"✓ \"; }\n.impegno-urgente .stato { font-weight: 700; }\n.impegno-urgente .stato::before { content: \"! \"; }\n.impegno-testa { display: flex; justify-content: space-between; gap: .5rem; font-variant-numeric: tabular-nums; }\n.impegno .riga-azioni { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }\n.barra-fondo { background: var(--serie-saldo); }\n/* Quanto versare: dettaglio voci ed esito della verifica sulle entrate (testo + icona, mai solo colore). */\n.saldo-card h3 { margin: .9rem 0 .3rem; font-size: .95rem; }\n.dettaglio-voci { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }\n.dettaglio-voci li { display: flex; justify-content: space-between; gap: .75rem; font-variant-numeric: tabular-nums; }\n.dettaglio-voci strong { white-space: nowrap; }\n.esito { margin: .75rem 0 0; padding: .6rem .75rem; border-radius: 8px; border: 1px solid var(--linea); }\n.esito-ok::before { content: \"✓ \"; font-weight: 700; }\n.esito-ko { border: 2px solid var(--serie-spese); }\n.esito-ko::before { content: \"! \"; font-weight: 700; }\n.mese-nav h2 { margin: 0; text-align: center; }\n.icon-button[disabled] { opacity: .35; cursor: default; }\n.scelta-mese { display: grid; gap: .5rem; margin-top: .5rem; }\n.scelta-mese .button { display: grid; gap: .15rem; justify-items: start; text-align: left; min-height: 56px; padding: .5rem .9rem; }\n.scelta-mese .button span { font-weight: 400; font-size: .85rem; }\n.tabella-storico { width: 100%; border-collapse: collapse; font-size: .92rem; }\n.tabella-storico th, .tabella-storico td { padding: .4rem .3rem; border-bottom: 1px solid var(--linea); text-align: left; }\n.tabella-storico .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }\n@media (min-width: 600px) { .scelta-mese { grid-template-columns: 1fr 1fr; } }\n.accantona-home h3 { margin: 1rem 0 .4rem; font-size: .95rem; }\n.accantona-home .barre .riga-dettaglio { margin: .2rem 0 0; }\n.passi { margin: .75rem 0 1rem; padding-left: 1.3rem; display: grid; gap: .35rem; }\n.azioni.secondarie { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--linea); }\n.banner-esempio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; max-width: 720px; margin: .5rem auto; padding: .35rem .9rem; border: 1px dashed var(--testo-2); border-radius: 10px; font-size: .9rem; }\n.legenda { display: flex; gap: 1rem; font-size: .88rem; color: var(--testo-2); margin-bottom: .4rem; }\n.legenda span { display: inline-flex; align-items: center; gap: .35rem; }\n.campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }\n.campione.serie-spese { background: var(--serie-spese); }\n.campione.serie-saldo { background: var(--serie-saldo); }\n.grafico { width: 100%; height: auto; display: block; }\n.grafico path.serie-spese { fill: var(--serie-spese); }\n.grafico path.serie-saldo { fill: var(--serie-saldo); }\n.grafico .asse-zero { stroke: var(--bordo-campo); stroke-width: 1; }\n.grafico .asse-testo { fill: var(--testo-2); font-size: 11px; }\n.grafico .asse-testo.corrente { fill: var(--testo); font-weight: 700; }\n.grafico .area-tocco { fill: transparent; }\n.tabella-valori { margin-top: .5rem; font-size: .9rem; }\n.tabella-valori summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primario); font-weight: 600; }\n.tabella-valori table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }\n.tabella-valori th, .tabella-valori td { padding: .35rem .25rem; border-top: 1px solid var(--linea); text-align: right; }\n.tabella-valori th[scope=\"row\"], .tabella-valori thead th:first-child { text-align: left; font-weight: 500; }\n.filtro { margin-bottom: .5rem; }\n\n/* Impostazioni */\n.riga-form { display: grid; gap: .6rem; }\n.pericolo { border-color: var(--errore); }\n.pericolo p { margin-bottom: .75rem; }\n\n/* Avvisi e toast */\n.avviso { position: fixed; z-index: 6; top: .5rem; left: .5rem; right: .5rem; max-width: 640px; margin: 0 auto; padding: .75rem 1rem; border-radius: 10px; background: var(--superficie); border: 1px solid var(--linea); }\n.avviso-errore { background: var(--errore-sfondo); border-color: var(--errore); }\n.toast { position: fixed; z-index: 7; left: 1rem; right: 1rem; bottom: calc(68px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border-radius: 10px; background: var(--testo); color: var(--pagina); font-weight: 600; }\n.toast.errore { background: var(--errore); color: #fff; }\n.toast-azione { min-height: 44px; padding: 0 .9rem; border: 1px solid currentColor; border-radius: 8px; background: none; color: inherit; font-weight: 700; cursor: pointer; }\n[hidden] { display: none !important; }\n\n/* Tablet e desktop: navigazione in alto, saldo e report su più colonne visibili senza scorrere */\n@media (min-width: 640px) {\n  .riga-campi { grid-template-columns: 180px 1fr; }\n  .riga-campi .campo:nth-child(3) { grid-column: 1 / -1; max-width: 240px; }\n  .riga-form { grid-template-columns: 1fr auto; align-items: end; }\n  .cifre { grid-template-columns: repeat(3, 1fr); }\n  .intestazione { grid-template-columns: 1fr auto; align-items: center; }\n  .riga-scadenza, .riga-ricorrenza { flex-wrap: nowrap; }\n  .riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: auto; }\n}\n@media (min-width: 900px) {\n  .app { padding-bottom: 1rem; }\n  .testata { padding: 1rem 1.5rem .5rem; }\n  .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }\n  .scheda { flex: 1; min-height: 44px; border-radius: 9px; font-size: .92rem; }\n  .scheda[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); box-shadow: none; }\n  .contenuto { padding: 0 1.5rem 1.5rem; }\n  .vista-home { grid-template-columns: minmax(320px, 2fr) 3fr; align-items: start; }\n  .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }\n  .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }\n  .report-griglia .kpi { grid-column: 1 / -1; }\n  .toast { bottom: 1.5rem; }\n}\n\n/* ---- Grafica v2: gerarchia forte su quanto accantonare, copertura e prossime scadenze ---- */\n:root {\n  --raggio: 16px;\n  --ombra: 0 1px 2px rgb(16 32 48 / .06), 0 4px 14px rgb(16 32 48 / .06);\n  --hero-da: #0a2540;\n  --hero-a: #0f5560;\n  --su-hero: #ffffff;\n  --su-hero-2: #d4e6ee;\n  --ok: #17613f; --ok-sfondo: #e3f3ea;\n  --linea-sfondo: #e8eef6; --linea-testo: #1f4f8a;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --ombra: 0 1px 2px rgb(0 0 0 / .4);\n    --hero-da: #173a5e; --hero-a: #11545c;\n    --su-hero-2: #c3d8e2;\n    --ok: #7fd6a6; --ok-sfondo: #183427;\n    --linea-sfondo: #1e2f45; --linea-testo: #a9c9f5;\n  }\n}\nbody { -webkit-font-smoothing: antialiased; }\n.card { border-radius: var(--raggio); box-shadow: var(--ombra); border-color: transparent; padding: 1.1rem; }\n.card h2 { letter-spacing: -.01em; }\n.marchio { background: linear-gradient(135deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); }\n.testata { padding: .75rem 1rem .5rem; }\n.nome-app { font-size: 1.05rem; letter-spacing: -.01em; }\n/* Barra delle schede con icone */\n.schede { box-shadow: 0 -2px 12px rgb(16 32 48 / .06); border-top-color: transparent; }\n.scheda { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 60px; font-size: .72rem; }\n.scheda .icona { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n.scheda[aria-current=\"page\"] { box-shadow: none; color: var(--primario); }\n.scheda[aria-current=\"page\"] .icona { background: var(--linea-sfondo); border-radius: 999px; padding: 2px 14px; width: 52px; box-sizing: border-box; height: 28px; }\n@media (min-width: 900px) {\n  .scheda { display: flex; gap: .4rem; font-size: .92rem; min-height: 44px; }\n  .scheda[aria-current=\"page\"] .icona { background: none; padding: 0; width: 20px; height: 20px; }\n  .scheda .icona { width: 20px; height: 20px; }\n}\n/* Hero «Da accantonare» */\n.hero { background: linear-gradient(140deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); display: grid; gap: .6rem; }\n.hero .nota-piccola, .hero .riga-dettaglio, .hero .barra-valore { color: var(--su-hero-2); }\n.hero h3 { color: var(--su-hero-2); }\n.hero-testa { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }\n.hero-etichetta { margin: 0; font-size: .95rem; font-weight: 600; color: var(--su-hero-2); }\n.hero-cifra { font-size: 2.7rem; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }\n.anello { --p: 0; flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;\n  background: conic-gradient(var(--su-hero) calc(var(--p) * 1%), rgb(255 255 255 / .22) 0); }\n.anello span { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--hero-a); font-weight: 800; font-size: .95rem; }\n.hero .barra-traccia { background: rgb(255 255 255 / .2); }\n.hero .barra-fondo { background: var(--su-hero); }\n.hero .button { background: rgb(255 255 255 / .12); color: var(--su-hero); border-color: rgb(255 255 255 / .45); }\n.hero .button.primario { background: var(--su-hero); color: var(--hero-da); border-color: var(--su-hero); }\n.hero .avviso-riga { background: rgb(255 255 255 / .14); color: var(--su-hero); }\n.hero :focus-visible { outline-color: var(--su-hero); }\n/* Badge di stato: sempre testo + simbolo, il colore rinforza soltanto */\n.badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; font-weight: 600; white-space: normal; }\n.badge-ok { background: var(--ok-sfondo); color: var(--ok); }\n.badge-ritardo { background: var(--attenzione-sfondo); color: var(--attenzione); }\n.badge-linea { background: var(--linea-sfondo); color: var(--linea-testo); }\n.hero .badge-ok, .hero .badge-linea, .hero .badge-ritardo { background: rgb(255 255 255 / .16); color: var(--su-hero); }\n.barra-traccia { height: 8px; border-radius: 999px; }\n.barra { border-radius: 999px; }\n.impegno { border: 1px solid var(--linea); border-radius: 14px; }\n.button { border-radius: 12px; }\n.chip[aria-pressed=\"true\"] { box-shadow: var(--ombra); }\n/* Le card a griglia non devono allargarsi oltre lo schermo con testi lunghi (titoli, voci, importi). */\n.saldo-card, .hero { grid-template-columns: minmax(0, 1fr); }\n.mese-nav h2 { flex: 1; min-width: 0; }\n.dettaglio-voci li > span { min-width: 0; }\n.banner-esempio { margin: .5rem 1rem; }\n@media (min-width: 752px) { .banner-esempio { margin: .5rem auto; } }\n.anello span { display: grid; gap: 0; line-height: 1.05; text-align: center; }\n.anello small { font-size: .62rem; font-weight: 600; color: var(--su-hero-2); }\n.dettaglio-voci .riga-dettaglio { white-space: normal; }\n\n/* ---- QR code e pagamento (step 3) ---------------------------------------- */\n.card-testa { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }\n.card-testa h2 { margin: 0; }\n.button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; text-decoration: none; color: inherit; }\n.button.primario { color: var(--su-primario); }\n.button .icona { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }\n.campo textarea { font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9rem; padding: .6rem .7rem; border: 1px solid var(--bordo-campo); border-radius: 10px; background: var(--superficie); color: var(--testo); resize: vertical; width: 100%; }\n.pannello-qr { display: grid; gap: .6rem; margin: .75rem 0; padding: .9rem; border-radius: 12px; background: var(--linea-sfondo); }\n.pannello-qr h3 { margin: 0; color: inherit; font-size: 1rem; }\n.pannello-qr .button.primario { justify-self: start; }\n.avviso-manuale summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--primario); font-weight: 600; }\n.dati-pagamento { display: grid; gap: .3rem; padding: .75rem .9rem; border-radius: 12px; border: 1px dashed var(--bordo-campo); }\n.dati-pagamento .riga-dettaglio { white-space: normal; overflow-wrap: anywhere; }\n.dati-pagamento .text-button { justify-self: start; }\n.avviso-doppione { margin: 0; color: var(--errore); font-weight: 600; font-size: .9rem; }\n.pagamento { border: 2px solid var(--primario); display: grid; gap: .5rem; margin-bottom: 1rem; }\n.pagamento h2 { margin: 0; }\n.dati-paga { margin: 0; display: grid; gap: .5rem; }\n.dati-paga > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: \"dt bt\" \"dd bt\"; align-items: center; column-gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--linea); }\n.dati-paga dt { grid-area: dt; color: var(--testo-2); font-size: .8rem; }\n.dati-paga dd { grid-area: dd; margin: 0; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }\n.dati-paga .button { grid-area: bt; }\n.pagamento > a.button { justify-self: stretch; }\n";
   document.head.append(style);
   document.body.innerHTML = "\n  <div id=\"app\" class=\"app\"><p class=\"avvio\" role=\"status\">Avvio di Scadenzario…</p></div>\n  <input id=\"backup-file\" class=\"visually-hidden\" type=\"file\" accept=\"application/json,.json\" tabindex=\"-1\" aria-hidden=\"true\">\n";
   document.documentElement.dataset.scadenzarioShell = SHELL_ID;
@@ -302,6 +302,146 @@ function setOccurrenceActual(series, key, actual, today) {
   return next;
 }
 
+// Lettura del contenuto di un QR code di pagamento. Solo testo: la decodifica dell'immagine la fa il browser
+// (BarcodeDetector) oppure la fotocamera del telefono, da cui l'utente copia il testo.
+// Formati riconosciuti:
+// - avviso pagoPA: PAGOPA|002|<codice avviso, 18 cifre>|<codice fiscale ente, 11 cifre>|<importo in centesimi>
+//   (specifica: docs.pagopa.it, Avviso di pagamento, allegato 2, «Codice QR»). La scadenza NON è nel QR.
+// - bonifico SEPA (QR «EPC», standard European Payments Council): BCD / versione / codifica / SCT / BIC /
+//   beneficiario / IBAN / EUR importo / scopo / riferimento / causale. Anche qui niente scadenza.
+
+class ErroreQr extends Error {
+  constructor(messaggio) { super(messaggio); this.name = 'ErroreQr'; }
+}
+const rifiutaQr = messaggio => { throw new ErroreQr(messaggio); };
+
+// IBAN: lettere e cifre, 15–34 caratteri, controllo modulo 97 (ISO 13616).
+function normalizzaIban(valore) { return String(valore ?? '').replace(/\s+/g, '').toUpperCase(); }
+function ibanValido(valore) {
+  const iban = normalizzaIban(valore);
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  if (iban.startsWith('IT') && iban.length !== 27) return false;
+  const numerico = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55));
+  let resto = 0;
+  for (const cifra of numerico) resto = (resto * 10 + Number(cifra)) % 97;
+  return resto === 1;
+}
+// Codice fiscale numerico di un ente (11 cifre, stesso controllo della partita IVA).
+function codiceFiscaleEnteValido(valore) {
+  const cf = String(valore ?? '');
+  if (!/^\d{11}$/.test(cf)) return false;
+  let somma = 0;
+  for (let i = 0; i < 10; i += 1) {
+    let n = Number(cf[i]);
+    if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; }
+    somma += n;
+  }
+  return (10 - somma % 10) % 10 === Number(cf[10]);
+}
+function codiceAvvisoValido(valore) { return /^[0-3]\d{17}$/.test(String(valore ?? '')); }
+
+function leggiPagoPa(testo) {
+  const parti = testo.split('|');
+  if (parti.length !== 5 || parti[0] !== 'PAGOPA') rifiutaQr('QR pagoPA incompleto: servono 5 campi separati da «|».');
+  const [, versione, codiceAvviso, cfEnte, importo] = parti;
+  if (versione !== '002') rifiutaQr(`Versione del QR pagoPA non supportata (${versione}).`);
+  if (!codiceAvvisoValido(codiceAvviso)) rifiutaQr('Codice avviso non valido: devono essere 18 cifre.');
+  if (!codiceFiscaleEnteValido(cfEnte)) rifiutaQr('Codice fiscale dell’ente non valido.');
+  if (!/^\d{1,11}$/.test(importo) || Number(importo) <= 0) rifiutaQr('Importo del QR pagoPA non valido.');
+  return { tipo: 'pagopa', codiceAvviso, cfEnte, importoCents: Number(importo) };
+}
+
+function leggiEpc(testo) {
+  const righe = testo.split(/\r?\n/);
+  const [, versione, codifica, identificativo, bic = '', beneficiario = '', ibanGrezzo = '', importo = '', , riferimento = '', causaleLibera = ''] = righe;
+  if (!['001', '002'].includes(versione)) rifiutaQr('Versione del QR bancario non supportata.');
+  if (!/^[1-8]$/.test(codifica ?? '')) rifiutaQr('Codifica del QR bancario non valida.');
+  if (identificativo !== 'SCT') rifiutaQr('Il QR bancario non è un bonifico SEPA.');
+  if (versione === '001' && !bic.trim()) rifiutaQr('Nel QR bancario versione 001 manca il BIC.');
+  const nome = beneficiario.trim();
+  if (!nome || nome.length > 70) rifiutaQr('Beneficiario del bonifico mancante o troppo lungo.');
+  const iban = normalizzaIban(ibanGrezzo);
+  if (!ibanValido(iban)) rifiutaQr('IBAN del bonifico non valido.');
+  let importoCents = null;
+  if (importo.trim()) {
+    const m = importo.trim().match(/^EUR(\d{1,9})(?:\.(\d{1,2}))?$/);
+    if (!m) rifiutaQr('Importo del bonifico non valido (atteso EUR seguito dalla cifra).');
+    importoCents = Number(m[1]) * 100 + Number((m[2] ?? '0').padEnd(2, '0'));
+    if (importoCents <= 0) rifiutaQr('Importo del bonifico non valido.');
+  }
+  const causale = (riferimento.trim() || causaleLibera.trim()).slice(0, 140);
+  return { tipo: 'bonifico', iban, beneficiario: nome, importoCents, causale, bic: bic.trim() };
+}
+
+// Testo del QR → dati strutturati. Errore leggibile se il formato non è riconosciuto.
+function leggiQr(valore) {
+  const testo = String(valore ?? '').replace(/^﻿/, '').trim();
+  if (!testo) rifiutaQr('Il QR è vuoto.');
+  if (testo.length > 1000) rifiutaQr('Contenuto del QR troppo lungo.');
+  if (testo.startsWith('PAGOPA|')) return leggiPagoPa(testo);
+  if (/^BCD\r?\n/.test(testo)) return leggiEpc(testo);
+  rifiutaQr('QR non riconosciuto: sono supportati gli avvisi pagoPA e i QR per bonifico SEPA.');
+}
+
+// Dati di pagamento di una scadenza e istruzioni per pagarla FUORI dall'app.
+// L'app non esegue pagamenti: non tocca denaro né credenziali. Prepara i dati, li fa copiare con un tocco
+// e apre il canale ufficiale (pagoPA checkout o app della banca); poi l'utente conferma con «Pagata».
+// Un pagamento dentro l'app richiederebbe un prestatore di servizi di pagamento (PSP) con contratto,
+// requisiti PSD2 e antiriciclaggio: il punto di estensione è `istruzioniPagamento`, che oggi restituisce
+// solo canali esterni.
+
+const CHECKOUT_PAGOPA = 'https://checkout.pagopa.it/';
+const CANALI_PAGAMENTO = ['pagopa', 'bonifico'];
+
+// pagaCon di una ricorrenza: { canale: 'pagopa', codiceAvviso, cfEnte } oppure
+// { canale: 'bonifico', iban, beneficiario, causale? }.
+function pagaConValido(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+  if (p.canale === 'pagopa') {
+    return Object.keys(p).every(k => ['canale', 'codiceAvviso', 'cfEnte'].includes(k)) && codiceAvvisoValido(p.codiceAvviso) && codiceFiscaleEnteValido(p.cfEnte);
+  }
+  if (p.canale === 'bonifico') {
+    return Object.keys(p).every(k => ['canale', 'iban', 'beneficiario', 'causale'].includes(k)) && ibanValido(p.iban) && p.iban === normalizzaIban(p.iban)
+      && typeof p.beneficiario === 'string' && p.beneficiario.trim().length > 0 && p.beneficiario.length <= 70
+      && (p.causale === undefined || typeof p.causale === 'string' && p.causale.length <= 140);
+  }
+  return false;
+}
+// Dal QR letto (qr.js) ai dati da salvare sulla scadenza.
+function pagaConDaQr(q) {
+  if (q.tipo === 'pagopa') return { canale: 'pagopa', codiceAvviso: q.codiceAvviso, cfEnte: q.cfEnte };
+  const p = { canale: 'bonifico', iban: q.iban, beneficiario: q.beneficiario };
+  if (q.causale) p.causale = q.causale;
+  return p;
+}
+// Raggruppa il codice in blocchi da 4 per leggerlo e dettarlo meglio (la copia resta senza spazi).
+const aBlocchi = testo => testo.replace(/(.{4})(?=.)/g, '$1 ');
+function istruzioniPagamento(pagaCon, importoEuro) {
+  if (pagaCon.canale === 'pagopa') {
+    return {
+      titolo: 'Avviso pagoPA',
+      voci: [
+        { etichetta: 'Codice avviso', mostra: aBlocchi(pagaCon.codiceAvviso), copia: pagaCon.codiceAvviso },
+        { etichetta: 'Codice fiscale ente', mostra: pagaCon.cfEnte, copia: pagaCon.cfEnte },
+        { etichetta: 'Importo', mostra: importoEuro, copia: null },
+      ],
+      link: { url: CHECKOUT_PAGOPA, etichetta: 'Apri pagoPA (sito ufficiale)' },
+      nota: 'Puoi pagare anche dall’app della tua banca, da app IO o in tabaccheria: inquadra il QR dell’avviso o inserisci codice avviso e codice fiscale ente.',
+    };
+  }
+  return {
+    titolo: 'Bonifico',
+    voci: [
+      { etichetta: 'Beneficiario', mostra: pagaCon.beneficiario, copia: pagaCon.beneficiario },
+      { etichetta: 'IBAN', mostra: aBlocchi(pagaCon.iban), copia: pagaCon.iban },
+      ...(pagaCon.causale ? [{ etichetta: 'Causale', mostra: pagaCon.causale, copia: pagaCon.causale }] : []),
+      { etichetta: 'Importo', mostra: importoEuro, copia: null },
+    ],
+    link: null,
+    nota: 'Apri l’app della tua banca e incolla i dati: molte app leggono anche il QR della bolletta.',
+  };
+}
+
 // Modello puro: conto, movimenti, ricorrenze e fondi. Importi interi in centesimi, date civili ISO.
 // Nessun accesso al browser. Le occorrenze delle ricorrenze sono generate dal motore collaudato di planning.js.
 // I nomi interni non devono coincidere con quelli di planning.js: il bundle concatena i due moduli.
@@ -365,7 +505,11 @@ function etichettaCadenza(mesi) {
   return CADENZE.find(([n]) => n === mesi)?.[1] ?? `Ogni ${mesi} mesi`;
 }
 function validaRicorrenza(r) {
-  verifica(oggetto(r) && Object.keys(r).every(k => ['id', 'tipo', 'titolo', 'importoCents', 'categoria', 'inizio', 'ogniMesi', 'fine', 'saltate', 'importi', 'regolaMensile', 'mesiEsclusi', 'fondo'].includes(k)), 'Scadenza non valida.');
+  verifica(oggetto(r) && Object.keys(r).every(k => ['id', 'tipo', 'titolo', 'importoCents', 'categoria', 'inizio', 'ogniMesi', 'fine', 'saltate', 'importi', 'regolaMensile', 'mesiEsclusi', 'fondo', 'pianoDal', 'pagaCon'].includes(k)), 'Scadenza non valida.');
+  // pagaCon: dati per pagare fuori dall'app (avviso pagoPA o bonifico), solo per le spese.
+  verifica(r.pagaCon === undefined || r.tipo === 'spesa' && pagaConValido(r.pagaCon), 'Dati di pagamento della scadenza non validi.');
+  // pianoDal: giorno in cui la spesa è entrata nel piano di accantonamento (serve a misurare il ritardo).
+  verifica(r.pianoDal === undefined || r.fondo !== undefined && validDate(r.pianoDal), 'Data di inizio del piano non valida.');
   verifica(r.fondo === undefined || r.tipo === 'spesa' && testo(r.fondo, 40), 'Fondo dell’impegno non valido.');
   verifica(testo(r.id, 200), 'Scadenza senza identificativo.');
   verifica(TIPI_RICORRENZA.includes(r.tipo), 'Una scadenza può essere solo una spesa o un’entrata.');
@@ -412,7 +556,8 @@ function validaConto(c, oggi) {
 }
 function validaDati(d, oggi) {
   verifica(oggetto(d) && d.schemaVersion === SCHEMA_MOVIMENTI, 'Versione dati non supportata.');
-  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese'].includes(k)), 'Campo dati non supportato.');
+  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese', 'esempio'].includes(k)), 'Campo dati non supportato.');
+  verifica(d.esempio === undefined || d.esempio === true, 'Indicatore dei dati di esempio non valido.');
   // Facoltativo: mesi (AAAA-MM) in cui si è scelto di pagare solo le spese fisse, senza accantonare.
   verifica(d.soloSpese === undefined || Array.isArray(d.soloSpese) && d.soloSpese.length <= MAX_ELEMENTI && new Set(d.soloSpese).size === d.soloSpese.length
     && d.soloSpese.every(m => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && m <= oggi.slice(0, 7)), 'Elenco dei mesi «solo spese fisse» non valido.');
@@ -571,7 +716,7 @@ function migraDati(grezzo, oggi) {
   let d;
   if (grezzo.schemaVersion === SCHEMA_MOVIMENTI) {
     d = copia({ schemaVersion: SCHEMA_MOVIMENTI, profilo: grezzo.profilo ?? null, categorie: grezzo.categorie, conto: grezzo.conto ?? null,
-      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null, ...(grezzo.soloSpese === undefined ? {} : { soloSpese: grezzo.soloSpese }) });
+      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null, ...(grezzo.soloSpese === undefined ? {} : { soloSpese: grezzo.soloSpese }), ...(grezzo.esempio === undefined ? {} : { esempio: grezzo.esempio }) });
     // Dati v5 salvati prima del confronto con la banca: l'ultimo controllo è la data del saldo.
     if (oggetto(d.conto) && d.conto.verificato === undefined) d.conto.verificato = d.conto.data;
   } else if (grezzo.schemaVersion === 4) {
@@ -622,6 +767,14 @@ function modificaMovimento(d, m, oggi) {
     // Il collegamento alla scadenza pagata resta, salvo cambio di tipo.
     if (serieId !== undefined && m.tipo === next.movimenti[i].tipo && next.movimenti[i].serieId === undefined) Object.assign(next.movimenti[i], { serieId, chiave });
     if (next.conto && next.movimenti[i].data !== next.conto.data) next.conto.inclusi = next.conto.inclusi.filter(id => id !== m.id);
+    // Pagamento di un impegno corretto: il prelievo dal fondo segue il nuovo importo (fino a quanto c'è nel fondo).
+    const j = next.movimenti.findIndex(x => x.id === `${m.id}${SUFFISSO_FONDO}`);
+    if (j >= 0) {
+      const p = next.movimenti[j];
+      const disponibile = saldoFondo(next.movimenti, p.categoria) + p.importoCents;
+      const usa = next.movimenti[i].tipo === 'spesa' ? Math.min(disponibile, next.movimenti[i].importoCents) : 0;
+      if (usa > 0) Object.assign(p, { importoCents: usa, data: next.movimenti[i].data }); else next.movimenti.splice(j, 1);
+    }
   });
 }
 function eliminaMovimento(d, id, oggi) {
@@ -637,8 +790,19 @@ function eliminaMovimento(d, id, oggi) {
 function aggiungiRicorrenza(d, r, oggi) { return conValidazione(d, oggi, next => { next.ricorrenze.push(copia(r)); }); }
 // Si modificano nome, importo, categoria e fine; per cambiare date o cadenza si termina e se ne crea una nuova.
 function modificaRicorrenza(d, id, campi, oggi) {
-  verifica(Object.keys(campi).every(k => ['titolo', 'importoCents', 'categoria', 'fine'].includes(k)), 'Modifica scadenza non supportata.');
-  return conValidazione(d, oggi, next => { Object.assign(trovaRicorrenza(next, id), copia(campi)); });
+  verifica(Object.keys(campi).every(k => ['titolo', 'importoCents', 'categoria', 'fine', 'inizio', 'pagaCon'].includes(k)), 'Modifica scadenza non supportata.');
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    // Spostare la data è possibile solo se nessuna scadenza è stata già pagata o saltata (le chiavi dipendono dalla data).
+    if (campi.inizio !== undefined && campi.inizio !== r.inizio) {
+      verifica(!next.movimenti.some(m => m.serieId === id) && r.saltate.length === 0, 'Questa scadenza ha già pagamenti o date saltate: per cambiarle data terminala e creane una nuova.');
+      verifica(validDate(campi.inizio) && campi.inizio >= oggi, 'La nuova data deve essere da oggi in poi.');
+      if (r.fine !== null && r.fine < campi.inizio) r.fine = null;
+    }
+    const { pagaCon, ...altri } = campi;
+    Object.assign(r, copia(altri));
+    if (pagaCon === null) delete r.pagaCon; else if (pagaCon !== undefined) r.pagaCon = copia(pagaCon);
+  });
 }
 // Termina dopo oggi: le occorrenze passate restano (pagate o da confermare), le future spariscono.
 function terminaRicorrenza(d, id, oggi) {
@@ -860,6 +1024,12 @@ function costoMensile(d, oggi) {
 // nel fondo; quando la spesa arriva si paga dal fondo e il saldo disponibile non subisce il colpo.
 const SUFFISSO_FONDO = ':fondo';
 const SOGLIA_SPESA_GROSSA = 10000;
+// Orizzonte di calcolo per una ricorrenza: almeno `mesi` mesi da oggi (o due cicli), e comunque fino
+// alla sua prima data. Così una spesa certa lontana (es. fra 3 anni) resta nel piano.
+function orizzonteDi(r, oggi, mesi = 24) {
+  const base = shiftMonth(oggi, Math.max(mesi, r.ogniMesi * 2));
+  return r.inizio > base ? r.inizio : base;
+}
 function mesiTra(meseA, meseB) {
   return (Number(meseB.slice(0, 4)) - Number(meseA.slice(0, 4))) * 12 + Number(meseB.slice(5, 7)) - Number(meseA.slice(5, 7));
 }
@@ -922,14 +1092,27 @@ function simulaImpegno(d, r, oggi, fine) {
   }
   return { eventi, cicli };
 }
+// Primo mese di quota del ciclo che termina con `chiave`: il mese dopo la scadenza precedente
+// (ricorrenti) oppure il mese in cui la spesa è entrata nel piano. null se non si può sapere.
+function meseInizioCiclo(d, r, chiave) {
+  const dal = r.pianoDal ? meseDi(r.pianoDal) : null;
+  if (r.ogniMesi > 0) {
+    const precedente = spostaMese(meseDi(chiave), -r.ogniMesi);
+    if (meseDi(r.inizio) <= precedente) { // c'è stata una scadenza precedente: il ciclo parte dal mese dopo
+      const da = spostaMese(precedente, 1);
+      return dal && dal > da ? dal : da;
+    }
+  }
+  return dal && dal <= meseDi(chiave) ? dal : null;
+}
 // Piano del mese per la vista "Acqua alla gola".
 function pianoAccantonamenti(d, oggi) {
-  const meseOggi = meseDi(oggi), orizzonte = shiftMonth(oggi, 24);
+  const meseOggi = meseDi(oggi);
   const impegni = [];
   let quotaMeseCents = 0, versatoMeseCents = 0, daVersareCents = 0, regimeCents = 0;
   const soloSpese = meseSoloSpese(d, meseOggi);
   for (const r of d.ricorrenze.filter(x => x.fondo)) {
-    const { cicli } = simulaImpegno(d, r, oggi, orizzonte);
+    const { cicli } = simulaImpegno(d, r, oggi, orizzonteDi(r, oggi));
     const fondoCents = saldoFondo(d.movimenti, r.fondo);
     const versato = versatoNelMese(d.movimenti, r.fondo, meseOggi);
     const ciclo = cicli[0] ?? null;
@@ -938,6 +1121,18 @@ function pianoAccantonamenti(d, oggi) {
     const voce = { ricorrenza: r, fondoCents, versatoMeseCents: versato, prossima: ciclo?.chiave ?? null, importoCents: ciclo?.importoCents ?? r.importoCents,
       mesi: ciclo?.mesi ?? null, quotaCents: ciclo?.quotaCents ?? 0, quotaMeseCents: ciclo?.quotaOraCents ?? 0, daVersareCents: ciclo?.daVersareOraCents ?? 0 };
     voce.mancanoCents = ciclo ? Math.max(0, voce.importoCents - fondoCents) : 0;
+    voce.coperturaPercento = ciclo ? Math.min(100, Math.floor(fondoCents / Math.max(1, voce.importoCents) * 100)) : null;
+    // Ritardo rispetto a un piano a quote costanti iniziato con il ciclo: atteso = importo × mesi passati / mesi del ciclo.
+    const inizioCiclo = ciclo ? meseInizioCiclo(d, r, ciclo.chiave) : null;
+    if (inizioCiclo && ciclo.chiave >= oggi) {
+      const totali = mesiTra(inizioCiclo, meseDi(ciclo.chiave)) + 1, passati = Math.min(totali, Math.max(0, mesiTra(inizioCiclo, meseOggi)));
+      voce.attesoCents = Math.floor(voce.importoCents * passati / totali);
+      voce.ritardoCents = Math.max(0, voce.attesoCents - fondoCents);
+    } else if (ciclo && ciclo.chiave < oggi) {
+      voce.attesoCents = voce.importoCents; voce.ritardoCents = voce.mancanoCents;
+    } else { voce.attesoCents = null; voce.ritardoCents = null; }
+    // Impegno concluso (una tantum pagata) con denaro rimasto nel fondo: da restituire al saldo.
+    voce.avanzoCents = ciclo ? 0 : fondoCents;
     voce.stato = !ciclo ? 'concluso' : voce.mancanoCents === 0 ? 'coperto' : ciclo.chiave < oggi || mesiTra(meseOggi, meseDi(ciclo.chiave)) <= 1 ? 'urgente'
       : soloSpese ? 'rimandato' : voce.daVersareCents === 0 ? 'in-linea' : 'da-versare';
     impegni.push(voce);
@@ -1003,7 +1198,7 @@ function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
   const accantonamenti = [];
   for (const r of d.ricorrenze.filter(x => x.fondo)) {
     // Orizzonte lungo: la scadenza che la quota del mese prepara può cadere molto dopo il mese scelto.
-    const { eventi, cicli } = simulaImpegno(d, r, oggi, shiftMonth(fine, 24));
+    const { eventi, cicli } = simulaImpegno(d, r, oggi, orizzonteDi(r, fine));
     // Parte di un impegno in scadenza nel mese che il fondo non copre: è una spesa del mese.
     for (const e of eventi) {
       if (e.quota || e.cents >= 0 || meseDi(e.data) !== mese) continue;
@@ -1058,10 +1253,12 @@ function aggiungiFondoAllElenco(next, fondo) {
   if (!next.categorie.risparmio.some(n => stessoNome(n, fondo)) && next.categorie.risparmio.length < MAX_CATEGORIE) next.categorie.risparmio.push(fondo);
 }
 // Nuovo impegno: una scadenza di spesa con il suo fondo. giaAccantonatoCents registra subito quanto è già da parte.
-function aggiungiImpegno(d, { id, titolo, importoCents, categoria, inizio, ogniMesi, giaAccantonatoCents = 0, idAccantonato }, oggi) {
+function aggiungiImpegno(d, { id, titolo, importoCents, categoria, inizio, ogniMesi, giaAccantonatoCents = 0, idAccantonato, pagaCon }, oggi) {
+  // Una spesa una tantum nel piano ha senso solo da oggi in poi (le ricorrenti possono essere iniziate prima).
+  verifica(ogniMesi > 0 || validDate(inizio) && inizio >= oggi, 'Una spesa una tantum da pianificare deve avere una data da oggi in poi.');
   return conValidazione(d, oggi, next => {
     const fondo = nomeFondoLibero(next, titolo);
-    next.ricorrenze.push({ id, tipo: 'spesa', titolo: titolo.trim(), importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [], fondo });
+    next.ricorrenze.push({ id, tipo: 'spesa', titolo: titolo.trim(), importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [], fondo, pianoDal: oggi, ...(pagaCon ? { pagaCon: copia(pagaCon) } : {}) });
     aggiungiFondoAllElenco(next, fondo);
     if (giaAccantonatoCents > 0) next.movimenti.push({ id: idAccantonato, tipo: 'risparmio', importoCents: giaAccantonatoCents, categoria: fondo, data: oggi, nota: `Già da parte per ${titolo.trim()}`.slice(0, 200) });
   });
@@ -1072,12 +1269,32 @@ function preparaImpegno(d, id, oggi) {
     const r = trovaRicorrenza(next, id);
     verifica(r.tipo === 'spesa' && !r.fondo, 'Solo una scadenza di spesa non ancora preparata può diventare un impegno.');
     r.fondo = nomeFondoLibero(next, r.titolo);
+    r.pianoDal = oggi;
     aggiungiFondoAllElenco(next, r.fondo);
   });
 }
-// Torna una scadenza normale: il denaro nel fondo resta lì, prelevabile da Registra.
-function togliImpegno(d, id, oggi) {
-  return conValidazione(d, oggi, next => { const r = trovaRicorrenza(next, id); verifica(r.fondo, 'Non è un impegno.'); delete r.fondo; });
+// Torna una scadenza normale. Con idPrelievo quanto c'è nel fondo torna nel saldo; senza, resta nel fondo
+// (visibile tra i fondi e prelevabile da Registra).
+function togliImpegno(d, id, oggi, idPrelievo = null) {
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    verifica(r.fondo, 'Non è un impegno.');
+    const cents = saldoFondo(next.movimenti, r.fondo);
+    if (idPrelievo && cents > 0) next.movimenti.push({ id: idPrelievo, tipo: 'prelievo', importoCents: cents, categoria: r.fondo, data: oggi, nota: `Tolto dal piano: ${r.titolo}`.slice(0, 200) });
+    delete r.fondo; delete r.pianoDal;
+  });
+}
+// Quanto c'è nel fondo di un impegno (per chiedere all'utente cosa farne prima di toglierlo dal piano).
+function fondoDi(d, id) { const r = trovaRicorrenza(d, id); return r.fondo ? saldoFondo(d.movimenti, r.fondo) : 0; }
+// Rimette nel saldo quanto resta nel fondo di un impegno concluso (o tolto dal piano).
+function liberaFondo(d, id, oggi, idMovimento) {
+  const r = trovaRicorrenza(d, id);
+  verifica(r.fondo, 'Non è un impegno.');
+  const cents = saldoFondo(d.movimenti, r.fondo);
+  verifica(cents > 0, 'Nel fondo non c’è niente da rimettere nel saldo.');
+  return conValidazione(d, oggi, next => {
+    next.movimenti.push({ id: idMovimento, tipo: 'prelievo', importoCents: cents, categoria: r.fondo, data: oggi, nota: `Avanzo di ${r.titolo}`.slice(0, 200) });
+  });
 }
 // Accantona in un tocco le quote ancora da versare questo mese (tutte, o solo un impegno).
 function accantonaQuote(d, oggi, prefissoId, soloId = null) {
@@ -1131,9 +1348,15 @@ function pagaScadenza(d, id, chiave, oggi, idMovimento) {
   });
 }
 
+// Scadenza già registrata con lo stesso avviso pagoPA (o stesso IBAN e causale): evita i doppioni da QR.
+function scadenzaConStessoPagamento(d, pagaCon) {
+  return d.ricorrenze.find(r => r.pagaCon && r.pagaCon.canale === pagaCon.canale && (pagaCon.canale === 'pagopa'
+    ? r.pagaCon.codiceAvviso === pagaCon.codiceAvviso
+    : r.pagaCon.iban === pagaCon.iban && (r.pagaCon.causale ?? '') === (pagaCon.causale ?? '') && (pagaCon.causale ?? '') !== '')) ?? null;
+}
 // Prossima scadenza da pagare (né saltata né già pagata) da oggi in poi.
 function prossimaData(d, r, oggi) {
-  const fine = r.fine ?? shiftMonth(oggi, Math.max(12, r.ogniMesi * 2));
+  const fine = r.fine ?? orizzonteDi(r, oggi, 12);
   const pagate = new Set(d.movimenti.filter(m => m.serieId === r.id).map(m => m.chiave));
   return dateRicorrenza(r, oggi, fine).find(k => !r.saltate.includes(k) && !pagate.has(k)) ?? null;
 }
@@ -1173,6 +1396,147 @@ function andamentoMesi(movimenti, meseFinale, quanti = 6) {
   });
 }
 
+// Archivio locale dei dati: localStorage protetto da un Web Lock esclusivo e da un controllo di revisione.
+// Regole (invariate rispetto alle versioni precedenti):
+// - si scrive solo dentro il blocco esclusivo condiviso da tutte le schede;
+// - prima di scrivere si confronta l'intero valore salvato con quello letto (baseline): se un'altra scheda
+//   ha salvato nel frattempo, la scrittura è rifiutata e nulla viene sovrascritto;
+// - ogni salvataggio incrementa storageRevision;
+// - le chiavi delle versioni precedenti restano intatte (rollback) finché l'utente non cancella tutto.
+// Il modulo non conosce l'interfaccia: storage e locks sono iniettati, i messaggi li decide chi lo usa.
+const CHIAVE_ARCHIVIO = 'scadenzario.pwa.v5';
+const CHIAVI_PRECEDENTI = Object.freeze(['scadenzario.pwa.v4', 'scadenzario.pwa.v3', 'scadenzario.pwa.v1']);
+const NOME_BLOCCO = 'scadenzario.pwa.v3.writer';
+// Promemoria del backup: data e revisione dell'ultima esportazione (fuori dai dati, non serve nel backup).
+const CHIAVE_ULTIMO_BACKUP = 'scadenzario.pwa.ultimo-backup';
+const GIORNI_PROMEMORIA_BACKUP = 14;
+const REVISIONI_PRIMA_DEL_PROMEMORIA = 5;
+const giorni = (da, a) => Math.round((Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10)) - Date.UTC(+da.slice(0, 4), +da.slice(5, 7) - 1, +da.slice(8, 10))) / 86400000);
+// Serve un backup? Solo se ci sono modifiche dopo l'ultimo e sono passati abbastanza giorni (o non ce n'è mai stato uno).
+// Restituisce null oppure { mai: true } / { giorni: n }.
+function promemoriaBackup(ultimo, revisione, oggi) {
+  if (revisione < REVISIONI_PRIMA_DEL_PROMEMORIA) return null;
+  if (!ultimo) return { mai: true };
+  if (revisione <= ultimo.revisione) return null;
+  const n = giorni(ultimo.data, oggi);
+  return n >= GIORNI_PROMEMORIA_BACKUP ? { giorni: n } : null;
+}
+
+class ErroreArchivio extends Error {
+  constructor(messaggio, codice) { super(messaggio); this.name = 'ErroreArchivio'; this.codice = codice; }
+}
+
+function creaArchivio({ storage, locks, schema }) {
+  let baseline = null;
+  let revisione = 0;
+  let dentroBlocco = 0;
+  let bloccato = false;
+  return {
+    get revisione() { return revisione; },
+    // Impronta dello stato letto: serve a capire se i dati sono cambiati durante un'operazione asincrona.
+    get firma() { return baseline; },
+    get bloccato() { return bloccato; },
+    blocca() { bloccato = true; },
+    inConflitto() { return bloccato || storage.getItem(CHIAVE_ARCHIVIO) !== baseline; },
+    // Esegue azione() dentro il blocco esclusivo. Può restituire una Promise (Web Lock asincrono).
+    conBlocco(azione) {
+      if (!locks?.request) throw new ErroreArchivio('questo browser non offre il blocco sicuro tra schede. Usa un browser aggiornato in HTTPS o localhost.', 'blocco-assente');
+      return locks.request(NOME_BLOCCO, { mode: 'exclusive' }, () => {
+        dentroBlocco += 1;
+        try { return azione(); } finally { dentroBlocco -= 1; }
+      });
+    },
+    // Lettura all'avvio. Restituisce i dati grezzi da migrare e la chiave da cui provengono (null se vuoto).
+    carica() {
+      const attuale = storage.getItem(CHIAVE_ARCHIVIO);
+      baseline = attuale;
+      if (attuale !== null) {
+        const grezzo = JSON.parse(attuale);
+        if (!grezzo || typeof grezzo !== 'object' || grezzo.schemaVersion !== schema || !Number.isSafeInteger(grezzo.storageRevision) || grezzo.storageRevision < 1) {
+          throw new ErroreArchivio('Archivio locale non valido. Nessun dato è stato modificato: puoi ripristinare un backup', 'archivio-non-valido');
+        }
+        revisione = grezzo.storageRevision;
+        return { grezzo, chiave: CHIAVE_ARCHIVIO };
+      }
+      for (const chiave of CHIAVI_PRECEDENTI) {
+        const testo = storage.getItem(chiave);
+        if (testo === null) continue;
+        const grezzo = JSON.parse(testo);
+        if (![1, 2, 3, 4].includes(grezzo?.schemaVersion)) throw new ErroreArchivio('Dati della versione precedente non riconosciuti. Nessun dato è stato modificato', 'precedente-non-valido');
+        return { grezzo, chiave };
+      }
+      return { grezzo: null, chiave: null };
+    },
+    // Scrittura: solo dentro il blocco e solo se nessun'altra scheda ha salvato dopo la lettura.
+    scrivi(dati) {
+      if (!dentroBlocco) throw new ErroreArchivio('Scrittura senza blocco esclusivo non consentita.', 'fuori-blocco');
+      if (this.inConflitto()) throw new ErroreArchivio('Dati aggiornati in un’altra scheda. Ricarica prima di salvare.', 'conflitto');
+      const prossima = revisione + 1;
+      if (!Number.isSafeInteger(prossima)) throw new ErroreArchivio('Revisione dati oltre il limite.', 'revisione');
+      const testo = JSON.stringify({ ...dati, storageRevision: prossima });
+      storage.setItem(CHIAVE_ARCHIVIO, testo);
+      baseline = testo;
+      revisione = prossima;
+    },
+    ultimoBackup() {
+      try {
+        const v = JSON.parse(storage.getItem(CHIAVE_ULTIMO_BACKUP));
+        return v && /^\d{4}-\d{2}-\d{2}$/.test(v.data) && Number.isSafeInteger(v.revisione) ? v : null;
+      } catch { return null; }
+    },
+    segnaBackup(data) {
+      try { storage.setItem(CHIAVE_ULTIMO_BACKUP, JSON.stringify({ data, revisione })); return true; } catch { return false; }
+    },
+    dimenticaBackup() { storage.removeItem(CHIAVE_ULTIMO_BACKUP); },
+    rimuoviPrecedenti() {
+      if (!dentroBlocco) throw new ErroreArchivio('Cancellazione senza blocco esclusivo non consentita.', 'fuori-blocco');
+      for (const chiave of CHIAVI_PRECEDENTI) storage.removeItem(chiave);
+    },
+  };
+}
+
+// Dati di esempio per provare l'app senza inserire nulla. Costruiti con le stesse funzioni del modello,
+// quindi sempre validi; le date sono relative a oggi. Il campo esempio: true li distingue dai dati reali.
+
+function giornoDelMese(mese, giorno) {
+  const ultimo = new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)), 0)).getUTCDate();
+  return `${mese}-${String(Math.min(giorno, ultimo)).padStart(2, '0')}`;
+}
+
+function datiEsempio(oggi) {
+  const mese = meseDi(oggi);
+  // Saldo di riferimento a fine del mese scorso: le scadenze del mese corrente fino a oggi risultano pagate.
+  const fineMeseScorso = giornoDelMese(spostaMese(mese, -1), 31);
+  let d = impostaConto(datiVuoti(), { saldoCents: 245000, data: fineMeseScorso, sogliaCents: 30000 }, oggi);
+  const ricorrenza = (id, tipo, titolo, importoCents, categoria, inizio, ogniMesi) =>
+    ({ id: `esempio-${id}`, tipo, titolo, importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [] });
+  for (const r of [
+    ricorrenza('stipendio', 'entrata', 'Stipendio', 185000, 'Stipendio', giornoDelMese(mese, 27), 1),
+    ricorrenza('affitto', 'spesa', 'Affitto', 75000, 'Casa', giornoDelMese(mese, 5), 1),
+    ricorrenza('luce-gas', 'spesa', 'Luce e gas', 9000, 'Bollette', giornoDelMese(mese, 15), 2),
+    ricorrenza('telefono', 'spesa', 'Telefono e internet', 2990, 'Bollette', giornoDelMese(mese, 10), 1),
+    ricorrenza('streaming', 'spesa', 'Streaming', 1399, 'Abbonamenti', giornoDelMese(mese, 3), 1),
+    ricorrenza('palestra', 'spesa', 'Palestra', 3900, 'Svago', giornoDelMese(mese, 1), 1),
+  ]) d = aggiungiRicorrenza(d, r, oggi);
+  // Spese grosse in arrivo, pianificate in «Acqua alla gola».
+  d = aggiungiImpegno(d, { id: 'esempio-assicurazione', titolo: 'Assicurazione auto', importoCents: 62000, categoria: 'Trasporti',
+    inizio: giornoDelMese(spostaMese(mese, 5), 20), ogniMesi: 12, giaAccantonatoCents: 15000, idAccantonato: 'esempio-gia-assicurazione' }, oggi);
+  d = aggiungiImpegno(d, { id: 'esempio-bollo', titolo: 'Bollo auto', importoCents: 21000, categoria: 'Trasporti',
+    inizio: giornoDelMese(spostaMese(mese, 8), 30), ogniMesi: 12 }, oggi);
+  d = aggiungiImpegno(d, { id: 'esempio-tari', titolo: 'TARI', importoCents: 28000, categoria: 'Casa',
+    inizio: giornoDelMese(spostaMese(mese, 3), 16), ogniMesi: 0 }, oggi);
+  // Scadenze del mese già passate: confermate come pagate o incassate.
+  for (const s of scadenzeAperte(d, oggi, oggi)) d = pagaScadenza(d, s.serieId, s.chiave, oggi, `esempio-pag-${s.serieId}-${s.chiave}`);
+  // Qualche spesa quotidiana del mese.
+  const spese = [['spesa-1', 6430, 'Spesa alimentare', 2, 'Supermercato'], ['benzina', 4000, 'Trasporti', 4, 'Benzina'],
+    ['spesa-2', 3815, 'Spesa alimentare', 9, 'Supermercato'], ['cena', 4600, 'Svago', 12, 'Pizzeria con amici']];
+  for (const [id, importoCents, categoria, giorno, nota] of spese) {
+    const data = giornoDelMese(mese, giorno);
+    if (data <= oggi) d = aggiungiMovimento(d, { id: `esempio-${id}`, tipo: 'spesa', importoCents, categoria, data, nota }, oggi);
+  }
+  return { ...d, esempio: true };
+}
+
 
 // Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
@@ -1191,21 +1555,24 @@ function syncThemeColorMetadata() {
 }
 syncThemeColorMetadata();
 
-const STORAGE_KEY = 'scadenzario.pwa.v5';
-// Le chiavi precedenti restano intatte dopo la conversione: servono per il rollback.
-const LEGACY_KEYS = ['scadenzario.pwa.v4', 'scadenzario.pwa.v3', 'scadenzario.pwa.v1'];
-// Stesso lock delle versioni precedenti: conversione e vecchie schede aperte restano serializzate.
-const STORAGE_LOCK = 'scadenzario.pwa.v3.writer';
+// Archivio locale (archivio.js): Web Lock esclusivo, controllo tra schede, chiavi precedenti intatte.
+const archivio = creaArchivio({ storage: localStorage, locks: navigator.locks, schema: SCHEMA_MOVIMENTI });
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
 const SCHEDE = [['home', 'Home'], ['registra', 'Registra'], ['acqua', 'Acqua alla gola'], ['scadenze', 'Scadenze'], ['report', 'Report']];
 const VISTE = [...SCHEDE.map(([v]) => v), 'impostazioni'];
+// Icone delle schede: SVG in linea (nessuna risorsa esterna), decorative: l'etichetta resta testo.
+const ICONE = {
+  home: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
+  registra: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',
+  acqua: '<path d="M12 3.5c3.2 4 6 7.2 6 10.3a6 6 0 0 1-12 0c0-3.1 2.8-6.3 6-10.3z"/><path d="M8.5 14.5a3.5 3.5 0 0 0 3.5 3"/>',
+  scadenze: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  report: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+  qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
+};
+const icona = id => `<svg class="icona" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONE[id]}</svg>`;
 const LIMITE_BACKUP = 5 * 1024 * 1024;
 
 let dati = datiVuoti();
-let storageBaseline = null;
-let storageRevision = 0;
-let insideStorageLock = 0;
-let storageBlocked = false;
 let vista = 'home';
 let periodo = 3;
 let meseReport = meseDi(todayIso());
@@ -1215,7 +1582,15 @@ let modificaConto = false;
 let confronto = null;
 const GIORNI_PROMEMORIA_BANCA = 7;
 const CADENZE_IMPEGNO = [[0, 'Una volta'], [12, 'Ogni anno'], [6, 'Ogni 6 mesi'], [3, 'Ogni 3 mesi']];
-const bozzaImpegno = { ripete: 12, categoria: null };
+// Bozza del nuovo impegno: i campi sopravvivono ai re-render (chip) e possono arrivare da un QR code.
+const nuovaBozzaImpegno = () => ({ ripete: 12, categoria: null, nome: '', importo: '', data: '', gia: '', pagaCon: null });
+const bozzaImpegno = nuovaBozzaImpegno();
+// Pannello «Da QR code» aperto nel modulo del nuovo impegno.
+let pannelloQr = false;
+// Scadenza di cui mostrare i dati per pagarla fuori dall'app: id della ricorrenza oppure null.
+let pagamentoAperto = null;
+// Lettura del QR dalla foto: solo dove il browser offre BarcodeDetector (Chrome su Android). Su iPhone si incolla il testo.
+const lettoreQrDisponibile = () => typeof window.BarcodeDetector === 'function';
 // Mese mostrato in «Quanto versare»: si riallinea da solo al mese corrente quando questo cambia.
 let meseAcqua = meseDi(todayIso());
 let contoNegativo = false;
@@ -1264,7 +1639,7 @@ function nuovoId() {
 }
 function nuovaBozza() {
   return { tipo: 'spesa', categoria: { spesa: null, entrata: null, risparmio: null }, importo: '', data: null, nota: '', fine: '',
-    ripete: 0, primaPagata: true, modificaId: null, modificaRicorrenzaId: null };
+    ripete: 0, primaPagata: true, nelPiano: true, modificaId: null, modificaRicorrenzaId: null };
 }
 function resetBozza({ tieniTipo = true } = {}) {
   const { tipo, categoria } = bozza;
@@ -1288,36 +1663,35 @@ function showToast(message, isError = false, azione = null) {
   toastTimer = setTimeout(() => { toastElement.hidden = true; }, azione ? 6000 : 3000);
 }
 function showStorageProblem(message, conflict = false) {
-  storageBlocked = true;
+  archivio.blocca();
   storageNotice.hidden = false;
   storageNotice.innerHTML = `<strong>${escapeHtml(message)}</strong> <button class="text-button" type="button" data-action="esporta-conflitto">Esporta copia locale</button> <button class="text-button" type="button" data-action="ricarica">Ricarica</button>`;
   if (conflict) showToast(message, true);
 }
 
 // ---- Archivio locale ------------------------------------------------------
+// Esegue action() nel blocco esclusivo; se il blocco non è disponibile lo dice e non salva nulla.
 function withStorageLock(action) {
-  if (!navigator.locks?.request) {
-    showStorageProblem('Salvataggi bloccati: questo browser non offre il blocco sicuro tra schede. Usa un browser aggiornato in HTTPS o localhost.');
+  try {
+    const result = archivio.conBlocco(action);
+    return result?.then ? result.catch(error => { showStorageProblem(`Salvataggio bloccato: ${error.message}`); return false; }) : result;
+  } catch (error) {
+    showStorageProblem(error.codice === 'blocco-assente' ? `Salvataggi bloccati: ${error.message}` : `Salvataggio bloccato: ${error.message}`);
     return false;
   }
-  try {
-    const result = navigator.locks.request(STORAGE_LOCK, { mode: 'exclusive' }, () => {
-      insideStorageLock += 1;
-      try { return action(); } finally { insideStorageLock -= 1; }
-    });
-    return result?.then ? result.catch(error => { showStorageProblem(`Salvataggio bloccato: ${error.message}`); return false; }) : result;
-  } catch (error) { showStorageProblem(`Salvataggio bloccato: ${error.message}`); return false; }
 }
-// Soltanto dentro il Web Lock: confronto dell'intero valore salvato più revisione.
-function persist() {
-  if (!insideStorageLock) throw new Error('Scrittura senza blocco esclusivo non consentita.');
-  if (storageBlocked || localStorage.getItem(STORAGE_KEY) !== storageBaseline) throw new Error('Dati aggiornati in un’altra scheda. Ricarica prima di salvare.');
-  const revision = storageRevision + 1;
-  if (!Number.isSafeInteger(revision)) throw new Error('Revisione dati oltre il limite.');
-  const raw = JSON.stringify({ ...dati, storageRevision: revision });
-  localStorage.setItem(STORAGE_KEY, raw);
-  storageBaseline = raw;
-  storageRevision = revision;
+function persist() { archivio.scrivi(dati); }
+// Archiviazione permanente: chiesta al browser dopo il primo salvataggio, così i dati non vengono
+// eliminati per liberare spazio (Safari e Chrome possono svuotare lo storage dei siti poco usati).
+let archiviazione = 'sconosciuta';
+let archiviazioneRichiesta = false;
+async function chiediArchiviazionePermanente() {
+  if (archiviazioneRichiesta || !navigator.storage?.persist) return;
+  archiviazioneRichiesta = true;
+  try {
+    archiviazione = (await navigator.storage.persisted?.()) || (await navigator.storage.persist()) ? 'permanente' : 'normale';
+  } catch { archiviazione = 'normale'; }
+  if (vista === 'impostazioni') render();
 }
 function afterSave(result, done) {
   return result?.then ? result.then(saved => { done(saved === true); return saved; }) : (done(result === true), result);
@@ -1328,7 +1702,7 @@ function commit(cambia, { messaggio = null, azione = null, dopo = () => {}, erro
     const precedenti = dati;
     try {
       if (guardia && !guardia()) { showToast('Operazione superata da una più recente: nessun dato è stato sostituito.', true); return false; }
-      if (storageBlocked || localStorage.getItem(STORAGE_KEY) !== storageBaseline) {
+      if (archivio.inConflitto()) {
         showStorageProblem('Un’altra scheda ha salvato dati più recenti. Salvataggio bloccato: nessun dato è stato sostituito.', true);
         return false;
       }
@@ -1346,6 +1720,7 @@ function commit(cambia, { messaggio = null, azione = null, dopo = () => {}, erro
   });
   return afterSave(esito, ok => {
     if (!ok) return;
+    chiediArchiviazionePermanente();
     dopo();
     render();
     if (messaggio) showToast(messaggio, false, azione);
@@ -1356,39 +1731,25 @@ function commitAnnullabile(cambia, annulla, messaggio, dopo = () => {}) {
   return commit(cambia, { messaggio, azione: { action: 'annulla', label: 'Annulla' }, dopo: () => { annullaUltima = annulla; dopo(); } });
 }
 function loadSavedState() {
-  const current = localStorage.getItem(STORAGE_KEY);
-  storageBaseline = current;
-  if (current !== null) {
-    const parsed = JSON.parse(current);
-    if (!parsed || typeof parsed !== 'object' || parsed.schemaVersion !== SCHEMA_MOVIMENTI || !Number.isSafeInteger(parsed.storageRevision) || parsed.storageRevision < 1) {
-      throw new Error('Archivio locale non valido. Nessun dato è stato modificato: puoi ripristinare un backup');
+  const { grezzo, chiave } = archivio.carica();
+  if (grezzo === null) return;
+  if (chiave === CHIAVE_ARCHIVIO) { dati = migraDati(grezzo, todayIso()); return; }
+  // Dati di una versione precedente: conversione salvata nella chiave nuova, la vecchia resta intatta.
+  const convertiti = migraDati(grezzo, todayIso());
+  dati = convertiti;
+  const esito = withStorageLock(() => {
+    if (archivio.inConflitto()) {
+      showStorageProblem('Un’altra scheda ha già convertito i dati. Ricarica la pagina: nulla è stato sovrascritto.');
+      return false;
     }
-    dati = migraDati(parsed, todayIso());
-    storageRevision = parsed.storageRevision;
-    return;
-  }
-  for (const key of LEGACY_KEYS) {
-    const raw = localStorage.getItem(key);
-    if (raw === null) continue;
-    const parsed = JSON.parse(raw);
-    if (![1, 2, 3, 4].includes(parsed?.schemaVersion)) throw new Error('Dati della versione precedente non riconosciuti. Nessun dato è stato modificato');
-    const convertiti = migraDati(parsed, todayIso());
-    dati = convertiti;
-    const esito = withStorageLock(() => {
-      if (localStorage.getItem(STORAGE_KEY) !== null) {
-        showStorageProblem('Un’altra scheda ha già convertito i dati. Ricarica la pagina: nulla è stato sovrascritto.');
-        return false;
-      }
-      try { dati = convertiti; persist(); return true; }
-      catch (error) { showStorageProblem(`Conversione non salvata: ${error.message}. I dati precedenti sono intatti.`); return false; }
-    });
-    afterSave(esito, ok => {
-      if (!ok) return;
-      render();
-      showToast(`Dati precedenti convertiti: ${convertiti.movimenti.length} movimenti e ${convertiti.ricorrenze.length} scadenze.`);
-    });
-    return;
-  }
+    try { dati = convertiti; persist(); return true; }
+    catch (error) { showStorageProblem(`Conversione non salvata: ${error.message}. I dati precedenti sono intatti.`); return false; }
+  });
+  afterSave(esito, ok => {
+    if (!ok) return;
+    render();
+    showToast(`Dati precedenti convertiti: ${convertiti.movimenti.length} movimenti e ${convertiti.ricorrenze.length} scadenze.`);
+  });
 }
 
 // ---- Backup ---------------------------------------------------------------
@@ -1404,26 +1765,28 @@ function scarica(nome, contenuto) {
 }
 function exportBackup() {
   scarica(`scadenzario-backup-${todayIso()}.json`, { app: 'Scadenzario', esportatoIl: new Date().toISOString(), ...dati });
-  showToast('Backup JSON esportato.');
+  archivio.segnaBackup(todayIso());
+  showToast('Backup esportato: conservalo fuori dal telefono (email, cloud o computer).');
+  if (vista === 'home' || vista === 'impostazioni') render();
 }
 function exportConflictDraft() {
-  scarica(`scadenzario-copia-locale-${todayIso()}.json`, { app: 'Scadenzario', conflictDraft: true, sourceRevision: storageRevision, esportatoIl: new Date().toISOString(), ...dati });
+  scarica(`scadenzario-copia-locale-${todayIso()}.json`, { app: 'Scadenzario', conflictDraft: true, sourceRevision: archivio.revisione, esportatoIl: new Date().toISOString(), ...dati });
 }
 async function restoreBackup(file) {
-  const session = ++importSession, expected = storageBaseline;
+  const session = ++importSession, expected = archivio.firma;
   try {
     if (file.size > LIMITE_BACKUP) throw new Error('backup oltre il limite di 5 MB.');
     const text = await file.text();
     if (session !== importSession) return;
-    if (storageBaseline !== expected) throw new Error('i dati sono cambiati durante la lettura. Riprova.');
+    if (archivio.firma !== expected) throw new Error('i dati sono cambiati durante la lettura. Riprova.');
     const parsed = JSON.parse(text);
     if (parsed?.conflictDraft === true) throw new Error('è una copia di conflitto: confrontala a mano, non può sostituire i dati.');
     if (parsed?.app !== 'Scadenzario') throw new Error('non è un backup Scadenzario.');
     const nuovi = migraDati(parsed, todayIso());
     if (!window.confirm(`Il backup contiene ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze. Sostituire tutti i dati di questo browser?`)) return;
     await commit(() => nuovi, {
-      messaggio: 'Backup ripristinato.',
-      guardia: () => session === importSession && storageBaseline === expected,
+      messaggio: `Backup ripristinato: ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze.`,
+      guardia: () => session === importSession && archivio.firma === expected,
       dopo: () => { resetBozza({ tieniTipo: false }); vista = 'home'; meseReport = meseDi(todayIso()); filtroCategoria = null; annullaUltima = null; },
     });
   } catch (error) {
@@ -1438,10 +1801,11 @@ function cancellaTutto() {
   const esito = withStorageLock(() => {
     const precedenti = dati;
     try {
-      if (storageBlocked || localStorage.getItem(STORAGE_KEY) !== storageBaseline) { showStorageProblem('Un’altra scheda ha salvato dati più recenti. Cancellazione bloccata.', true); return false; }
+      if (archivio.inConflitto()) { showStorageProblem('Un’altra scheda ha salvato dati più recenti. Cancellazione bloccata.', true); return false; }
       dati = datiVuoti();
       persist();
-      for (const key of LEGACY_KEYS) localStorage.removeItem(key);
+      archivio.rimuoviPrecedenti();
+      archivio.dimenticaBackup();
       return true;
     } catch (error) { dati = precedenti; showToast(`Cancellazione non riuscita: ${error.message}`, true); return false; }
   });
@@ -1476,7 +1840,10 @@ function salvaMovimento() {
   let cambia, messaggio;
   if (bozza.modificaRicorrenzaId !== null) {
     const id = bozza.modificaRicorrenzaId;
-    cambia = d => modificaRicorrenza(d, id, { titolo: nota || categoria, importoCents: cents, categoria, fine: valoreCampo('#fine') || null }, oggi);
+    const campi = { titolo: nota || categoria, importoCents: cents, categoria, fine: valoreCampo('#fine') || null };
+    const originale = dati.ricorrenze.find(r => r.id === id);
+    if (originale && dataRicorrenzaModificabile(originale) && valoreCampo('#data') && data !== originale.inizio) campi.inizio = data;
+    cambia = d => modificaRicorrenza(d, id, campi, oggi);
     messaggio = `Scadenza aggiornata: ${nota || categoria} ${euro(cents)}`;
   } else if (bozza.modificaId !== null) {
     const movimento = { id: bozza.modificaId, tipo, importoCents: cents, categoria, data };
@@ -1488,11 +1855,17 @@ function salvaMovimento() {
     const ricorrenza = { id: nuovoId(), tipo, titolo: nota || categoria, importoCents: cents, categoria, inizio: data, ogniMesi: bozza.ripete, fine: bozza.ripete > 0 ? valoreCampo('#fine') || null : null, saltate: [] };
     const pagaSubito = bozza.ripete > 0 && bozza.primaPagata && data <= oggi;
     const idPagamento = nuovoId();
+    // Spesa certa futura o non mensile: entra nel piano di accantonamento (fondo dedicato), salvo scelta contraria.
+    const nelPiano = tipo === 'spesa' && bozza.ripete !== 1 && bozza.nelPiano && (bozza.ripete > 1 || data > oggi);
     cambia = d => {
-      const conRicorrenza = aggiungiRicorrenza(d, ricorrenza, oggi);
-      return pagaSubito ? aggiungiMovimento(conRicorrenza, pagamentoDaScadenza(conRicorrenza, ricorrenza.id, data, oggi, idPagamento), oggi) : conRicorrenza;
+      const conRicorrenza = nelPiano
+        ? aggiungiImpegno(d, { id: ricorrenza.id, titolo: ricorrenza.titolo, importoCents: cents, categoria, inizio: data, ogniMesi: bozza.ripete }, oggi)
+        : aggiungiRicorrenza(d, ricorrenza, oggi);
+      const conFine = nelPiano && ricorrenza.fine ? modificaRicorrenza(conRicorrenza, ricorrenza.id, { fine: ricorrenza.fine }, oggi) : conRicorrenza;
+      return pagaSubito ? pagaScadenza(conFine, ricorrenza.id, data, oggi, idPagamento) : conFine;
     };
-    messaggio = bozza.ripete > 0 ? `Scadenza creata: ${ricorrenza.titolo} ${euro(cents)}, ${etichettaCadenza(bozza.ripete).toLowerCase()}` : `Programmata per il ${dataBreve(data)}: ${ricorrenza.titolo} ${euro(cents)}`;
+    messaggio = (bozza.ripete > 0 ? `Scadenza creata: ${ricorrenza.titolo} ${euro(cents)}, ${etichettaCadenza(bozza.ripete).toLowerCase()}` : `Programmata per il ${dataBreve(data)}: ${ricorrenza.titolo} ${euro(cents)}`)
+      + (nelPiano ? '. Nel piano: trovi la quota mensile in «Acqua alla gola».' : '');
   } else {
     if (data > oggi) { erroreForm('Accantonamenti e prelievi non possono avere una data futura.', '#errore-movimento', '#data'); return; }
     const movimento = { id: nuovoId(), tipo, importoCents: cents, categoria, data };
@@ -1504,6 +1877,8 @@ function salvaMovimento() {
   const esito = commit(cambia, { messaggio, dopo: dopoSalvataggio(tipo, categoria), errore: erroreForm });
   afterSave(esito, () => { salvataggioInCorso = false; });
 }
+// La data di una scadenza si sposta solo se non ci sono pagamenti né date saltate (stessa regola del modello).
+function dataRicorrenzaModificabile(r) { return r.saltate.length === 0 && !dati.movimenti.some(m => m.serieId === r.id); }
 function apriModifica(id) {
   const m = dati.movimenti.find(x => x.id === id);
   if (!m) return;
@@ -1565,9 +1940,13 @@ function vistaRegistra() {
   const toggle = inModifica || inModificaRicorrenza ? `<p class="tipo-fisso">${escapeHtml(ETICHETTE_TIPO[tipo])}</p>`
     : `<div class="tipo-toggle" role="group" aria-label="Tipo di movimento">${[['spesa', 'Spesa'], ['entrata', 'Entrata'], ['risparmio', 'Accantona']].map(([t, etichetta]) => `<button type="button" class="tipo tipo-${t}" data-action="tipo" data-tipo="${t}" aria-pressed="${t === tipo || t === 'risparmio' && fondo}">${etichetta}</button>`).join('')}</div>
       ${fondo ? `<div class="chips" role="group" aria-label="Verso del fondo"><button type="button" class="chip" data-action="tipo" data-tipo="risparmio" aria-pressed="${tipo === 'risparmio'}">Versa nel fondo</button><button type="button" class="chip" data-action="tipo" data-tipo="prelievo" aria-pressed="${tipo === 'prelievo'}">Preleva dal fondo</button></div>` : ''}`;
+  const ricorrenzaInModifica = inModificaRicorrenza ? dati.ricorrenze.find(r => r.id === bozza.modificaRicorrenzaId) : null;
+  const dataModificabile = Boolean(ricorrenzaInModifica) && dataRicorrenzaModificabile(ricorrenzaInModifica);
   const ripetizione = TIPI_RICORRENZA.includes(tipo) && !inModifica && !inModificaRicorrenza
     ? `<fieldset class="chips"><legend>Si ripete</legend>${CADENZE.map(([n, etichetta]) => `<button type="button" class="chip" data-action="ripete" data-mesi="${n}" aria-pressed="${n === bozza.ripete}">${etichetta}</button>`).join('')}</fieldset>`
-    : inModificaRicorrenza ? `<p class="nota-piccola">${escapeHtml(etichettaCadenza(bozza.ripete))} dal ${escapeHtml(dataBreve(bozza.data))}. Per cambiare data o cadenza, termina questa scadenza e creane una nuova.</p>` : '';
+    : inModificaRicorrenza ? `<p class="nota-piccola">${escapeHtml(etichettaCadenza(bozza.ripete))}. ${dataModificabile ? 'Puoi spostare la data finché non ci sono pagamenti.' : 'Per cambiare data o cadenza, termina questa scadenza e creane una nuova.'}</p>` : '';
+  const pianoChip = tipo === 'spesa' && !inModifica && !inModificaRicorrenza && bozza.ripete !== 1
+    ? `<button type="button" class="chip chip-larga" data-action="nel-piano" aria-pressed="${bozza.nelPiano}">${bozza.ripete > 1 ? 'Metti da parte una quota ogni mese per questa spesa' : 'Se la data è futura: metti da parte una quota ogni mese'}</button>` : '';
   return `<h1 class="${inModifica || inModificaRicorrenza ? '' : 'visually-hidden'}">${titolo}</h1>
   <form id="form-movimento" class="card registra" novalidate autocomplete="off">
     ${toggle}
@@ -1576,12 +1955,16 @@ function vistaRegistra() {
     <fieldset class="chips"><legend>${fondo ? 'Fondo' : 'Categoria'}</legend>${chips(gruppo, scelta)}</fieldset>
     ${ripetizione}
     <div class="riga-campi">
-      ${inModificaRicorrenza ? '' : `<label class="campo" for="data"><span>${ricorrente ? 'Prima scadenza' : 'Data'}</span><input id="data" name="data" type="date" value="${escapeHtml(bozza.data ?? oggi)}" required></label>`}
+      ${inModificaRicorrenza && !dataModificabile ? '' : `<label class="campo" for="data"><span>${ricorrente ? 'Prima scadenza' : 'Data'}</span><input id="data" name="data" type="date" value="${escapeHtml(bozza.data ?? oggi)}" required></label>`}
       <label class="campo" for="nota"><span>${ricorrente ? 'Nome (es. Netflix, affitto)' : 'Nota (facoltativa)'}</span><input id="nota" name="nota" maxlength="${ricorrente ? 100 : 200}" enterkeyhint="done" value="${escapeHtml(bozza.nota)}"></label>
       ${ricorrente ? `<label class="campo" for="fine"><span>Ultima scadenza (facoltativa)</span><input id="fine" name="fine" type="date" value="${escapeHtml(bozza.fine)}"></label>` : ''}
     </div>
     ${ricorrente && !inModificaRicorrenza ? `<button type="button" class="chip chip-larga" data-action="prima-pagata" aria-pressed="${bozza.primaPagata}">${tipo === 'entrata' ? 'Prima entrata già incassata' : 'Prima scadenza già pagata'} (se la data è oggi o passata)</button>` : ''}
+    ${pianoChip}
     ${!ricorrente && TIPI_RICORRENZA.includes(tipo) && !inModifica ? '<p class="nota-piccola">Con una data futura diventa una scadenza programmata.</p>' : ''}
+    ${ricorrenzaInModifica?.pagaCon ? `<div class="dati-pagamento"><div class="card-testa"><strong>Dati per pagare: ${escapeHtml(istruzioniPagamento(ricorrenzaInModifica.pagaCon, '').titolo)}</strong>${bottonePaga(ricorrenzaInModifica)}</div>
+      <p class="riga-dettaglio">${istruzioniPagamento(ricorrenzaInModifica.pagaCon, '').voci.filter(v => v.copia).map(v => `${escapeHtml(v.etichetta)} ${escapeHtml(v.mostra)}`).join(' · ')}</p>
+      <button type="button" class="text-button" data-action="rimuovi-pagacon" data-id="${escapeHtml(ricorrenzaInModifica.id)}">Rimuovi i dati di pagamento</button></div>` : ''}
     <p class="errore" id="errore-movimento" role="alert"></p>
     <div class="azioni"><button class="button primario" type="submit">${inModifica || inModificaRicorrenza ? 'Salva modifiche' : 'Salva'}</button>${inModifica || inModificaRicorrenza ? '<button class="button" type="button" data-action="annulla-modifica">Annulla modifica</button>' : ''}</div>
   </form>
@@ -1622,7 +2005,7 @@ function righeScadenze(elenco) {
     <span class="riga-data">${escapeHtml(dataBreve(s.data))}</span>
     <span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span><span class="riga-dettaglio">${s.scaduta ? 'Scaduta · ' : ''}${escapeHtml(s.categoria)}${s.ricorrente ? ' · ricorrente' : ''}</span></span>
     <strong class="importo-${escapeHtml(s.tipo)}">${segnoTipo[s.tipo]}${escapeHtml(euro(s.importoCents))}</strong>
-    <span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button><button type="button" class="button piccolo" data-action="salta" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="Salta: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">Salta</button></span>
+    <span class="riga-azioni">${s.tipo === 'spesa' ? bottonePaga(dati.ricorrenze.find(r => r.id === s.serieId) ?? {}) : ''}<button type="button" class="button piccolo primario" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button><button type="button" class="button piccolo" data-action="salta" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="Salta: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">Salta</button></span>
   </li>`).join('')}</ul>`;
 }
 function vistaHome() {
@@ -1632,6 +2015,8 @@ function vistaHome() {
   let saldo;
   if (dati.conto && confronto && !modificaConto) {
     saldo = pannelloConfronto(oggi);
+  } else if (primoAvvio()) {
+    saldo = benvenuto(oggi);
   } else if (!dati.conto || modificaConto) {
     saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">${dati.conto ? 'Correggi il saldo' : 'Saldo del conto'}</h1>
       <p class="nota-piccola">${dati.conto ? 'Inserisci il saldo che vedi oggi in banca: i movimenti già registrati oggi sono considerati inclusi.' : 'Inserisci una volta il saldo attuale del conto: da qui l’app lo aggiorna con entrate, uscite e accantonamenti.'}</p>${formConto(oggi)}</section>`;
@@ -1648,11 +2033,12 @@ function vistaHome() {
         <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
       </div>
       ${avviso}
-      ${rigaPianoHome(oggi)}
       ${q.accantonabileCents > 0 ? '<div class="azioni"><button class="button" type="button" data-action="accantona">Accantona una quota libera</button></div>' : ''}
     </section>`;
   }
-  return `${saldo}
+  return `${dati.conto && !modificaConto && !confronto ? cardAccantonaHome(oggi) : ''}
+  ${saldo}
+  ${rigaBackup(oggi)}
   <section class="card" aria-labelledby="titolo-scadenze">
     <div class="intestazione"><h2 id="titolo-scadenze">Scadenze fino al ${escapeHtml(fine)}</h2>
       <div class="chips periodo" role="group" aria-label="Periodo">${PERIODI.map(n => `<button type="button" class="chip" data-action="periodo" data-mesi="${n}" aria-pressed="${n === periodo}">${n === 12 ? '1 anno' : `${n} ${n === 1 ? 'mese' : 'mesi'}`}</button>`).join('')}</div>
@@ -1662,6 +2048,49 @@ function vistaHome() {
     ${future.length ? righeScadenze(future) : `<p class="vuoto">Nessuna scadenza in arrivo in questo periodo.</p>`}
     <div class="azioni"><button class="button" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button><button class="button" type="button" data-action="nuova-entrata">+ Nuova entrata ricorrente</button></div>
   </section>`;
+}
+// ---- Primo avvio e dati di esempio --------------------------------------
+function primoAvvio() {
+  return !dati.conto && !dati.movimenti.length && !dati.ricorrenze.length && dati.archivioV3 === null && !modificaConto;
+}
+function benvenuto(oggi) {
+  return `<section class="card benvenuto" aria-labelledby="titolo-benvenuto">
+    <h1 id="titolo-benvenuto">Benvenuto in Scadenzario</h1>
+    <p>Il saldo vero del conto, le scadenze in arrivo e un piano per non farti sorprendere dalle spese grosse. Tutto resta su questo dispositivo, anche offline.</p>
+    <ol class="passi">
+      <li><strong>Inserisci il saldo del conto</strong> che vedi oggi in banca.</li>
+      <li><strong>Aggiungi scadenze e abbonamenti</strong>: affitto, bollette, stipendio.</li>
+      <li><strong>Pianifica le spese grosse</strong> in «Acqua alla gola»: assicurazione, tasse, bollo.</li>
+    </ol>
+    <h2 class="etichetta">1. Saldo del conto</h2>
+    ${formConto(oggi)}
+    <div class="azioni secondarie">
+      <button class="button" type="button" data-action="carica-esempio">Prova con dati di esempio</button>
+      <button class="button" type="button" data-action="scegli-backup">Ripristina un backup</button>
+    </div>
+  </section>`;
+}
+function caricaEsempio() {
+  if (!primoAvvio()) { showToast('I dati di esempio si caricano solo quando l’app è vuota.', true); return; }
+  commit(() => datiEsempio(todayIso()), { messaggio: 'Dati di esempio caricati: esplora le schede. Quando vuoi, inizia con i tuoi dati.' });
+}
+function esciEsempio() {
+  if (!window.confirm('Cancellare i dati di esempio (e quello che hai aggiunto) per iniziare con i tuoi dati?')) return;
+  commit(() => datiVuoti(), { messaggio: 'Pronto: inserisci il saldo del tuo conto per iniziare.', dopo: () => { resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; } });
+}
+// Promemoria backup in Home: compare solo se ci sono modifiche non salvate in un backup da un po'.
+function rigaBackup(oggi) {
+  if (dati.esempio) return '';
+  const p = promemoriaBackup(archivio.ultimoBackup(), archivio.revisione, oggi);
+  if (!p) return '';
+  const testo = p.mai ? 'Non hai ancora un backup dei tuoi dati.' : `Ultimo backup ${p.giorni} giorni fa, e da allora hai fatto modifiche.`;
+  return `<p class="avviso-riga promemoria-backup" role="note"><strong>Backup:</strong> ${testo} I dati stanno solo in questo browser. <button class="text-button" type="button" data-action="esporta">Esporta ora</button></p>`;
+}
+function testoUltimoBackup() {
+  const u = archivio.ultimoBackup();
+  if (!u) return 'Nessun backup esportato da questo browser.';
+  const n = giorniTra(u.data, todayIso());
+  return `Ultimo backup: ${dataBreve(u.data)} (${n === 0 ? 'oggi' : n === 1 ? 'ieri' : `${n} giorni fa`})${archivio.revisione > u.revisione ? ', con modifiche successive' : ', nessuna modifica dopo'}.`;
 }
 function rigaControlloBanca(oggi) {
   const giorni = giorniTra(dati.conto.verificato, oggi);
@@ -1734,13 +2163,49 @@ function pagata(serieId, chiave) {
 }
 
 // ---- Acqua alla gola --------------------------------------------------------
-function rigaPianoHome(oggi) {
-  if (!dati.ricorrenze.some(r => r.fondo)) return '';
+// Home: prima di tutto quanto accantonare questo mese e come stanno le prossime spese certe.
+function cardAccantonaHome(oggi) {
   const p = pianoAccantonamenti(dati, oggi);
-  if (p.soloSpese) return `<p class="nota-piccola">Acqua alla gola: questo mese paghi solo le spese fisse, il fondo resta com’è. <button class="text-button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></p>`;
-  if (p.daVersareCents === 0) return `<p class="nota-piccola">Acqua alla gola: quota del mese accantonata (${escapeHtml(euro(p.versatoMeseCents))}). <button class="text-button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></p>`;
-  return `<p class="avviso-riga" role="note"><strong>Acqua alla gola:</strong> questo mese metti da parte ancora ${escapeHtml(euro(p.daVersareCents))} per le spese grosse in arrivo.</p>
-    <div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button><button class="button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></div>`;
+  const attivi = p.impegni.filter(v => v.stato !== 'concluso');
+  if (!attivi.length) {
+    return `<section class="card accantona-home" aria-labelledby="titolo-accantona">
+      <h2 id="titolo-accantona">Programma le spese certe</h2>
+      <p>Assicurazione, tasse, bollo, manutenzioni: inseriscile una volta e l’app ti dice quanto mettere da parte ogni mese per avere i soldi pronti.${p.candidati.length ? ` Hai già ${p.candidati.length} ${p.candidati.length === 1 ? 'scadenza grossa da preparare' : 'scadenze grosse da preparare'}.` : ''}</p>
+      <div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button></div>
+    </section>`;
+  }
+  const ritardo = attivi.reduce((t, v) => t + (v.ritardoCents ?? 0), 0);
+  const titolo = p.soloSpese ? 'Questo mese: solo spese fisse' : p.daVersareCents > 0 ? 'Da accantonare questo mese' : 'Accantonamento del mese fatto';
+  const cifra = p.soloSpese ? p.versatoMeseCents : p.daVersareCents > 0 ? p.daVersareCents : p.versatoMeseCents;
+  const prossimi = attivi.slice(0, 3).map(v => `<li>
+      <div class="barra-testa"><span>${escapeHtml(v.ricorrenza.titolo)} <span class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))}</span></span><span class="barra-valore">${escapeHtml(euro(v.fondoCents))} / ${escapeHtml(euro(v.importoCents))}</span></div>
+      <div class="barra-traccia" role="img" aria-label="Coperto al ${v.coperturaPercento}%"><div class="barra barra-fondo" style="width:${Math.max(v.coperturaPercento ? 1 : 0, v.coperturaPercento)}%"></div></div>
+      <p class="riga-dettaglio">${statoCopertura(v)}</p></li>`).join('');
+  // Anello: quota del mese già messa da parte (testo equivalente nell'etichetta accessibile).
+  const fatto = p.quotaMeseCents > 0 ? Math.min(100, Math.round(p.versatoMeseCents / p.quotaMeseCents * 100)) : 100;
+  return `<section class="card hero accantona-home" aria-labelledby="titolo-accantona">
+    <div class="hero-testa">
+      <div>
+        <h2 id="titolo-accantona" class="hero-etichetta">${titolo}</h2>
+        <p class="hero-cifra">${escapeHtml(euro(cifra))}</p>
+      </div>
+      <div class="anello" style="--p:${fatto}" role="img" aria-label="Quota del mese messa da parte al ${fatto}%"><span aria-hidden="true">${fatto}%<small>del mese</small></span></div>
+    </div>
+    <p class="nota-piccola">Quota del mese ${escapeHtml(euro(p.quotaMeseCents))}, già messi da parte ${escapeHtml(euro(p.versatoMeseCents))}. Le spese di tutti i giorni non cambiano questa cifra.</p>
+    ${ritardo > 0 ? `<p class="avviso-riga" role="note"><strong>In ritardo di ${escapeHtml(euro(ritardo))}</strong> rispetto a quote costanti: le prossime quote sono un po’ più alte per recuperare.</p>` : ''}
+    ${p.daVersareCents > 0 && !p.soloSpese ? `<div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button></div>` : ''}
+    <h3>Prossime spese certe</h3>
+    <ul class="barre">${prossimi}</ul>
+    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="acqua">Piano completo</button><button class="button" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR</span></button></div>
+  </section>`;
+}
+// Stato leggibile di un impegno: coperto, in ritardo, in linea. Testo + simbolo, mai solo colore.
+function statoCopertura(v) {
+  const badge = (classe, testo) => `<span class="badge badge-${classe}">${testo}</span>`;
+  if (v.stato === 'coperto') return badge('ok', '✓ Coperta: i soldi sono pronti.');
+  if (v.ritardoCents > 0) return badge('ritardo', `! In ritardo di ${escapeHtml(euro(v.ritardoCents))} · coperta al ${v.coperturaPercento}%`);
+  if (v.ritardoCents === 0) return badge('linea', `In linea · coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`);
+  return badge('linea', `Coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`);
 }
 const STATI_IMPEGNO = { rimandato: 'Rimandato: questo mese solo spese fisse', coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
 function vistaAcqua() {
@@ -1754,8 +2219,8 @@ function vistaAcqua() {
       <div class="impegno-testa"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><strong>${escapeHtml(euro(v.importoCents))}</strong></div>
       <p class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))} · ${escapeHtml(fra(v.prossima))} · ${escapeHtml(etichettaCadenza(r.ogniMesi))} · <span class="stato">${escapeHtml(STATI_IMPEGNO[v.stato])}</span></p>
       <div class="barra-traccia" role="img" aria-label="Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))}"><div class="barra barra-fondo" style="width:${Math.max(percento ? 1 : 0, percento)}%"></div></div>
-      <p class="riga-dettaglio">Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))} (${percento}%)${v.stato === 'coperto' ? '' : ` · quota ${escapeHtml(euro(v.quotaCents))} al mese`}</p>
-      <div class="riga-azioni">${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Accantona ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}<button type="button" class="button piccolo" data-action="togli-impegno" data-id="${escapeHtml(r.id)}" aria-label="Togli ${escapeHtml(r.titolo)} dal piano">Togli dal piano</button></div>
+      <p class="riga-dettaglio">Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))} · ${statoCopertura(v)}</p>
+      <div class="riga-azioni">${bottonePaga(r)}${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Accantona ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}<button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button><button type="button" class="button piccolo" data-action="togli-impegno" data-id="${escapeHtml(r.id)}" aria-label="Togli ${escapeHtml(r.titolo)} dal piano">Togli dal piano</button></div>
     </li>`;
   }).join('');
   const pesanti = p.mesiPesanti.filter(m => m.cents > 0);
@@ -1769,13 +2234,16 @@ function vistaAcqua() {
       <p class="nota-piccola">Queste scadenze sono grosse o rare: mettile nel piano per non farti trovare scoperto.</p>
       <ul class="righe">${p.candidati.map(r => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><span class="riga-dettaglio">${escapeHtml(etichettaCadenza(r.ogniMesi))} · prossima ${escapeHtml(dataBreve(prossimaData(dati, r, oggi)))}</span></span><strong class="importo-spesa">${escapeHtml(euro(r.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="prepara-impegno" data-id="${escapeHtml(r.id)}">Metti nel piano</button></span></li>`).join('')}</ul></section>` : '';
   const categorie = dati.categorie.spesa, sceltaCat = bozzaImpegno.categoria && categorie.includes(bozzaImpegno.categoria) ? bozzaImpegno.categoria : categorie.includes('Altro') ? 'Altro' : categorie[0];
-  const form = `<section class="card" aria-labelledby="titolo-nuovo-impegno"><h2 id="titolo-nuovo-impegno">Nuovo impegno</h2>
+  const b = bozzaImpegno;
+  const form = `<section class="card" aria-labelledby="titolo-nuovo-impegno"><div class="card-testa"><h2 id="titolo-nuovo-impegno">Nuovo impegno</h2>${pannelloQr ? '' : `<button type="button" class="button piccolo" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button>`}</div>
+    ${pannelloQr ? pannelloLetturaQr() : ''}
     <form id="form-impegno" class="registra" novalidate autocomplete="off">
+      ${b.pagaCon ? datiPagamentoBozza(b.pagaCon) : ''}
       <div class="riga-campi">
-        <label class="campo" for="impegno-nome"><span>Cosa (es. Assicurazione auto, IMU, bollo)</span><input id="impegno-nome" maxlength="100" required></label>
-        <label class="campo" for="impegno-importo"><span>Importo previsto (€)</span><input id="impegno-importo" inputmode="decimal" placeholder="0,00" aria-describedby="errore-impegno" required></label>
-        <label class="campo" for="impegno-data"><span>Quando scade</span><input id="impegno-data" type="date" required></label>
-        <label class="campo" for="impegno-gia"><span>Già messo da parte (facoltativo, €)</span><input id="impegno-gia" inputmode="decimal" placeholder="0"></label>
+        <label class="campo" for="impegno-nome"><span>Cosa (es. Assicurazione auto, IMU, bollo, multa)</span><input id="impegno-nome" maxlength="100" value="${escapeHtml(b.nome)}" required></label>
+        <label class="campo" for="impegno-importo"><span>Importo previsto (€)</span><input id="impegno-importo" inputmode="decimal" placeholder="0,00" value="${escapeHtml(b.importo)}" aria-describedby="errore-impegno" required></label>
+        <label class="campo" for="impegno-data"><span>Quando scade${b.pagaCon ? ' (copiala dall’avviso: il QR non la contiene)' : ''}</span><input id="impegno-data" type="date" value="${escapeHtml(b.data)}" required></label>
+        <label class="campo" for="impegno-gia"><span>Già messo da parte (facoltativo, €)</span><input id="impegno-gia" inputmode="decimal" placeholder="0" value="${escapeHtml(b.gia)}"></label>
       </div>
       <fieldset class="chips"><legend>Si ripete</legend>${CADENZE_IMPEGNO.map(([n, etichetta]) => `<button type="button" class="chip" data-action="ripete-impegno" data-mesi="${n}" aria-pressed="${n === bozzaImpegno.ripete}">${etichetta}</button>`).join('')}</fieldset>
       <fieldset class="chips"><legend>Categoria della spesa</legend>${categorie.map(c => `<button type="button" class="chip" data-action="categoria-impegno" data-categoria="${escapeHtml(c)}" aria-pressed="${c === sceltaCat}">${escapeHtml(c)}</button>`).join('')}</fieldset>
@@ -1785,6 +2253,7 @@ function vistaAcqua() {
   return `<h1>Acqua alla gola</h1>
   <p class="nota-piccola">Le spese grosse che sai che arriveranno. Metti da parte un po’ ogni mese: quando arrivano le paghi dal fondo e il saldo non ne risente.</p>
   ${mese}
+  ${avanzi(p)}
   ${attivi.length ? `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">I tuoi impegni (${attivi.length})</h2><ul class="impegni">${righeImpegni}</ul></section>` : '<section class="card"><p class="vuoto">Nessun impegno ancora. Aggiungi le spese grosse dell’anno: assicurazioni, tasse, bollo, manutenzioni, regali di Natale.</p></section>'}
   ${candidati}
   ${mesiPesanti}
@@ -1793,6 +2262,12 @@ function vistaAcqua() {
 }
 // Card «Quanto versare»: spese del mese + quote per le scadenze future, con la verifica sulle entrate.
 // Le entrate decidono solo il verdetto di fattibilità, mai l'importo da versare.
+// Spese una tantum già pagate con denaro avanzato nel fondo: si rimette nel saldo con un tocco.
+function avanzi(p) {
+  const voci = p.impegni.filter(v => v.stato === 'concluso' && v.avanzoCents > 0);
+  if (!voci.length) return '';
+  return `<section class="card" aria-labelledby="titolo-avanzi"><h2 id="titolo-avanzi">Avanzi da rimettere nel saldo</h2><ul class="righe">${voci.map(v => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(v.ricorrenza.titolo)}</span><span class="riga-dettaglio">Pagata · avanzati nel fondo</span></span><strong class="importo-entrata">${escapeHtml(euro(v.avanzoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="libera-fondo" data-id="${escapeHtml(v.ricorrenza.id)}">Rimetti nel saldo</button></span></li>`).join('')}</ul></section>`;
+}
 function cardVersamento(oggi, p) {
   const meseOggi = meseDi(oggi);
   const distanza = mesiTra(meseOggi, meseAcqua);
@@ -1827,7 +2302,7 @@ function cardVersamento(oggi, p) {
       <h2 id="titolo-versare">Quanto versare a ${nome}</h2>
       <button class="icon-button" type="button" data-action="mese-acqua" data-delta="1" aria-label="Mese successivo" ${distanza >= MESI_FABBISOGNO - 1 ? 'disabled' : ''}>›</button>
     </div>
-    <p class="saldo-grande"><span class="sr-only">Totale da versare: </span>${escapeHtml(euro(f.totaleCents))}</p>
+    <p class="saldo-grande"><span class="visually-hidden">Totale da versare: </span>${escapeHtml(euro(f.totaleCents))}</p>
     <div class="cifre">
       <div><span>Spese del mese</span><strong>${escapeHtml(euro(f.speseCents))}</strong></div>
       <div><span>Accantonamento per le scadenze future</span><strong class="importo-entrata">${escapeHtml(euro(f.accantonamentoCents))}</strong></div>
@@ -1897,6 +2372,91 @@ function tabellaStorico(oggi) {
     <tbody>${righe.map(r => `<tr><th scope="row">${escapeHtml(nomeMese(r.mese))}</th><td>${escapeHtml(SCELTE[r.scelta])}</td><td class="num">${escapeHtml(euro(r.versatoCents))}</td><td class="num">${escapeHtml(euro(r.saldoFondiCents))}</td></tr>`).join('')}</tbody></table>
     <p class="nota-piccola">«Nei fondi» è il totale messo da parte per gli impegni a fine mese, al netto di quanto usato per pagarli.</p></section>`;
 }
+// ---- QR code e pagamento (fuori dall'app) ---------------------------------
+function pannelloLetturaQr() {
+  const foto = lettoreQrDisponibile()
+    ? `<label class="button primario" for="qr-foto">${icona('qr')}<span>Fotografa il QR dell’avviso</span></label><input id="qr-foto" class="visually-hidden" type="file" accept="image/*" capture="environment">`
+    : '<p class="nota-piccola">Su questo telefono l’app non legge il QR da sola: inquadralo con la fotocamera, copia il testo che compare e incollalo qui sotto.</p>';
+  return `<div class="pannello-qr" role="group" aria-labelledby="titolo-qr"><h3 id="titolo-qr">Leggi un avviso di pagamento</h3>
+    <p class="nota-piccola">Avvisi pagoPA (bollette, tasse, multe) e QR per bonifico. I dati restano sul telefono.</p>
+    ${foto}
+    <label class="campo" for="qr-testo"><span>Testo del QR</span><textarea id="qr-testo" rows="3" maxlength="1000" placeholder="PAGOPA|002|…" aria-describedby="errore-qr"></textarea></label>
+    <div class="azioni"><button type="button" class="button" data-action="leggi-qr">Leggi il testo</button></div>
+    <details class="avviso-manuale"><summary>Non hai il QR? Scrivi i codici dell’avviso</summary>
+      <div class="riga-campi">
+        <label class="campo" for="qr-avviso"><span>Codice avviso (18 cifre)</span><input id="qr-avviso" inputmode="numeric" maxlength="24" autocomplete="off"></label>
+        <label class="campo" for="qr-cf"><span>Codice fiscale ente (11 cifre)</span><input id="qr-cf" inputmode="numeric" maxlength="11" autocomplete="off"></label>
+      </div>
+      <div class="azioni"><button type="button" class="button" data-action="usa-avviso">Usa questi codici</button></div>
+    </details>
+    <p class="errore" id="errore-qr" role="alert"></p>
+    <div class="azioni"><button type="button" class="text-button" data-action="chiudi-qr">Chiudi</button></div>
+  </div>`;
+}
+function datiPagamentoBozza(pagaCon) {
+  const istruzioni = istruzioniPagamento(pagaCon, '');
+  const doppione = scadenzaConStessoPagamento(dati, pagaCon);
+  return `<div class="dati-pagamento"><div class="card-testa"><strong>${escapeHtml(istruzioni.titolo)}</strong><button type="button" class="text-button" data-action="togli-pagacon">Rimuovi</button></div>
+    <p class="riga-dettaglio">${istruzioni.voci.filter(v => v.copia).map(v => `${escapeHtml(v.etichetta)} ${escapeHtml(v.mostra)}`).join(' · ')}</p>
+    ${doppione ? `<p class="avviso-doppione" role="note">Attenzione: già registrato in «${escapeHtml(doppione.titolo)}».</p>` : ''}</div>`;
+}
+// Dal testo del QR alla bozza dell'impegno: nome e importo precompilati, la data la inserisce l'utente.
+function usaQr(testo) {
+  let q;
+  try { q = leggiQr(testo); } catch (e) { erroreForm(e instanceof ErroreQr ? e.message : 'QR non riconosciuto.', '#errore-qr', '#qr-testo'); return; }
+  const nome = q.tipo === 'pagopa' ? (bozzaImpegno.nome || 'Avviso pagoPA') : q.beneficiario.slice(0, 100);
+  precompilaDaPagamento(pagaConDaQr(q), nome, q.importoCents);
+}
+function usaCodiciAvviso() {
+  const avviso = valoreCampo('#qr-avviso').replace(/\s+/g, ''), cf = valoreCampo('#qr-cf').replace(/\s+/g, '');
+  if (!codiceAvvisoValido(avviso)) { erroreForm('Codice avviso non valido: sono 18 cifre, le trovi sull’avviso sopra il QR.', '#errore-qr', '#qr-avviso'); return; }
+  if (!codiceFiscaleEnteValido(cf)) { erroreForm('Codice fiscale dell’ente non valido: sono 11 cifre.', '#errore-qr', '#qr-cf'); return; }
+  precompilaDaPagamento({ canale: 'pagopa', codiceAvviso: avviso, cfEnte: cf }, bozzaImpegno.nome || 'Avviso pagoPA', null);
+}
+function precompilaDaPagamento(pagaCon, nome, importoCents) {
+  // Bollette, tasse e multe sono di solito una tantum: la cadenza resta modificabile.
+  Object.assign(bozzaImpegno, { pagaCon, nome, ripete: 0, ...(importoCents ? { importo: importoPerCampo(importoCents) } : {}) });
+  pannelloQr = false;
+  render();
+  showToast('Dati dell’avviso letti: controlla nome e importo e indica la scadenza.');
+  document.querySelector('#impegno-data')?.focus();
+}
+async function leggiFotoQr(file) {
+  try {
+    const rilevatore = new window.BarcodeDetector({ formats: ['qr_code'] });
+    const immagine = await createImageBitmap(file);
+    const codici = await rilevatore.detect(immagine);
+    immagine.close?.();
+    if (!codici.length) { erroreForm('Nessun QR trovato nella foto: riprova più vicino e con più luce, oppure incolla il testo.', '#errore-qr', '#qr-testo'); return; }
+    usaQr(codici[0].rawValue);
+  } catch {
+    erroreForm('Non riesco a leggere la foto: incolla il testo del QR o scrivi i codici dell’avviso.', '#errore-qr', '#qr-testo');
+  }
+}
+function bottonePaga(r) {
+  return r.pagaCon ? `<button type="button" class="button piccolo primario" data-action="paga" data-id="${escapeHtml(r.id)}" aria-label="Paga ${escapeHtml(r.titolo)}">Paga</button>` : '';
+}
+// Dati per pagare fuori dall'app (pagoPA o banca). L'app non tocca denaro né credenziali: poi si conferma con «Pagata».
+function pannelloPagamento() {
+  const r = dati.ricorrenze.find(x => x.id === pagamentoAperto);
+  if (!r?.pagaCon) return '';
+  const oggi = todayIso();
+  const chiave = scadenzeAperte(dati, oggi, oggi).find(s => s.serieId === r.id)?.chiave ?? prossimaData(dati, r, oggi);
+  const istr = istruzioniPagamento(r.pagaCon, euro(r.importoCents));
+  return `<section class="card pagamento" aria-labelledby="titolo-paga"><h2 id="titolo-paga">Paga: ${escapeHtml(r.titolo)}</h2>
+    <p class="riga-dettaglio">${escapeHtml(istr.titolo)}${chiave ? ` · scadenza ${escapeHtml(dataBreve(chiave))}` : ''}</p>
+    <dl class="dati-paga">${istr.voci.map(v => `<div><dt>${escapeHtml(v.etichetta)}</dt><dd>${escapeHtml(v.mostra)}</dd>${v.copia ? `<button type="button" class="button piccolo" data-action="copia" data-valore="${escapeHtml(v.copia)}" data-etichetta="${escapeHtml(v.etichetta)}" aria-label="Copia ${escapeHtml(v.etichetta)}">Copia</button>` : ''}</div>`).join('')}</dl>
+    ${istr.link ? `<a class="button primario" href="${escapeHtml(istr.link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(istr.link.etichetta)} ↗</a>` : ''}
+    <p class="nota-piccola">${escapeHtml(istr.nota)}</p>
+    <p class="nota-piccola">L’app non esegue pagamenti e non vede i tuoi dati bancari: paghi sul canale ufficiale, poi conferma qui.</p>
+    <div class="azioni">${chiave ? `<button type="button" class="button primario" data-action="pagata" data-id="${escapeHtml(r.id)}" data-chiave="${escapeHtml(chiave)}">Ho pagato: segna Pagata</button>` : ''}<button type="button" class="button" data-action="chiudi-pagamento">Chiudi</button></div>
+  </section>`;
+}
+function copiaNegliAppunti(valore, etichetta) {
+  const fallita = () => showToast(`Copia non riuscita: tieni premuto su ${etichetta} per copiarlo.`, true);
+  if (!navigator.clipboard?.writeText) { fallita(); return; }
+  navigator.clipboard.writeText(valore).then(() => showToast(`${etichetta} copiato.`), fallita);
+}
 function salvaImpegno() {
   const oggi = todayIso();
   const titolo = valoreCampo('#impegno-nome').trim();
@@ -1911,9 +2471,12 @@ function salvaImpegno() {
   if (gia === null) { erroreForm('Importo già messo da parte non valido: lascia vuoto o inserisci un importo.', '#errore-impegno', '#impegno-gia'); return; }
   const categorie = dati.categorie.spesa;
   const categoria = bozzaImpegno.categoria && categorie.includes(bozzaImpegno.categoria) ? bozzaImpegno.categoria : categorie.includes('Altro') ? 'Altro' : categorie[0];
-  commit(d => aggiungiImpegno(d, { id: nuovoId(), titolo, importoCents: cents, categoria, inizio: data, ogniMesi: bozzaImpegno.ripete, giaAccantonatoCents: gia, idAccantonato: nuovoId() }, oggi), {
+  const { pagaCon } = bozzaImpegno;
+  const doppione = pagaCon ? scadenzaConStessoPagamento(dati, pagaCon) : null;
+  if (doppione && !window.confirm(`Questo avviso è già registrato in «${doppione.titolo}». Aggiungerlo di nuovo?`)) return;
+  commit(d => aggiungiImpegno(d, { id: nuovoId(), titolo, importoCents: cents, categoria, inizio: data, ogniMesi: bozzaImpegno.ripete, giaAccantonatoCents: gia, idAccantonato: nuovoId(), pagaCon }, oggi), {
     messaggio: `Nel piano: ${titolo} ${euro(cents)} il ${dataBreve(data)}.`, errore,
-    dopo: () => { bozzaImpegno.ripete = 12; bozzaImpegno.categoria = null; },
+    dopo: () => { Object.assign(bozzaImpegno, nuovaBozzaImpegno()); },
   });
 }
 function accantonaPiano(soloId = null) {
@@ -1941,7 +2504,7 @@ function vistaScadenze() {
     <span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span>
       <span class="riga-dettaglio">${r.fondo ? 'Nel piano · ' : ''}${escapeHtml(r.categoria)} · ${escapeHtml(etichettaCadenza(r.ogniMesi))}${prossima ? ` · prossima ${escapeHtml(dataBreve(prossima))}` : ''}${arretrata ? ' · da confermare' : ''}${r.fine ? ` · fino al ${escapeHtml(dataBreve(r.fine))}` : ''}</span></span>
     <strong class="importo-${escapeHtml(r.tipo)}">${segnoTipo[r.tipo]}${escapeHtml(euro(r.importoCents))}</strong>
-    <span class="riga-azioni"><button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button>${r.inizio <= oggi || pagamenti
+    <span class="riga-azioni">${prossima || arretrata ? bottonePaga(r) : ''}<button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button>${r.inizio <= oggi || pagamenti
       ? `${prossima ? `<button type="button" class="button piccolo" data-action="termina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Termina ${escapeHtml(r.titolo)}">Termina</button>` : ''}`
       : `<button type="button" class="button piccolo" data-action="elimina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Elimina ${escapeHtml(r.titolo)}">Elimina</button>`}</span>
   </li>`;
@@ -2045,16 +2608,22 @@ function vistaImpostazioni() {
     <p class="nota-piccola">Togliere una categoria non modifica movimenti e scadenze già registrati.</p>
   </section>
   <section class="card" aria-labelledby="titolo-backup"><h2 id="titolo-backup">Backup</h2>
-    <p>I dati restano solo in questo browser: esporta un backup di tanto in tanto.</p>
+    <p>I dati restano solo in questo browser: esporta un backup di tanto in tanto e conservalo fuori dal telefono.</p>
+    <p class="nota-piccola">${escapeHtml(testoUltimoBackup())}${archiviazione === 'permanente' ? ' Archiviazione permanente attiva: il browser non cancellerà i dati per fare spazio.' : archiviazione === 'normale' ? ' Il browser non ha concesso l’archiviazione permanente: installa l’app e fai backup regolari.' : ''}</p>
     <div class="azioni"><button class="button primario" type="button" data-action="esporta">Esporta backup JSON</button><button class="button" type="button" data-action="scegli-backup">Ripristina da backup</button></div>
     ${archivio ? `<p class="nota-piccola">Il backup comprende anche l’archivio originale del vecchio Scadenzario (${archivio.scadenze} scadenze, ${archivio.entratePreviste} entrate previste).</p>` : ''}
   </section>
+  ${!deferredInstallPrompt && suIosNonInstallato() ? '<section class="card"><h2>Installa su iPhone o iPad</h2><p>In Safari tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>: l’app si apre a tutto schermo, funziona offline e i dati sono meglio protetti.</p></section>' : ''}
   ${deferredInstallPrompt ? '<section class="card"><h2>Installa</h2><p>Aggiungi Scadenzario alla schermata iniziale per usarlo anche offline.</p><button class="button" type="button" data-action="installa">Installa l’app</button></section>' : ''}
   <section class="card pericolo" aria-labelledby="titolo-reset"><h2 id="titolo-reset">Cancella tutti i dati</h2>
     <p>Elimina movimenti, scadenze, saldo e archivio da questo browser. Ti verrà chiesta una doppia conferma.</p>
     <button class="button distruttivo" type="button" data-action="cancella-tutto">Cancella tutti i dati</button>
   </section>
   <p class="nota-piccola centrato">Versione ${escapeHtml(CLIENT_SHELL)}</p>`;
+}
+function suIosNonInstallato() {
+  const ua = String(navigator.userAgent ?? '');
+  return /iPhone|iPad|iPod/.test(ua) && navigator.standalone !== true;
 }
 function salvaProfilo() {
   const nome = valoreCampo('#profilo-nome');
@@ -2065,8 +2634,9 @@ function salvaProfilo() {
 function render() {
   const contenuto = { home: vistaHome, registra: vistaRegistra, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
   app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
-  <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${etichetta}</button>`).join('')}</nav>
-  <main class="contenuto vista-${vista}">${contenuto}</main>`;
+  <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${icona(id)}<span>${etichetta}</span></button>`).join('')}</nav>
+  ${dati.esempio ? '<p class="banner-esempio" role="note"><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>' : ''}
+  <main class="contenuto vista-${vista}">${pagamentoAperto ? pannelloPagamento() : ''}${contenuto}</main>`;
   if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();
   focusImporto = false;
 }
@@ -2101,6 +2671,13 @@ function handleClick(event) {
       bozza.ripete = CADENZE.some(([n]) => n === Number(mesi)) ? Number(mesi) : 0; render();
       break;
     case 'prima-pagata': bozza.primaPagata = !bozza.primaPagata; render(); break;
+    case 'nel-piano': bozza.nelPiano = !bozza.nelPiano; render(); break;
+    case 'nuova-spesa-futura': vai('acqua'); document.querySelector('#impegno-nome')?.focus(); break;
+    case 'libera-fondo': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r) { const idMov = nuovoId(); commitAnnullabile(d => liberaFondo(d, id, todayIso(), idMov), d => eliminaMovimento(d, idMov, todayIso()), `Rimesso nel saldo l’avanzo di ${r.titolo}.`); }
+      break;
+    }
     case 'nuova-categoria': nuovaCategoria(GRUPPI_CATEGORIE.includes(gruppo) ? gruppo : gruppoCategoria(bozza.tipo)); break;
     case 'rimuovi-categoria':
       if (GRUPPI_CATEGORIE.includes(gruppo)) commit(d => rimuoviCategoria(d, gruppo, categoria, todayIso()), { messaggio: 'Categoria rimossa.' });
@@ -2117,7 +2694,27 @@ function handleClick(event) {
       }
       break;
     case 'periodo': if (PERIODI.includes(Number(mesi))) { periodo = Number(mesi); render(); } break;
-    case 'pagata': pagata(id, chiave); break;
+    case 'pagata': pagamentoAperto = null; pagata(id, chiave); break;
+    case 'paga': if (dati.ricorrenze.some(r => r.id === id && r.pagaCon)) { pagamentoAperto = id; render(); window.scrollTo?.(0, 0); } break;
+    case 'chiudi-pagamento': pagamentoAperto = null; render(); break;
+    case 'copia': copiaNegliAppunti(button.dataset.valore ?? '', button.dataset.etichetta ?? 'Il dato'); break;
+    case 'apri-qr': {
+      // Anche dalla Home: porta al modulo del nuovo impegno (in fondo ad Acqua alla gola) con il pannello aperto.
+      pannelloQr = true;
+      if (vista !== 'acqua') vai('acqua'); else render();
+      document.querySelector('#titolo-nuovo-impegno')?.scrollIntoView?.({ block: 'start' });
+      document.querySelector('#qr-testo')?.focus();
+      break;
+    }
+    case 'chiudi-qr': pannelloQr = false; render(); break;
+    case 'leggi-qr': usaQr(valoreCampo('#qr-testo')); break;
+    case 'usa-avviso': usaCodiciAvviso(); break;
+    case 'togli-pagacon': bozzaImpegno.pagaCon = null; render(); break;
+    case 'rimuovi-pagacon': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r?.pagaCon && window.confirm(`Rimuovere i dati di pagamento da «${r.titolo}»? La scadenza resta.`)) commit(d => modificaRicorrenza(d, id, { pagaCon: null }, todayIso()), { messaggio: `Dati di pagamento rimossi da ${r.titolo}.` });
+      break;
+    }
     case 'salta': salta(id, chiave); break;
     case 'correggi-saldo': confronto = null; modificaConto = true; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#saldo')?.focus(); break;
     case 'annulla-conto': modificaConto = false; contoNegativo = false; render(); break;
@@ -2145,7 +2742,12 @@ function handleClick(event) {
     }
     case 'togli-impegno': {
       const r = dati.ricorrenze.find(x => x.id === id);
-      if (r && window.confirm(`Togliere «${r.titolo}» dal piano? Resta una scadenza normale; il denaro nel fondo resta lì.`)) commit(d => togliImpegno(d, id, todayIso()), { messaggio: `Tolto dal piano: ${r.titolo}.` });
+      if (!r || !window.confirm(`Togliere «${r.titolo}» dal piano? Resta una scadenza normale, senza quota da accantonare.`)) break;
+      const nelFondo = fondoDi(dati, id);
+      // Con denaro nel fondo si sceglie: rimetterlo nel saldo (OK) oppure lasciarlo nel fondo (Annulla).
+      const libera = nelFondo > 0 && window.confirm(`Nel fondo ci sono ${euro(nelFondo)}. Rimetterli nel saldo? (Annulla = restano nel fondo)`);
+      const idPrelievo = libera ? nuovoId() : null;
+      commit(d => togliImpegno(d, id, todayIso(), idPrelievo), { messaggio: `Tolto dal piano: ${r.titolo}.${libera ? ` ${euro(nelFondo)} tornati nel saldo.` : nelFondo > 0 ? ` ${euro(nelFondo)} restano nel fondo.` : ''}` });
       break;
     }
     case 'ripete-impegno': if (CADENZE_IMPEGNO.some(([n]) => n === Number(mesi))) { bozzaImpegno.ripete = Number(mesi); render(); } break;
@@ -2170,6 +2772,8 @@ function handleClick(event) {
     case 'mese-corrente': meseReport = meseDi(todayIso()); render(); break;
     case 'filtra': filtroCategoria = categoria ? categoria : null; render(); break;
     case 'esporta': exportBackup(); break;
+    case 'carica-esempio': caricaEsempio(); break;
+    case 'esci-esempio': esciEsempio(); break;
     case 'scegli-backup': backupFileInput?.click(); break;
     case 'cancella-tutto': cancellaTutto(); break;
     case 'installa':
@@ -2201,6 +2805,10 @@ function handleInput(event) {
   else if (id === 'data') bozza.data = event.target.value || null;
   else if (id === 'nota') bozza.nota = event.target.value;
   else if (id === 'fine') bozza.fine = event.target.value;
+  else if (id === 'impegno-nome') bozzaImpegno.nome = event.target.value;
+  else if (id === 'impegno-importo') bozzaImpegno.importo = event.target.value;
+  else if (id === 'impegno-data') bozzaImpegno.data = event.target.value;
+  else if (id === 'impegno-gia') bozzaImpegno.gia = event.target.value;
 }
 
 function showUpdateReady(registration = updateRegistration) {
@@ -2234,6 +2842,7 @@ function registerServiceWorker() {
 document.addEventListener('click', handleClick);
 document.addEventListener('submit', handleSubmit);
 document.addEventListener('input', handleInput);
+document.addEventListener('change', event => { const file = event.target?.id === 'qr-foto' ? event.target.files?.[0] : null; if (file) leggiFotoQr(file); });
 backupFileInput?.addEventListener('change', () => { const file = backupFileInput.files?.[0]; if (file) restoreBackup(file); });
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
@@ -2242,13 +2851,21 @@ window.addEventListener('beforeinstallprompt', event => {
 });
 window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; showToast('Scadenzario è stato installato.'); });
 window.addEventListener('storage', event => {
-  if (event.key !== STORAGE_KEY && event.key !== null) return;
+  if (event.key !== CHIAVE_ARCHIVIO && event.key !== null) return;
   try {
-    if (localStorage.getItem(STORAGE_KEY) !== storageBaseline) showStorageProblem('I dati sono cambiati in un’altra scheda. Salvataggi bloccati: ricarica per vedere i dati aggiornati.', true);
+    if (localStorage.getItem(CHIAVE_ARCHIVIO) !== archivio.firma) showStorageProblem('I dati sono cambiati in un’altra scheda. Salvataggi bloccati: ricarica per vedere i dati aggiornati.', true);
   } catch (error) { showStorageProblem(`Archivio non leggibile: ${error.message}`); }
 });
 
+// Scorciatoie dell'app installata (manifest): ./?vista=acqua apre direttamente quella scheda.
+function vistaIniziale() {
+  try {
+    const richiesta = new URLSearchParams(window.location?.search ?? '').get('vista');
+    if (VISTE.includes(richiesta)) vista = richiesta;
+  } catch { /* indirizzo non leggibile: si resta sulla Home */ }
+}
 try {
+  vistaIniziale();
   loadSavedState();
   render();
 } catch (error) {
