@@ -570,6 +570,20 @@ test('shell: build, worker e pagine pubblicano solo la PWA', async () => {
   assert.ok(JSON.parse(release).files.some(f => f.path === './movimenti.js'));
 });
 
+test('shell: index.html generato dal template, CSP con hash esatto dello script in linea, nessuna risorsa esterna', async () => {
+  const { createHash } = await import('node:crypto');
+  const [index, template] = await Promise.all(['index.html', 'index.template.html'].map(f => readFile(new URL(f, radice), 'utf8')));
+  assert.match(template, /<script src="\.\/app\.js" type="module"><\/script>/);
+  assert.ok(template.split('\n').length < 40, 'il template resta leggibile');
+  const csp = index.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1];
+  assert.ok(csp, 'CSP presente');
+  assert.ok(index.indexOf('<meta charset="utf-8">') < index.indexOf('Content-Security-Policy'), 'charset prima di tutto');
+  for (const regola of ["default-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "connect-src 'self'"]) assert.ok(csp.includes(regola), regola);
+  const script = index.match(/<script type="module" data-scadenzario-runtime="[^"]+">([\s\S]*?)<\/script>/)[1];
+  assert.ok(csp.includes(`'sha256-${createHash('sha256').update(script).digest('base64')}'`), 'hash dello script in linea');
+  assert.doesNotMatch(index, /<(?:script|link)[^>]+(?:src|href)="https?:/, 'nessuna risorsa da altri domini');
+});
+
 test('bundle generato app.js: avvio senza errori in console, conversione v3 e salvataggio funzionanti', async () => {
   const bundle = await readFile(new URL('app.js', radice), 'utf8');
   const h = harness({ [V3]: JSON.stringify(backupV3) }, {}, bundle);

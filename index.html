@@ -1,11 +1,14 @@
 <!doctype html>
 <html lang="it">
 <head>
+  <!-- index.html è generato da index.template.html con `npm run build`: modifica solo il template. -->
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HHE+cliekRbftp+d/9G1Md5nrNMc6B/E4AmFBy2tbws='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121a22" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Saldo, scadenze e abbonamenti sotto controllo, con un piano per arrivare coperto alle spese grosse.">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Scadenzario">
   <title>Scadenzario</title>
@@ -269,7 +272,7 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
   .toast { bottom: 1.5rem; }
 }
 </style>
-  <!-- SCADENZARIO_RUNTIME_START --><script type="module" data-scadenzario-runtime="db838c9782da1e1a8081">// Generato: modificare app-source.js, movimenti.js, planning.js, index.html e styles.css.
+  <!-- SCADENZARIO_RUNTIME_START --><script type="module" data-scadenzario-runtime="db838c9782da1e1a8081">// Generato: modificare app-source.js, movimenti.js, planning.js, index.template.html e styles.css.
 const SHELL_ID = "db838c9782da1e1a8081";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());

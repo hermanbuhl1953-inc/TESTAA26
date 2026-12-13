@@ -1,4 +1,4 @@
-// Generato: modificare app-source.js, movimenti.js, planning.js, index.html e styles.css.
+// Generato: modificare app-source.js, movimenti.js, planning.js, index.template.html e styles.css.
 const SHELL_ID = "db838c9782da1e1a8081";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
