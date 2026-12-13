@@ -1,6 +1,10 @@
 # Scadenzario
 
-PWA per avere sempre il **saldo vero del conto**, le **scadenze e gli abbonamenti** in arrivo e un **piano per arrivare coperti alle spese grosse** (assicurazioni, tasse, bollo). Funziona offline e tiene i dati solo sul dispositivo. HTML, CSS e JavaScript vanilla: nessuna dipendenza, nessun server applicativo, nessun tracciamento.
+App mobile (PWA installabile) che risponde a una domanda: **quanto devo mettere da parte questo mese per avere i soldi pronti alle spese certe?** Inserisci una volta le spese future sicure, ripetitive (assicurazione, bollo, abbonamenti annuali) o una tantum (TARI, caldaia, tasse), e l'app calcola la quota di ogni mese, la registra con un tocco e ti dice se sei in linea o in ritardo. Tiene anche il saldo vero del conto e le scadenze in arrivo.
+
+**Regola del prodotto:** le spese di tutti i giorni (benzina, spesa, svago) **non entrano mai** nella cifra da accantonare. Pesano solo sul saldo reale.
+
+Funziona offline e tiene i dati solo sul dispositivo. HTML, CSS e JavaScript vanilla: nessuna dipendenza, nessun server applicativo, nessun tracciamento.
 
 ## Avvio rapido
 
@@ -49,15 +53,18 @@ scripts/service-worker.template.js        ─▶ service-worker.js con l'elenco 
 
 ## Funzioni
 
-- **Home**: saldo disponibile; quanto puoi accantonare senza scendere sotto la soglia minima; saldo previsto e punto più basso; totale nei fondi. Sotto, le scadenze programmate (per default 3 mesi; 1, 3, 6 o 12 mesi) con **Pagata/Incassata** e **Salta**. Le scadute non confermate stanno in "Da confermare".
-- **Registra**: spesa, entrata o accantonamento (anche le entrate possono ripetersi: pulsante «+ Nuova entrata ricorrente» in Home e Scadenze) (versa o preleva da un fondo). Si ripete: mai, ogni 1, 2, 3, 6 o 12 mesi. Con una data futura e "Mai" diventa una scadenza programmata. Invio con Enter. Sotto, gli ultimi 10 movimenti del mese: tocca per modificare, × per eliminare (con Annulla).
-- **Acqua alla gola**: le spese grosse che sai che arriveranno (assicurazioni, tasse, bollo…). Per ognuna: importo, data, ogni quanto si ripete, quanto hai già da parte. L'app calcola la **quota del mese** per arrivarci coperto, la registra con un tocco («Accantona X € ora») nel fondo dell'impegno, segnala gli impegni urgenti, mostra i **mesi pesanti** dei prossimi 12 mesi, propone le scadenze grosse o rare non ancora pianificate («Metti nel piano»).
+- **Home**: in alto **quanto accantonare questo mese** (con «Accantona ora»), l'eventuale ritardo complessivo e le prossime 3 spese certe con barra di copertura e stato (✓ coperta, in linea, ! in ritardo); senza spese pianificate, l'invito «+ Spesa futura». Sotto, il saldo disponibile; quanto puoi accantonare senza scendere sotto la soglia minima; saldo previsto e punto più basso; totale nei fondi. Sotto, le scadenze programmate (per default 3 mesi; 1, 3, 6 o 12 mesi) con **Pagata/Incassata** e **Salta**. Le scadute non confermate stanno in "Da confermare".
+- **Registra**: spesa, entrata o accantonamento (anche le entrate possono ripetersi: pulsante «+ Nuova entrata ricorrente» in Home e Scadenze) (versa o preleva da un fondo). Si ripete: mai, ogni 1, 2, 3, 6 o 12 mesi. Con una data futura e "Mai" diventa una scadenza programmata. Una spesa futura o che si ripete ogni 2 mesi o più entra **nel piano di accantonamento** (opzione attiva per impostazione predefinita, disattivabile); le mensili (affitto, bollette) no, si pagano col mese. Invio con Enter. Sotto, gli ultimi 10 movimenti del mese: tocca per modificare, × per eliminare (con Annulla).
+- **Acqua alla gola**: le spese grosse che sai che arriveranno (assicurazioni, tasse, bollo…). Per ognuna: importo, data, ogni quanto si ripete, quanto hai già da parte. L'app calcola la **quota del mese** per arrivarci coperto, la registra con un tocco («Accantona X € ora») nel fondo dell'impegno, segnala gli impegni urgenti, mostra i **mesi pesanti** dei prossimi 12 mesi, propone le scadenze grosse o rare non ancora pianificate («Metti nel piano»). Ogni impegno si può modificare (anche la data, finché non è pagato); l'avanzo di una spesa una tantum pagata si rimette nel saldo con «Rimetti nel saldo».
 - **Scadenze**: abbonamenti e ricorrenze attive con prossima data e costo medio mensile; modifica (nome, importo, categoria, fine), termina, elimina.
 - **Report**: mese con frecce. Entrate, Spese e **Saldo del mese** (entrate + prelievi − spese − accantonamenti). Spese per categoria, grafico SVG di 6 mesi, movimenti filtrabili.
 - **Impostazioni** (icona ⚙): saldo e soglia, nome profilo, categorie e fondi, backup JSON con data dell'ultimo backup, istruzioni di installazione (anche iPhone), cancellazione con doppia conferma.
 - **Primo avvio**: benvenuto in 3 passi con il saldo del conto, «Prova con dati di esempio» (rimovibili con «Inizia con i tuoi dati») e «Ripristina un backup».
 
 ### Regole del saldo e del piano
+
+- **Cosa conta per l'accantonamento**: solo le spese certe pianificate (impegni con fondo). Le spese correnti registrate senza scadenza non cambiano né la quota né le «spese del mese» programmate. Le spese certe molto lontane (anche oltre 2 anni) restano nel piano con la loro quota.
+- **Copertura e ritardo**: copertura = quanto c'è nel fondo ÷ importo. Ritardo = quanto avresti dovuto avere a quote costanti (dal mese dopo la scadenza precedente, o dal mese in cui la spesa è entrata nel piano) meno quanto hai davvero. Le quote dei mesi successivi lo recuperano automaticamente.
 
 - Il saldo inserito vale a fine giornata. I movimenti già registrati quel giorno sono considerati inclusi; quelli successivi lo aggiornano.
 - Una scadenza cambia il saldo solo quando la confermi con Pagata. Il pagamento è collegato alla scadenza e si può correggere (importo e data) toccandolo.
@@ -76,6 +83,14 @@ scripts/service-worker.template.js        ─▶ service-worker.js con l'elenco 
 - **Migrazione**: al primo avvio vengono convertiti i dati `v4`, `v3` o `v1`; le chiavi vecchie restano intatte per il rollback finché non si cancella tutto.
 - Formato: `{ schemaVersion: 5, profilo, categorie, conto, movimenti[], ricorrenze[], archivioV3, soloSpese?, esempio? }`. Importi sempre in centesimi interi.
 - Protezioni: `escapeHtml` su ogni valore mostrato, Content Security Policy (solo lo script della build, nessuna risorsa esterna, niente form verso l'esterno), blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce (es. memoria piena).
+
+## Pubblicazione negli store
+
+L'app è già installabile da browser (Android: «Installa app»; iPhone: Condividi → «Aggiungi alla schermata Home», le istruzioni sono in Impostazioni). Il manifest ha nome, icone, categoria finanza, orientamento verticale e scorciatoie («Accantona», «Registra»). Per vendere negli store senza riscrivere nulla:
+
+- **Google Play**: pacchetto TWA (Trusted Web Activity) generato con Bubblewrap o PWABuilder dall'URL pubblicato in HTTPS; serve un account Google Play Console e il file `.well-known/assetlinks.json` sul dominio.
+- **App Store**: involucro nativo (PWABuilder o Capacitor) con WebView; serve un account Apple Developer. Apple chiede funzioni che giustifichino l'app: offline, dati locali e backup sono già presenti.
+- Prima della pubblicazione servono: dominio HTTPS definitivo, informativa privacy (i dati restano sul dispositivo, nessuna raccolta), icone «maskable» e screenshot per le schede degli store.
 
 ## Rilascio
 
