@@ -1,5 +1,5 @@
 // Bundle senza dipendenze: anche il worker legacy riceve una UI autosufficiente.
-// Sorgenti: planning.js (motore e migrazione v1–v3), movimenti.js (modello v5), app-source.js, index.template.html, styles.css.
+// Sorgenti: planning.js (motore e migrazione v1–v3), movimenti.js (modello v5), archivio.js (salvataggio locale), app-source.js, index.template.html, styles.css.
 // Generati: index.html (CSS e runtime in linea, CSP con hash), app.js, assets/shell/, service-worker.js.
 import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -8,13 +8,13 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = file => readFile(path.join(root, file), 'utf8');
 const sha = value => createHash('sha256').update(value).digest('hex');
-const [planning, movimenti, app, css, html, template] = await Promise.all(['planning.js', 'movimenti.js', 'app-source.js', 'styles.css', 'index.template.html', 'scripts/service-worker.template.js'].map(read));
+const [planning, movimenti, archivio, app, css, html, template] = await Promise.all(['planning.js', 'movimenti.js', 'archivio.js', 'app-source.js', 'styles.css', 'index.template.html', 'scripts/service-worker.template.js'].map(read));
 const body = html.match(/<body>([\s\S]*?)<\/body>/)?.[1];
 if (!body) throw new Error('Markup shell assente.');
-const strip = source => source.replace(/^import .* from '\.\/(?:planning|movimenti)\.js';\r?\n/gm, '').replace(/^export /gm, '');
-const id = sha([planning, movimenti, app, css, body].join('\0')).slice(0, 20);
-const bootstrap = `// Generato: modificare app-source.js, movimenti.js, planning.js, index.template.html e styles.css.\nconst SHELL_ID = ${JSON.stringify(id)};\nif (typeof document !== 'undefined' && document.head) {\n  document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());\n  const style = document.createElement('style');\n  style.dataset.scadenzarioShell = SHELL_ID;\n  style.textContent = ${JSON.stringify(css)};\n  document.head.append(style);\n  document.body.innerHTML = ${JSON.stringify(body)};\n  document.documentElement.dataset.scadenzarioShell = SHELL_ID;\n}\n`;
-const bundle = bootstrap + strip(planning) + '\n' + strip(movimenti) + '\n' + strip(app);
+const strip = source => source.replace(/^import .* from '\.\/(?:planning|movimenti|archivio)\.js';\r?\n/gm, '').replace(/^export /gm, '');
+const id = sha([planning, movimenti, archivio, app, css, body].join('\0')).slice(0, 20);
+const bootstrap = `// Generato: modificare app-source.js, archivio.js, movimenti.js, planning.js, index.template.html e styles.css.\nconst SHELL_ID = ${JSON.stringify(id)};\nif (typeof document !== 'undefined' && document.head) {\n  document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());\n  const style = document.createElement('style');\n  style.dataset.scadenzarioShell = SHELL_ID;\n  style.textContent = ${JSON.stringify(css)};\n  document.head.append(style);\n  document.body.innerHTML = ${JSON.stringify(body)};\n  document.documentElement.dataset.scadenzarioShell = SHELL_ID;\n}\n`;
+const bundle = bootstrap + strip(planning) + '\n' + strip(movimenti) + '\n' + strip(archivio) + '\n' + strip(app);
 if (/^import |^export /m.test(bundle)) throw new Error('Il runtime deve essere autosufficiente.');
 const runtime = `runtime-${sha(bundle).slice(0, 20)}.js`;
 const directory = path.join(root, 'assets/shell');

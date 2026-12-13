@@ -7,10 +7,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import * as modello from '../../movimenti.js';
+import * as archivioModulo from '../../archivio.js';
 
 const radice = new URL('../../', import.meta.url);
 const sorgente = (await readFile(new URL('app-source.js', radice), 'utf8'))
-  .replace(/^import \{([^}]*)\} from '\.\/movimenti\.js';/m, 'const {$1} = modello;');
+  .replace(/^import \{([^}]*)\} from '\.\/movimenti\.js';/m, 'const {$1} = modello;')
+  .replace(/^import \{([^}]*)\} from '\.\/archivio\.js';/m, 'const {$1} = archivioModulo;');
 const backupV3 = JSON.parse(await readFile(new URL('test/planning/fixtures/backup-v3.json', radice), 'utf8'));
 const KEY = 'scadenzario.pwa.v5', V4 = 'scadenzario.pwa.v4', V3 = 'scadenzario.pwa.v3', V1 = 'scadenzario.pwa.v1';
 const OGGI = '2026-11-18';
@@ -32,7 +34,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   const erroriConsole = [];
   const risposte = { confirm: true, prompt: null, ...opzioni };
   const context = vm.createContext({
-    modello,
+    modello, archivioModulo,
     document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} },
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
@@ -44,7 +46,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
     Blob, URL: { createObjectURL(value) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
   });
   vm.runInContext(`${codice}
-globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get bloccato() { return storageBlocked; }, bozza, render, handleClick, handleSubmit, handleInput, restoreBackup, exportBackup };`, context);
+globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get bloccato() { return archivio.bloccato; }, bozza, render, handleClick, handleSubmit, handleInput, restoreBackup, exportBackup };`, context);
   const api = context.api;
   const h = {
     api, storage, node, listeners, risposte, erroriConsole,

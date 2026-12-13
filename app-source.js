@@ -1,4 +1,5 @@
 import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano } from './movimenti.js';
+import { creaArchivio, CHIAVE_ARCHIVIO } from './archivio.js';
 
 // Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
@@ -17,21 +18,14 @@ function syncThemeColorMetadata() {
 }
 syncThemeColorMetadata();
 
-const STORAGE_KEY = 'scadenzario.pwa.v5';
-// Le chiavi precedenti restano intatte dopo la conversione: servono per il rollback.
-const LEGACY_KEYS = ['scadenzario.pwa.v4', 'scadenzario.pwa.v3', 'scadenzario.pwa.v1'];
-// Stesso lock delle versioni precedenti: conversione e vecchie schede aperte restano serializzate.
-const STORAGE_LOCK = 'scadenzario.pwa.v3.writer';
+// Archivio locale (archivio.js): Web Lock esclusivo, controllo tra schede, chiavi precedenti intatte.
+const archivio = creaArchivio({ storage: localStorage, locks: navigator.locks, schema: SCHEMA_MOVIMENTI });
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
 const SCHEDE = [['home', 'Home'], ['registra', 'Registra'], ['acqua', 'Acqua alla gola'], ['scadenze', 'Scadenze'], ['report', 'Report']];
 const VISTE = [...SCHEDE.map(([v]) => v), 'impostazioni'];
 const LIMITE_BACKUP = 5 * 1024 * 1024;
 
 let dati = datiVuoti();
-let storageBaseline = null;
-let storageRevision = 0;
-let insideStorageLock = 0;
-let storageBlocked = false;
 let vista = 'home';
 let periodo = 3;
 let meseReport = meseDi(todayIso());
@@ -114,37 +108,24 @@ function showToast(message, isError = false, azione = null) {
   toastTimer = setTimeout(() => { toastElement.hidden = true; }, azione ? 6000 : 3000);
 }
 function showStorageProblem(message, conflict = false) {
-  storageBlocked = true;
+  archivio.blocca();
   storageNotice.hidden = false;
   storageNotice.innerHTML = `<strong>${escapeHtml(message)}</strong> <button class="text-button" type="button" data-action="esporta-conflitto">Esporta copia locale</button> <button class="text-button" type="button" data-action="ricarica">Ricarica</button>`;
   if (conflict) showToast(message, true);
 }
 
 // ---- Archivio locale ------------------------------------------------------
+// Esegue action() nel blocco esclusivo; se il blocco non è disponibile lo dice e non salva nulla.
 function withStorageLock(action) {
-  if (!navigator.locks?.request) {
-    showStorageProblem('Salvataggi bloccati: questo browser non offre il blocco sicuro tra schede. Usa un browser aggiornato in HTTPS o localhost.');
+  try {
+    const result = archivio.conBlocco(action);
+    return result?.then ? result.catch(error => { showStorageProblem(`Salvataggio bloccato: ${error.message}`); return false; }) : result;
+  } catch (error) {
+    showStorageProblem(error.codice === 'blocco-assente' ? `Salvataggi bloccati: ${error.message}` : `Salvataggio bloccato: ${error.message}`);
     return false;
   }
-  try {
-    const result = navigator.locks.request(STORAGE_LOCK, { mode: 'exclusive' }, () => {
-      insideStorageLock += 1;
-      try { return action(); } finally { insideStorageLock -= 1; }
-    });
-    return result?.then ? result.catch(error => { showStorageProblem(`Salvataggio bloccato: ${error.message}`); return false; }) : result;
-  } catch (error) { showStorageProblem(`Salvataggio bloccato: ${error.message}`); return false; }
 }
-// Soltanto dentro il Web Lock: confronto dell'intero valore salvato più revisione.
-function persist() {
-  if (!insideStorageLock) throw new Error('Scrittura senza blocco esclusivo non consentita.');
-  if (storageBlocked || localStorage.getItem(STORAGE_KEY) !== storageBaseline) throw new Error('Dati aggiornati in un’altra scheda. Ricarica prima di salvare.');
-  const revision = storageRevision + 1;
-  if (!Number.isSafeInteger(revision)) throw new Error('Revisione dati oltre il limite.');
-  const raw = JSON.stringify({ ...dati, storageRevision: revision });
-  localStorage.setItem(STORAGE_KEY, raw);
-  storageBaseline = raw;
-  storageRevision = revision;
-}
+function persist() { archivio.scrivi(dati); }
 function afterSave(result, done) {
   return result?.then ? result.then(saved => { done(saved === true); return saved; }) : (done(result === true), result);
 }
@@ -154,7 +135,7 @@ function commit(cambia, { messaggio = null, azione = null, dopo = () => {}, erro
     const precedenti = dati;
     try {
       if (guardia && !guardia()) { showToast('Operazione superata da una più recente: nessun dato è stato sostituito.', true); return false; }
-      if (storageBlocked || localStorage.getItem(STORAGE_KEY) !== storageBaseline) {
+      if (archivio.inConflitto()) {
         showStorageProblem('Un’altra scheda ha salvato dati più recenti. Salvataggio bloccato: nessun dato è stato sostituito.', true);
         return false;
       }
@@ -182,39 +163,25 @@ function commitAnnullabile(cambia, annulla, messaggio, dopo = () => {}) {
   return commit(cambia, { messaggio, azione: { action: 'annulla', label: 'Annulla' }, dopo: () => { annullaUltima = annulla; dopo(); } });
 }
 function loadSavedState() {
-  const current = localStorage.getItem(STORAGE_KEY);
-  storageBaseline = current;
-  if (current !== null) {
-    const parsed = JSON.parse(current);
-    if (!parsed || typeof parsed !== 'object' || parsed.schemaVersion !== SCHEMA_MOVIMENTI || !Number.isSafeInteger(parsed.storageRevision) || parsed.storageRevision < 1) {
-      throw new Error('Archivio locale non valido. Nessun dato è stato modificato: puoi ripristinare un backup');
+  const { grezzo, chiave } = archivio.carica();
+  if (grezzo === null) return;
+  if (chiave === CHIAVE_ARCHIVIO) { dati = migraDati(grezzo, todayIso()); return; }
+  // Dati di una versione precedente: conversione salvata nella chiave nuova, la vecchia resta intatta.
+  const convertiti = migraDati(grezzo, todayIso());
+  dati = convertiti;
+  const esito = withStorageLock(() => {
+    if (archivio.inConflitto()) {
+      showStorageProblem('Un’altra scheda ha già convertito i dati. Ricarica la pagina: nulla è stato sovrascritto.');
+      return false;
     }
-    dati = migraDati(parsed, todayIso());
-    storageRevision = parsed.storageRevision;
-    return;
-  }
-  for (const key of LEGACY_KEYS) {
-    const raw = localStorage.getItem(key);
-    if (raw === null) continue;
-    const parsed = JSON.parse(raw);
-    if (![1, 2, 3, 4].includes(parsed?.schemaVersion)) throw new Error('Dati della versione precedente non riconosciuti. Nessun dato è stato modificato');
-    const convertiti = migraDati(parsed, todayIso());
-    dati = convertiti;
-    const esito = withStorageLock(() => {
-      if (localStorage.getItem(STORAGE_KEY) !== null) {
-        showStorageProblem('Un’altra scheda ha già convertito i dati. Ricarica la pagina: nulla è stato sovrascritto.');
-        return false;
-      }
-      try { dati = convertiti; persist(); return true; }
-      catch (error) { showStorageProblem(`Conversione non salvata: ${error.message}. I dati precedenti sono intatti.`); return false; }
-    });
-    afterSave(esito, ok => {
-      if (!ok) return;
-      render();
-      showToast(`Dati precedenti convertiti: ${convertiti.movimenti.length} movimenti e ${convertiti.ricorrenze.length} scadenze.`);
-    });
-    return;
-  }
+    try { dati = convertiti; persist(); return true; }
+    catch (error) { showStorageProblem(`Conversione non salvata: ${error.message}. I dati precedenti sono intatti.`); return false; }
+  });
+  afterSave(esito, ok => {
+    if (!ok) return;
+    render();
+    showToast(`Dati precedenti convertiti: ${convertiti.movimenti.length} movimenti e ${convertiti.ricorrenze.length} scadenze.`);
+  });
 }
 
 // ---- Backup ---------------------------------------------------------------
@@ -233,15 +200,15 @@ function exportBackup() {
   showToast('Backup JSON esportato.');
 }
 function exportConflictDraft() {
-  scarica(`scadenzario-copia-locale-${todayIso()}.json`, { app: 'Scadenzario', conflictDraft: true, sourceRevision: storageRevision, esportatoIl: new Date().toISOString(), ...dati });
+  scarica(`scadenzario-copia-locale-${todayIso()}.json`, { app: 'Scadenzario', conflictDraft: true, sourceRevision: archivio.revisione, esportatoIl: new Date().toISOString(), ...dati });
 }
 async function restoreBackup(file) {
-  const session = ++importSession, expected = storageBaseline;
+  const session = ++importSession, expected = archivio.firma;
   try {
     if (file.size > LIMITE_BACKUP) throw new Error('backup oltre il limite di 5 MB.');
     const text = await file.text();
     if (session !== importSession) return;
-    if (storageBaseline !== expected) throw new Error('i dati sono cambiati durante la lettura. Riprova.');
+    if (archivio.firma !== expected) throw new Error('i dati sono cambiati durante la lettura. Riprova.');
     const parsed = JSON.parse(text);
     if (parsed?.conflictDraft === true) throw new Error('è una copia di conflitto: confrontala a mano, non può sostituire i dati.');
     if (parsed?.app !== 'Scadenzario') throw new Error('non è un backup Scadenzario.');
@@ -249,7 +216,7 @@ async function restoreBackup(file) {
     if (!window.confirm(`Il backup contiene ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze. Sostituire tutti i dati di questo browser?`)) return;
     await commit(() => nuovi, {
       messaggio: 'Backup ripristinato.',
-      guardia: () => session === importSession && storageBaseline === expected,
+      guardia: () => session === importSession && archivio.firma === expected,
       dopo: () => { resetBozza({ tieniTipo: false }); vista = 'home'; meseReport = meseDi(todayIso()); filtroCategoria = null; annullaUltima = null; },
     });
   } catch (error) {
@@ -264,10 +231,10 @@ function cancellaTutto() {
   const esito = withStorageLock(() => {
     const precedenti = dati;
     try {
-      if (storageBlocked || localStorage.getItem(STORAGE_KEY) !== storageBaseline) { showStorageProblem('Un’altra scheda ha salvato dati più recenti. Cancellazione bloccata.', true); return false; }
+      if (archivio.inConflitto()) { showStorageProblem('Un’altra scheda ha salvato dati più recenti. Cancellazione bloccata.', true); return false; }
       dati = datiVuoti();
       persist();
-      for (const key of LEGACY_KEYS) localStorage.removeItem(key);
+      archivio.rimuoviPrecedenti();
       return true;
     } catch (error) { dati = precedenti; showToast(`Cancellazione non riuscita: ${error.message}`, true); return false; }
   });
@@ -1068,9 +1035,9 @@ window.addEventListener('beforeinstallprompt', event => {
 });
 window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; showToast('Scadenzario è stato installato.'); });
 window.addEventListener('storage', event => {
-  if (event.key !== STORAGE_KEY && event.key !== null) return;
+  if (event.key !== CHIAVE_ARCHIVIO && event.key !== null) return;
   try {
-    if (localStorage.getItem(STORAGE_KEY) !== storageBaseline) showStorageProblem('I dati sono cambiati in un’altra scheda. Salvataggi bloccati: ricarica per vedere i dati aggiornati.', true);
+    if (localStorage.getItem(CHIAVE_ARCHIVIO) !== archivio.firma) showStorageProblem('I dati sono cambiati in un’altra scheda. Salvataggi bloccati: ricarica per vedere i dati aggiornati.', true);
   } catch (error) { showStorageProblem(`Archivio non leggibile: ${error.message}`); }
 });
 
