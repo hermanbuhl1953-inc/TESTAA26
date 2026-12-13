@@ -4,7 +4,7 @@
   "files": [
     {
       "path": "./index.html",
-      "sha256": "922ad1ef90794ac5c83da09e8775627aeab49827560a1d7cb3ba067bd1b14293"
+      "sha256": "5dbd3b9191b25a63c148daa3a0fbe1a555c15b84cc473eafc1a8f8faf99c6112"
     },
     {
       "path": "./app.js",
@@ -28,7 +28,7 @@
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "14464c757ed81111fca0baff321736486b0d4722cc1fadf29ac5547bd1e42222"
+      "sha256": "465ddbeb36467dc323478ddc043b2770fbe806a3c5f7f10b982245ae15889a88"
     },
     {
       "path": "./icons/icon.svg",
@@ -43,5 +43,5 @@
       "sha256": "30998c80710334d4df0b51cc8f707ccbb638d9bf5a65ca87477414978fcf2b9a"
     }
   ],
-  "id": "f111abd4e3445f28c3da"
+  "id": "e17fda5dfb2a28d6493d"
 }

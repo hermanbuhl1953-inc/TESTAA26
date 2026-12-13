@@ -2,13 +2,13 @@
   "id": "./",
   "name": "Scadenzario",
   "short_name": "Scadenzario",
-  "description": "Registra spese, entrate e risparmi e guarda il report del mese.",
+  "description": "Saldo, scadenze e abbonamenti sotto controllo, con un piano per arrivare coperto alle spese grosse.",
   "lang": "it-IT",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f6f5f1",
-  "theme_color": "#0a2540",
+  "theme_color": "#f6f5f1",
   "icons": [
     {
       "src": "./icons/icon-192.png",
