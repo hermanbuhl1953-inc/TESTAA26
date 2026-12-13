@@ -1,5 +1,5 @@
 import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano } from './movimenti.js';
-import { creaArchivio, CHIAVE_ARCHIVIO } from './archivio.js';
+import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
 
 // Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
@@ -126,6 +126,18 @@ function withStorageLock(action) {
   }
 }
 function persist() { archivio.scrivi(dati); }
+// Archiviazione permanente: chiesta al browser dopo il primo salvataggio, così i dati non vengono
+// eliminati per liberare spazio (Safari e Chrome possono svuotare lo storage dei siti poco usati).
+let archiviazione = 'sconosciuta';
+let archiviazioneRichiesta = false;
+async function chiediArchiviazionePermanente() {
+  if (archiviazioneRichiesta || !navigator.storage?.persist) return;
+  archiviazioneRichiesta = true;
+  try {
+    archiviazione = (await navigator.storage.persisted?.()) || (await navigator.storage.persist()) ? 'permanente' : 'normale';
+  } catch { archiviazione = 'normale'; }
+  if (vista === 'impostazioni') render();
+}
 function afterSave(result, done) {
   return result?.then ? result.then(saved => { done(saved === true); return saved; }) : (done(result === true), result);
 }
@@ -153,6 +165,7 @@ function commit(cambia, { messaggio = null, azione = null, dopo = () => {}, erro
   });
   return afterSave(esito, ok => {
     if (!ok) return;
+    chiediArchiviazionePermanente();
     dopo();
     render();
     if (messaggio) showToast(messaggio, false, azione);
@@ -197,7 +210,9 @@ function scarica(nome, contenuto) {
 }
 function exportBackup() {
   scarica(`scadenzario-backup-${todayIso()}.json`, { app: 'Scadenzario', esportatoIl: new Date().toISOString(), ...dati });
-  showToast('Backup JSON esportato.');
+  archivio.segnaBackup(todayIso());
+  showToast('Backup esportato: conservalo fuori dal telefono (email, cloud o computer).');
+  if (vista === 'home' || vista === 'impostazioni') render();
 }
 function exportConflictDraft() {
   scarica(`scadenzario-copia-locale-${todayIso()}.json`, { app: 'Scadenzario', conflictDraft: true, sourceRevision: archivio.revisione, esportatoIl: new Date().toISOString(), ...dati });
@@ -235,6 +250,7 @@ function cancellaTutto() {
       dati = datiVuoti();
       persist();
       archivio.rimuoviPrecedenti();
+      archivio.dimenticaBackup();
       return true;
     } catch (error) { dati = precedenti; showToast(`Cancellazione non riuscita: ${error.message}`, true); return false; }
   });
@@ -446,6 +462,7 @@ function vistaHome() {
     </section>`;
   }
   return `${saldo}
+  ${rigaBackup(oggi)}
   <section class="card" aria-labelledby="titolo-scadenze">
     <div class="intestazione"><h2 id="titolo-scadenze">Scadenze fino al ${escapeHtml(fine)}</h2>
       <div class="chips periodo" role="group" aria-label="Periodo">${PERIODI.map(n => `<button type="button" class="chip" data-action="periodo" data-mesi="${n}" aria-pressed="${n === periodo}">${n === 12 ? '1 anno' : `${n} ${n === 1 ? 'mese' : 'mesi'}`}</button>`).join('')}</div>
@@ -455,6 +472,19 @@ function vistaHome() {
     ${future.length ? righeScadenze(future) : `<p class="vuoto">Nessuna scadenza in arrivo in questo periodo.</p>`}
     <div class="azioni"><button class="button" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button><button class="button" type="button" data-action="nuova-entrata">+ Nuova entrata ricorrente</button></div>
   </section>`;
+}
+// Promemoria backup in Home: compare solo se ci sono modifiche non salvate in un backup da un po'.
+function rigaBackup(oggi) {
+  const p = promemoriaBackup(archivio.ultimoBackup(), archivio.revisione, oggi);
+  if (!p) return '';
+  const testo = p.mai ? 'Non hai ancora un backup dei tuoi dati.' : `Ultimo backup ${p.giorni} giorni fa, e da allora hai fatto modifiche.`;
+  return `<p class="avviso-riga promemoria-backup" role="note"><strong>Backup:</strong> ${testo} I dati stanno solo in questo browser. <button class="text-button" type="button" data-action="esporta">Esporta ora</button></p>`;
+}
+function testoUltimoBackup() {
+  const u = archivio.ultimoBackup();
+  if (!u) return 'Nessun backup esportato da questo browser.';
+  const n = giorniTra(u.data, todayIso());
+  return `Ultimo backup: ${dataBreve(u.data)} (${n === 0 ? 'oggi' : n === 1 ? 'ieri' : `${n} giorni fa`})${archivio.revisione > u.revisione ? ', con modifiche successive' : ', nessuna modifica dopo'}.`;
 }
 function rigaControlloBanca(oggi) {
   const giorni = giorniTra(dati.conto.verificato, oggi);
@@ -838,7 +868,8 @@ function vistaImpostazioni() {
     <p class="nota-piccola">Togliere una categoria non modifica movimenti e scadenze già registrati.</p>
   </section>
   <section class="card" aria-labelledby="titolo-backup"><h2 id="titolo-backup">Backup</h2>
-    <p>I dati restano solo in questo browser: esporta un backup di tanto in tanto.</p>
+    <p>I dati restano solo in questo browser: esporta un backup di tanto in tanto e conservalo fuori dal telefono.</p>
+    <p class="nota-piccola">${escapeHtml(testoUltimoBackup())}${archiviazione === 'permanente' ? ' Archiviazione permanente attiva: il browser non cancellerà i dati per fare spazio.' : archiviazione === 'normale' ? ' Il browser non ha concesso l’archiviazione permanente: installa l’app e fai backup regolari.' : ''}</p>
     <div class="azioni"><button class="button primario" type="button" data-action="esporta">Esporta backup JSON</button><button class="button" type="button" data-action="scegli-backup">Ripristina da backup</button></div>
     ${archivio ? `<p class="nota-piccola">Il backup comprende anche l’archivio originale del vecchio Scadenzario (${archivio.scadenze} scadenze, ${archivio.entratePreviste} entrate previste).</p>` : ''}
   </section>

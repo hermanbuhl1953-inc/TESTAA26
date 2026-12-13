@@ -1,7 +1,7 @@
 // Archivio locale isolato dall'interfaccia: storage e Web Lock finti, nessun DOM.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creaArchivio, CHIAVE_ARCHIVIO, CHIAVI_PRECEDENTI, NOME_BLOCCO } from '../../archivio.js';
+import { creaArchivio, CHIAVE_ARCHIVIO, CHIAVI_PRECEDENTI, NOME_BLOCCO, CHIAVE_ULTIMO_BACKUP, promemoriaBackup } from '../../archivio.js';
 
 const memoria = (iniziale = {}) => {
   const m = new Map(Object.entries(iniziale));
@@ -58,4 +58,22 @@ test('archivio: versioni precedenti lette in ordine (v4 prima di v3 e v1), rimos
   assert.throws(() => a.rimuoviPrecedenti(), /senza blocco/);
   a.conBlocco(() => a.rimuoviPrecedenti());
   assert.deepEqual([...storage.m.keys()], [CHIAVE_ARCHIVIO]);
+});
+
+test('promemoria backup: dopo alcune modifiche, poi ogni 14 giorni solo se ci sono modifiche nuove', () => {
+  assert.equal(promemoriaBackup(null, 4, '2026-12-13'), null, 'appena iniziato: nessun promemoria');
+  assert.deepEqual(promemoriaBackup(null, 5, '2026-12-13'), { mai: true });
+  const ultimo = { data: '2026-11-20', revisione: 9 };
+  assert.equal(promemoriaBackup(ultimo, 9, '2026-12-13'), null, 'nessuna modifica dopo il backup');
+  assert.deepEqual(promemoriaBackup(ultimo, 10, '2026-12-13'), { giorni: 23 });
+  assert.equal(promemoriaBackup({ data: '2026-12-01', revisione: 9 }, 30, '2026-12-13'), null, 'meno di 14 giorni');
+  // Lettura robusta: valori corrotti ignorati, segnaBackup registra la revisione corrente.
+  const storage = memoria({ [CHIAVE_ULTIMO_BACKUP]: '{rotto' });
+  const a = creaArchivio({ storage, locks: blocchi(), schema: 5 });
+  assert.equal(a.ultimoBackup(), null);
+  a.conBlocco(() => a.scrivi({ schemaVersion: 5 }));
+  assert.equal(a.segnaBackup('2026-12-13'), true);
+  assert.deepEqual(a.ultimoBackup(), { data: '2026-12-13', revisione: 1 });
+  a.dimenticaBackup();
+  assert.equal(a.ultimoBackup(), null);
 });

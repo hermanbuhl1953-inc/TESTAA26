@@ -39,7 +39,8 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
     window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {} } },
-    navigator: opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } },
+    navigator: { ...(opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } }),
+      ...(opzioni.storage ? { storage: opzioni.storage } : {}) },
     setTimeout() {}, clearTimeout() {}, console: { error(...a) { erroriConsole.push(a.join(' ')); }, warn() {} },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [`${OGGI}T12:00:00`])); } static now() { return 1; } }, Intl, Math, JSON,
     fetch: async () => { throw new Error('Rete disabilitata nel test'); },
@@ -507,6 +508,31 @@ test('modifica ed eliminazione di un movimento con un tocco, con annullamento', 
   assert.equal(h.api.dati.movimenti.length, 0);
   h.click('annulla');
   assert.equal(h.api.dati.movimenti[0].importoCents, 1150);
+});
+
+test('backup e archiviazione: promemoria in Home dopo 5 salvataggi, sparisce dopo l’esportazione; permanente richiesta una volta', async () => {
+  let richieste = 0;
+  const h = harness({}, { storage: { persisted: async () => false, persist: async () => { richieste += 1; return true; } } });
+  h.saldo('1000');
+  h.click('vista', { vista: 'registra' });
+  for (const importo of ['1', '2', '3']) h.registra(importo);
+  h.click('vista', { vista: 'home' });
+  assert.doesNotMatch(h.testo(), /Backup:/, '4 salvataggi: ancora nessun promemoria');
+  h.click('vista', { vista: 'registra' }); h.registra('4');
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Backup: Non hai ancora un backup dei tuoi dati\. I dati stanno solo in questo browser\. Esporta ora/);
+  h.click('esporta');
+  assert.match(h.toast(), /conservalo fuori dal telefono/);
+  assert.doesNotMatch(h.testo(), /Backup:/);
+  assert.deepEqual(JSON.parse(h.storage.get('scadenzario.pwa.ultimo-backup')), { data: OGGI, revisione: 5 });
+  await new Promise(r => setImmediate(r));
+  assert.equal(richieste, 1, 'archiviazione permanente chiesta una sola volta');
+  h.click('vista', { vista: 'impostazioni' });
+  assert.match(h.testo(), /Ultimo backup: 18 nov \(oggi\), nessuna modifica dopo\. Archiviazione permanente attiva/);
+  // La cancellazione totale dimentica anche la data dell’ultimo backup.
+  h.risposte.prompt = 'CANCELLA';
+  h.click('cancella-tutto');
+  assert.equal(h.storage.has('scadenzario.pwa.ultimo-backup'), false);
 });
 
 test('conflitto tra schede: evento storage blocca i salvataggi senza sovrascrivere', () => {

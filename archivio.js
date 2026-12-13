@@ -9,6 +9,20 @@
 export const CHIAVE_ARCHIVIO = 'scadenzario.pwa.v5';
 export const CHIAVI_PRECEDENTI = Object.freeze(['scadenzario.pwa.v4', 'scadenzario.pwa.v3', 'scadenzario.pwa.v1']);
 export const NOME_BLOCCO = 'scadenzario.pwa.v3.writer';
+// Promemoria del backup: data e revisione dell'ultima esportazione (fuori dai dati, non serve nel backup).
+export const CHIAVE_ULTIMO_BACKUP = 'scadenzario.pwa.ultimo-backup';
+export const GIORNI_PROMEMORIA_BACKUP = 14;
+export const REVISIONI_PRIMA_DEL_PROMEMORIA = 5;
+const giorni = (da, a) => Math.round((Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10)) - Date.UTC(+da.slice(0, 4), +da.slice(5, 7) - 1, +da.slice(8, 10))) / 86400000);
+// Serve un backup? Solo se ci sono modifiche dopo l'ultimo e sono passati abbastanza giorni (o non ce n'è mai stato uno).
+// Restituisce null oppure { mai: true } / { giorni: n }.
+export function promemoriaBackup(ultimo, revisione, oggi) {
+  if (revisione < REVISIONI_PRIMA_DEL_PROMEMORIA) return null;
+  if (!ultimo) return { mai: true };
+  if (revisione <= ultimo.revisione) return null;
+  const n = giorni(ultimo.data, oggi);
+  return n >= GIORNI_PROMEMORIA_BACKUP ? { giorni: n } : null;
+}
 
 export class ErroreArchivio extends Error {
   constructor(messaggio, codice) { super(messaggio); this.name = 'ErroreArchivio'; this.codice = codice; }
@@ -66,6 +80,16 @@ export function creaArchivio({ storage, locks, schema }) {
       baseline = testo;
       revisione = prossima;
     },
+    ultimoBackup() {
+      try {
+        const v = JSON.parse(storage.getItem(CHIAVE_ULTIMO_BACKUP));
+        return v && /^\d{4}-\d{2}-\d{2}$/.test(v.data) && Number.isSafeInteger(v.revisione) ? v : null;
+      } catch { return null; }
+    },
+    segnaBackup(data) {
+      try { storage.setItem(CHIAVE_ULTIMO_BACKUP, JSON.stringify({ data, revisione })); return true; } catch { return false; }
+    },
+    dimenticaBackup() { storage.removeItem(CHIAVE_ULTIMO_BACKUP); },
     rimuoviPrecedenti() {
       if (!dentroBlocco) throw new ErroreArchivio('Cancellazione senza blocco esclusivo non consentita.', 'fuori-blocco');
       for (const chiave of CHIAVI_PRECEDENTI) storage.removeItem(chiave);
