@@ -108,6 +108,8 @@ L'app è già installabile da browser (Android: «Installa app»; iPhone: Condiv
 
 - **Google Play**: pacchetto TWA (Trusted Web Activity) generato con Bubblewrap o PWABuilder dall'URL pubblicato in HTTPS; serve un account Google Play Console e il file `.well-known/assetlinks.json` sul dominio.
 - **App Store**: involucro nativo (PWABuilder o Capacitor) con WebView; serve un account Apple Developer. Apple chiede funzioni che giustifichino l'app: offline, dati locali e backup sono già presenti.
+- **Pagamenti e store**: l'app non vende né incassa nulla al suo interno e non esegue pagamenti (apre il sito ufficiale pagoPA o rimanda all'app della banca), quindi non rientra nelle regole sui pagamenti in-app né richiede licenze finanziarie. Nella scheda dello store va descritta come «promemoria e pianificazione», non come app di pagamento. La foto del QR usa il selettore di file del sistema: non serve il permesso della fotocamera.
+- **QR su iPhone dentro l'involucro nativo**: con Capacitor si può aggiungere un plugin di scansione nativo per avere la fotocamera anche su iOS; il formato letto resta quello di `qr.js`.
 - Prima della pubblicazione servono: dominio HTTPS definitivo, informativa privacy (i dati restano sul dispositivo, nessuna raccolta), icone «maskable» e screenshot per le schede degli store.
 
 ## Rilascio
