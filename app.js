@@ -1,5 +1,5 @@
-// Generato: modificare app-source.js, archivio.js, esempio.js, movimenti.js, planning.js, index.template.html e styles.css.
-const SHELL_ID = "006a6a5a73d462b4791b";
+// Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, app-source.js, index.template.html e styles.css.
+const SHELL_ID = "82dd89ee3797ee7b6bd4";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
@@ -300,6 +300,146 @@ function setOccurrenceActual(series, key, actual, today) {
   const next = { ...series, overrides: { ...series.overrides, [key]: { ...series.overrides[key], actual, legacyCompleted: false, done: false } } };
   validateSeries(next);
   return next;
+}
+
+// Lettura del contenuto di un QR code di pagamento. Solo testo: la decodifica dell'immagine la fa il browser
+// (BarcodeDetector) oppure la fotocamera del telefono, da cui l'utente copia il testo.
+// Formati riconosciuti:
+// - avviso pagoPA: PAGOPA|002|<codice avviso, 18 cifre>|<codice fiscale ente, 11 cifre>|<importo in centesimi>
+//   (specifica: docs.pagopa.it, Avviso di pagamento, allegato 2, «Codice QR»). La scadenza NON è nel QR.
+// - bonifico SEPA (QR «EPC», standard European Payments Council): BCD / versione / codifica / SCT / BIC /
+//   beneficiario / IBAN / EUR importo / scopo / riferimento / causale. Anche qui niente scadenza.
+
+class ErroreQr extends Error {
+  constructor(messaggio) { super(messaggio); this.name = 'ErroreQr'; }
+}
+const rifiutaQr = messaggio => { throw new ErroreQr(messaggio); };
+
+// IBAN: lettere e cifre, 15–34 caratteri, controllo modulo 97 (ISO 13616).
+function normalizzaIban(valore) { return String(valore ?? '').replace(/\s+/g, '').toUpperCase(); }
+function ibanValido(valore) {
+  const iban = normalizzaIban(valore);
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  if (iban.startsWith('IT') && iban.length !== 27) return false;
+  const numerico = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55));
+  let resto = 0;
+  for (const cifra of numerico) resto = (resto * 10 + Number(cifra)) % 97;
+  return resto === 1;
+}
+// Codice fiscale numerico di un ente (11 cifre, stesso controllo della partita IVA).
+function codiceFiscaleEnteValido(valore) {
+  const cf = String(valore ?? '');
+  if (!/^\d{11}$/.test(cf)) return false;
+  let somma = 0;
+  for (let i = 0; i < 10; i += 1) {
+    let n = Number(cf[i]);
+    if (i % 2 === 1) { n *= 2; if (n > 9) n -= 9; }
+    somma += n;
+  }
+  return (10 - somma % 10) % 10 === Number(cf[10]);
+}
+function codiceAvvisoValido(valore) { return /^[0-3]\d{17}$/.test(String(valore ?? '')); }
+
+function leggiPagoPa(testo) {
+  const parti = testo.split('|');
+  if (parti.length !== 5 || parti[0] !== 'PAGOPA') rifiutaQr('QR pagoPA incompleto: servono 5 campi separati da «|».');
+  const [, versione, codiceAvviso, cfEnte, importo] = parti;
+  if (versione !== '002') rifiutaQr(`Versione del QR pagoPA non supportata (${versione}).`);
+  if (!codiceAvvisoValido(codiceAvviso)) rifiutaQr('Codice avviso non valido: devono essere 18 cifre.');
+  if (!codiceFiscaleEnteValido(cfEnte)) rifiutaQr('Codice fiscale dell’ente non valido.');
+  if (!/^\d{1,11}$/.test(importo) || Number(importo) <= 0) rifiutaQr('Importo del QR pagoPA non valido.');
+  return { tipo: 'pagopa', codiceAvviso, cfEnte, importoCents: Number(importo) };
+}
+
+function leggiEpc(testo) {
+  const righe = testo.split(/\r?\n/);
+  const [, versione, codifica, identificativo, bic = '', beneficiario = '', ibanGrezzo = '', importo = '', , riferimento = '', causaleLibera = ''] = righe;
+  if (!['001', '002'].includes(versione)) rifiutaQr('Versione del QR bancario non supportata.');
+  if (!/^[1-8]$/.test(codifica ?? '')) rifiutaQr('Codifica del QR bancario non valida.');
+  if (identificativo !== 'SCT') rifiutaQr('Il QR bancario non è un bonifico SEPA.');
+  if (versione === '001' && !bic.trim()) rifiutaQr('Nel QR bancario versione 001 manca il BIC.');
+  const nome = beneficiario.trim();
+  if (!nome || nome.length > 70) rifiutaQr('Beneficiario del bonifico mancante o troppo lungo.');
+  const iban = normalizzaIban(ibanGrezzo);
+  if (!ibanValido(iban)) rifiutaQr('IBAN del bonifico non valido.');
+  let importoCents = null;
+  if (importo.trim()) {
+    const m = importo.trim().match(/^EUR(\d{1,9})(?:\.(\d{1,2}))?$/);
+    if (!m) rifiutaQr('Importo del bonifico non valido (atteso EUR seguito dalla cifra).');
+    importoCents = Number(m[1]) * 100 + Number((m[2] ?? '0').padEnd(2, '0'));
+    if (importoCents <= 0) rifiutaQr('Importo del bonifico non valido.');
+  }
+  const causale = (riferimento.trim() || causaleLibera.trim()).slice(0, 140);
+  return { tipo: 'bonifico', iban, beneficiario: nome, importoCents, causale, bic: bic.trim() };
+}
+
+// Testo del QR → dati strutturati. Errore leggibile se il formato non è riconosciuto.
+function leggiQr(valore) {
+  const testo = String(valore ?? '').replace(/^﻿/, '').trim();
+  if (!testo) rifiutaQr('Il QR è vuoto.');
+  if (testo.length > 1000) rifiutaQr('Contenuto del QR troppo lungo.');
+  if (testo.startsWith('PAGOPA|')) return leggiPagoPa(testo);
+  if (/^BCD\r?\n/.test(testo)) return leggiEpc(testo);
+  rifiutaQr('QR non riconosciuto: sono supportati gli avvisi pagoPA e i QR per bonifico SEPA.');
+}
+
+// Dati di pagamento di una scadenza e istruzioni per pagarla FUORI dall'app.
+// L'app non esegue pagamenti: non tocca denaro né credenziali. Prepara i dati, li fa copiare con un tocco
+// e apre il canale ufficiale (pagoPA checkout o app della banca); poi l'utente conferma con «Pagata».
+// Un pagamento dentro l'app richiederebbe un prestatore di servizi di pagamento (PSP) con contratto,
+// requisiti PSD2 e antiriciclaggio: il punto di estensione è `istruzioniPagamento`, che oggi restituisce
+// solo canali esterni.
+
+const CHECKOUT_PAGOPA = 'https://checkout.pagopa.it/';
+const CANALI_PAGAMENTO = ['pagopa', 'bonifico'];
+
+// pagaCon di una ricorrenza: { canale: 'pagopa', codiceAvviso, cfEnte } oppure
+// { canale: 'bonifico', iban, beneficiario, causale? }.
+function pagaConValido(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+  if (p.canale === 'pagopa') {
+    return Object.keys(p).every(k => ['canale', 'codiceAvviso', 'cfEnte'].includes(k)) && codiceAvvisoValido(p.codiceAvviso) && codiceFiscaleEnteValido(p.cfEnte);
+  }
+  if (p.canale === 'bonifico') {
+    return Object.keys(p).every(k => ['canale', 'iban', 'beneficiario', 'causale'].includes(k)) && ibanValido(p.iban) && p.iban === normalizzaIban(p.iban)
+      && typeof p.beneficiario === 'string' && p.beneficiario.trim().length > 0 && p.beneficiario.length <= 70
+      && (p.causale === undefined || typeof p.causale === 'string' && p.causale.length <= 140);
+  }
+  return false;
+}
+// Dal QR letto (qr.js) ai dati da salvare sulla scadenza.
+function pagaConDaQr(q) {
+  if (q.tipo === 'pagopa') return { canale: 'pagopa', codiceAvviso: q.codiceAvviso, cfEnte: q.cfEnte };
+  const p = { canale: 'bonifico', iban: q.iban, beneficiario: q.beneficiario };
+  if (q.causale) p.causale = q.causale;
+  return p;
+}
+// Raggruppa il codice in blocchi da 4 per leggerlo e dettarlo meglio (la copia resta senza spazi).
+const aBlocchi = testo => testo.replace(/(.{4})(?=.)/g, '$1 ');
+function istruzioniPagamento(pagaCon, importoEuro) {
+  if (pagaCon.canale === 'pagopa') {
+    return {
+      titolo: 'Avviso pagoPA',
+      voci: [
+        { etichetta: 'Codice avviso', mostra: aBlocchi(pagaCon.codiceAvviso), copia: pagaCon.codiceAvviso },
+        { etichetta: 'Codice fiscale ente', mostra: pagaCon.cfEnte, copia: pagaCon.cfEnte },
+        { etichetta: 'Importo', mostra: importoEuro, copia: null },
+      ],
+      link: { url: CHECKOUT_PAGOPA, etichetta: 'Apri pagoPA (sito ufficiale)' },
+      nota: 'Puoi pagare anche dall’app della tua banca, da app IO o in tabaccheria: inquadra il QR dell’avviso o inserisci codice avviso e codice fiscale ente.',
+    };
+  }
+  return {
+    titolo: 'Bonifico',
+    voci: [
+      { etichetta: 'Beneficiario', mostra: pagaCon.beneficiario, copia: pagaCon.beneficiario },
+      { etichetta: 'IBAN', mostra: aBlocchi(pagaCon.iban), copia: pagaCon.iban },
+      ...(pagaCon.causale ? [{ etichetta: 'Causale', mostra: pagaCon.causale, copia: pagaCon.causale }] : []),
+      { etichetta: 'Importo', mostra: importoEuro, copia: null },
+    ],
+    link: null,
+    nota: 'Apri l’app della tua banca e incolla i dati: molte app leggono anche il QR della bolletta.',
+  };
 }
 
 // Modello puro: conto, movimenti, ricorrenze e fondi. Importi interi in centesimi, date civili ISO.

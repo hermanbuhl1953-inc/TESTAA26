@@ -7,14 +7,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import * as modello from '../../movimenti.js';
-import * as archivioModulo from '../../archivio.js';
-import * as esempioModulo from '../../esempio.js';
+import { MODULI, INTERFACCIA, IMPORT_LOCALE } from '../../scripts/moduli.mjs';
 
 const radice = new URL('../../', import.meta.url);
-const sorgente = (await readFile(new URL('app-source.js', radice), 'utf8'))
-  .replace(/^import \{([^}]*)\} from '\.\/movimenti\.js';/m, 'const {$1} = modello;')
-  .replace(/^import \{([^}]*)\} from '\.\/archivio\.js';/m, 'const {$1} = archivioModulo;')
-  .replace(/^import \{([^}]*)\} from '\.\/esempio\.js';/m, 'const {$1} = esempioModulo;');
+// Ogni import locale di app-source.js diventa una lettura dal modulo vero (stesso elenco della build).
+const moduli = Object.fromEntries(await Promise.all(MODULI.map(async f => [f.replace('.js', ''), await import(new URL(f, radice))])));
+const sorgente = (await readFile(new URL(INTERFACCIA, radice), 'utf8'))
+  .replace(IMPORT_LOCALE, (_, nomi, modulo) => `const {${nomi}} = moduli[${JSON.stringify(modulo)}];\n`);
 const backupV3 = JSON.parse(await readFile(new URL('test/planning/fixtures/backup-v3.json', radice), 'utf8'));
 const KEY = 'scadenzario.pwa.v5', V4 = 'scadenzario.pwa.v4', V3 = 'scadenzario.pwa.v3', V1 = 'scadenzario.pwa.v1';
 const OGGI = '2026-11-18';
@@ -36,7 +35,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   const erroriConsole = [];
   const risposte = { confirm: true, prompt: null, ...opzioni };
   const context = vm.createContext({
-    modello, archivioModulo, esempioModulo,
+    modello, moduli,
     document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} },
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
