@@ -1,4 +1,4 @@
-import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano } from './movimenti.js';
+import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo } from './movimenti.js';
 import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
 import { datiEsempio } from './esempio.js';
 
@@ -85,7 +85,7 @@ function nuovoId() {
 }
 function nuovaBozza() {
   return { tipo: 'spesa', categoria: { spesa: null, entrata: null, risparmio: null }, importo: '', data: null, nota: '', fine: '',
-    ripete: 0, primaPagata: true, modificaId: null, modificaRicorrenzaId: null };
+    ripete: 0, primaPagata: true, nelPiano: true, modificaId: null, modificaRicorrenzaId: null };
 }
 function resetBozza({ tieniTipo = true } = {}) {
   const { tipo, categoria } = bozza;
@@ -286,7 +286,10 @@ function salvaMovimento() {
   let cambia, messaggio;
   if (bozza.modificaRicorrenzaId !== null) {
     const id = bozza.modificaRicorrenzaId;
-    cambia = d => modificaRicorrenza(d, id, { titolo: nota || categoria, importoCents: cents, categoria, fine: valoreCampo('#fine') || null }, oggi);
+    const campi = { titolo: nota || categoria, importoCents: cents, categoria, fine: valoreCampo('#fine') || null };
+    const originale = dati.ricorrenze.find(r => r.id === id);
+    if (originale && dataRicorrenzaModificabile(originale) && valoreCampo('#data') && data !== originale.inizio) campi.inizio = data;
+    cambia = d => modificaRicorrenza(d, id, campi, oggi);
     messaggio = `Scadenza aggiornata: ${nota || categoria} ${euro(cents)}`;
   } else if (bozza.modificaId !== null) {
     const movimento = { id: bozza.modificaId, tipo, importoCents: cents, categoria, data };
@@ -298,11 +301,17 @@ function salvaMovimento() {
     const ricorrenza = { id: nuovoId(), tipo, titolo: nota || categoria, importoCents: cents, categoria, inizio: data, ogniMesi: bozza.ripete, fine: bozza.ripete > 0 ? valoreCampo('#fine') || null : null, saltate: [] };
     const pagaSubito = bozza.ripete > 0 && bozza.primaPagata && data <= oggi;
     const idPagamento = nuovoId();
+    // Spesa certa futura o non mensile: entra nel piano di accantonamento (fondo dedicato), salvo scelta contraria.
+    const nelPiano = tipo === 'spesa' && bozza.ripete !== 1 && bozza.nelPiano && (bozza.ripete > 1 || data > oggi);
     cambia = d => {
-      const conRicorrenza = aggiungiRicorrenza(d, ricorrenza, oggi);
-      return pagaSubito ? aggiungiMovimento(conRicorrenza, pagamentoDaScadenza(conRicorrenza, ricorrenza.id, data, oggi, idPagamento), oggi) : conRicorrenza;
+      const conRicorrenza = nelPiano
+        ? aggiungiImpegno(d, { id: ricorrenza.id, titolo: ricorrenza.titolo, importoCents: cents, categoria, inizio: data, ogniMesi: bozza.ripete }, oggi)
+        : aggiungiRicorrenza(d, ricorrenza, oggi);
+      const conFine = nelPiano && ricorrenza.fine ? modificaRicorrenza(conRicorrenza, ricorrenza.id, { fine: ricorrenza.fine }, oggi) : conRicorrenza;
+      return pagaSubito ? pagaScadenza(conFine, ricorrenza.id, data, oggi, idPagamento) : conFine;
     };
-    messaggio = bozza.ripete > 0 ? `Scadenza creata: ${ricorrenza.titolo} ${euro(cents)}, ${etichettaCadenza(bozza.ripete).toLowerCase()}` : `Programmata per il ${dataBreve(data)}: ${ricorrenza.titolo} ${euro(cents)}`;
+    messaggio = (bozza.ripete > 0 ? `Scadenza creata: ${ricorrenza.titolo} ${euro(cents)}, ${etichettaCadenza(bozza.ripete).toLowerCase()}` : `Programmata per il ${dataBreve(data)}: ${ricorrenza.titolo} ${euro(cents)}`)
+      + (nelPiano ? '. Nel piano: trovi la quota mensile in «Acqua alla gola».' : '');
   } else {
     if (data > oggi) { erroreForm('Accantonamenti e prelievi non possono avere una data futura.', '#errore-movimento', '#data'); return; }
     const movimento = { id: nuovoId(), tipo, importoCents: cents, categoria, data };
@@ -314,6 +323,8 @@ function salvaMovimento() {
   const esito = commit(cambia, { messaggio, dopo: dopoSalvataggio(tipo, categoria), errore: erroreForm });
   afterSave(esito, () => { salvataggioInCorso = false; });
 }
+// La data di una scadenza si sposta solo se non ci sono pagamenti né date saltate (stessa regola del modello).
+function dataRicorrenzaModificabile(r) { return r.saltate.length === 0 && !dati.movimenti.some(m => m.serieId === r.id); }
 function apriModifica(id) {
   const m = dati.movimenti.find(x => x.id === id);
   if (!m) return;
@@ -375,9 +386,13 @@ function vistaRegistra() {
   const toggle = inModifica || inModificaRicorrenza ? `<p class="tipo-fisso">${escapeHtml(ETICHETTE_TIPO[tipo])}</p>`
     : `<div class="tipo-toggle" role="group" aria-label="Tipo di movimento">${[['spesa', 'Spesa'], ['entrata', 'Entrata'], ['risparmio', 'Accantona']].map(([t, etichetta]) => `<button type="button" class="tipo tipo-${t}" data-action="tipo" data-tipo="${t}" aria-pressed="${t === tipo || t === 'risparmio' && fondo}">${etichetta}</button>`).join('')}</div>
       ${fondo ? `<div class="chips" role="group" aria-label="Verso del fondo"><button type="button" class="chip" data-action="tipo" data-tipo="risparmio" aria-pressed="${tipo === 'risparmio'}">Versa nel fondo</button><button type="button" class="chip" data-action="tipo" data-tipo="prelievo" aria-pressed="${tipo === 'prelievo'}">Preleva dal fondo</button></div>` : ''}`;
+  const ricorrenzaInModifica = inModificaRicorrenza ? dati.ricorrenze.find(r => r.id === bozza.modificaRicorrenzaId) : null;
+  const dataModificabile = Boolean(ricorrenzaInModifica) && dataRicorrenzaModificabile(ricorrenzaInModifica);
   const ripetizione = TIPI_RICORRENZA.includes(tipo) && !inModifica && !inModificaRicorrenza
     ? `<fieldset class="chips"><legend>Si ripete</legend>${CADENZE.map(([n, etichetta]) => `<button type="button" class="chip" data-action="ripete" data-mesi="${n}" aria-pressed="${n === bozza.ripete}">${etichetta}</button>`).join('')}</fieldset>`
-    : inModificaRicorrenza ? `<p class="nota-piccola">${escapeHtml(etichettaCadenza(bozza.ripete))} dal ${escapeHtml(dataBreve(bozza.data))}. Per cambiare data o cadenza, termina questa scadenza e creane una nuova.</p>` : '';
+    : inModificaRicorrenza ? `<p class="nota-piccola">${escapeHtml(etichettaCadenza(bozza.ripete))}. ${dataModificabile ? 'Puoi spostare la data finché non ci sono pagamenti.' : 'Per cambiare data o cadenza, termina questa scadenza e creane una nuova.'}</p>` : '';
+  const pianoChip = tipo === 'spesa' && !inModifica && !inModificaRicorrenza && bozza.ripete !== 1
+    ? `<button type="button" class="chip chip-larga" data-action="nel-piano" aria-pressed="${bozza.nelPiano}">${bozza.ripete > 1 ? 'Metti da parte una quota ogni mese per questa spesa' : 'Se la data è futura: metti da parte una quota ogni mese'}</button>` : '';
   return `<h1 class="${inModifica || inModificaRicorrenza ? '' : 'visually-hidden'}">${titolo}</h1>
   <form id="form-movimento" class="card registra" novalidate autocomplete="off">
     ${toggle}
@@ -386,11 +401,12 @@ function vistaRegistra() {
     <fieldset class="chips"><legend>${fondo ? 'Fondo' : 'Categoria'}</legend>${chips(gruppo, scelta)}</fieldset>
     ${ripetizione}
     <div class="riga-campi">
-      ${inModificaRicorrenza ? '' : `<label class="campo" for="data"><span>${ricorrente ? 'Prima scadenza' : 'Data'}</span><input id="data" name="data" type="date" value="${escapeHtml(bozza.data ?? oggi)}" required></label>`}
+      ${inModificaRicorrenza && !dataModificabile ? '' : `<label class="campo" for="data"><span>${ricorrente ? 'Prima scadenza' : 'Data'}</span><input id="data" name="data" type="date" value="${escapeHtml(bozza.data ?? oggi)}" required></label>`}
       <label class="campo" for="nota"><span>${ricorrente ? 'Nome (es. Netflix, affitto)' : 'Nota (facoltativa)'}</span><input id="nota" name="nota" maxlength="${ricorrente ? 100 : 200}" enterkeyhint="done" value="${escapeHtml(bozza.nota)}"></label>
       ${ricorrente ? `<label class="campo" for="fine"><span>Ultima scadenza (facoltativa)</span><input id="fine" name="fine" type="date" value="${escapeHtml(bozza.fine)}"></label>` : ''}
     </div>
     ${ricorrente && !inModificaRicorrenza ? `<button type="button" class="chip chip-larga" data-action="prima-pagata" aria-pressed="${bozza.primaPagata}">${tipo === 'entrata' ? 'Prima entrata già incassata' : 'Prima scadenza già pagata'} (se la data è oggi o passata)</button>` : ''}
+    ${pianoChip}
     ${!ricorrente && TIPI_RICORRENZA.includes(tipo) && !inModifica ? '<p class="nota-piccola">Con una data futura diventa una scadenza programmata.</p>' : ''}
     <p class="errore" id="errore-movimento" role="alert"></p>
     <div class="azioni"><button class="button primario" type="submit">${inModifica || inModificaRicorrenza ? 'Salva modifiche' : 'Salva'}</button>${inModifica || inModificaRicorrenza ? '<button class="button" type="button" data-action="annulla-modifica">Annulla modifica</button>' : ''}</div>
@@ -460,11 +476,11 @@ function vistaHome() {
         <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
       </div>
       ${avviso}
-      ${rigaPianoHome(oggi)}
       ${q.accantonabileCents > 0 ? '<div class="azioni"><button class="button" type="button" data-action="accantona">Accantona una quota libera</button></div>' : ''}
     </section>`;
   }
-  return `${saldo}
+  return `${dati.conto && !modificaConto && !confronto ? cardAccantonaHome(oggi) : ''}
+  ${saldo}
   ${rigaBackup(oggi)}
   <section class="card" aria-labelledby="titolo-scadenze">
     <div class="intestazione"><h2 id="titolo-scadenze">Scadenze fino al ${escapeHtml(fine)}</h2>
@@ -590,13 +606,41 @@ function pagata(serieId, chiave) {
 }
 
 // ---- Acqua alla gola --------------------------------------------------------
-function rigaPianoHome(oggi) {
-  if (!dati.ricorrenze.some(r => r.fondo)) return '';
+// Home: prima di tutto quanto accantonare questo mese e come stanno le prossime spese certe.
+function cardAccantonaHome(oggi) {
   const p = pianoAccantonamenti(dati, oggi);
-  if (p.soloSpese) return `<p class="nota-piccola">Acqua alla gola: questo mese paghi solo le spese fisse, il fondo resta com’è. <button class="text-button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></p>`;
-  if (p.daVersareCents === 0) return `<p class="nota-piccola">Acqua alla gola: quota del mese accantonata (${escapeHtml(euro(p.versatoMeseCents))}). <button class="text-button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></p>`;
-  return `<p class="avviso-riga" role="note"><strong>Acqua alla gola:</strong> questo mese metti da parte ancora ${escapeHtml(euro(p.daVersareCents))} per le spese grosse in arrivo.</p>
-    <div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button><button class="button" type="button" data-action="vista" data-vista="acqua">Vedi il piano</button></div>`;
+  const attivi = p.impegni.filter(v => v.stato !== 'concluso');
+  if (!attivi.length) {
+    return `<section class="card accantona-home" aria-labelledby="titolo-accantona">
+      <h2 id="titolo-accantona">Programma le spese certe</h2>
+      <p>Assicurazione, tasse, bollo, manutenzioni: inseriscile una volta e l’app ti dice quanto mettere da parte ogni mese per avere i soldi pronti.${p.candidati.length ? ` Hai già ${p.candidati.length} ${p.candidati.length === 1 ? 'scadenza grossa da preparare' : 'scadenze grosse da preparare'}.` : ''}</p>
+      <div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button></div>
+    </section>`;
+  }
+  const ritardo = attivi.reduce((t, v) => t + (v.ritardoCents ?? 0), 0);
+  const titolo = p.soloSpese ? 'Questo mese: solo spese fisse' : p.daVersareCents > 0 ? 'Da accantonare questo mese' : 'Accantonamento del mese fatto';
+  const cifra = p.soloSpese ? p.versatoMeseCents : p.daVersareCents > 0 ? p.daVersareCents : p.versatoMeseCents;
+  const prossimi = attivi.slice(0, 3).map(v => `<li>
+      <div class="barra-testa"><span>${escapeHtml(v.ricorrenza.titolo)} <span class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))}</span></span><span class="barra-valore">${escapeHtml(euro(v.fondoCents))} / ${escapeHtml(euro(v.importoCents))}</span></div>
+      <div class="barra-traccia" role="img" aria-label="Coperto al ${v.coperturaPercento}%"><div class="barra barra-fondo" style="width:${Math.max(v.coperturaPercento ? 1 : 0, v.coperturaPercento)}%"></div></div>
+      <p class="riga-dettaglio">${statoCopertura(v)}</p></li>`).join('');
+  return `<section class="card saldo-card accantona-home" aria-labelledby="titolo-accantona">
+    <h2 id="titolo-accantona" class="etichetta">${titolo}</h2>
+    <p class="saldo-grande">${escapeHtml(euro(cifra))}</p>
+    <p class="nota-piccola">Quota del mese ${escapeHtml(euro(p.quotaMeseCents))}, già messi da parte ${escapeHtml(euro(p.versatoMeseCents))}. Le spese di tutti i giorni non cambiano questa cifra.</p>
+    ${ritardo > 0 ? `<p class="avviso-riga" role="note"><strong>In ritardo di ${escapeHtml(euro(ritardo))}</strong> rispetto a quote costanti: le prossime quote sono un po’ più alte per recuperare.</p>` : ''}
+    ${p.daVersareCents > 0 && !p.soloSpese ? `<div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button></div>` : ''}
+    <h3>Prossime spese certe</h3>
+    <ul class="barre">${prossimi}</ul>
+    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="acqua">Piano completo</button><button class="button" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button></div>
+  </section>`;
+}
+// Stato leggibile di un impegno: coperto, in ritardo, in linea. Testo + simbolo, mai solo colore.
+function statoCopertura(v) {
+  if (v.stato === 'coperto') return '✓ Coperta: i soldi sono pronti.';
+  if (v.ritardoCents > 0) return `! In ritardo di ${escapeHtml(euro(v.ritardoCents))} · coperta al ${v.coperturaPercento}%`;
+  if (v.ritardoCents === 0) return `In linea · coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`;
+  return `Coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`;
 }
 const STATI_IMPEGNO = { rimandato: 'Rimandato: questo mese solo spese fisse', coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
 function vistaAcqua() {
@@ -610,8 +654,8 @@ function vistaAcqua() {
       <div class="impegno-testa"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><strong>${escapeHtml(euro(v.importoCents))}</strong></div>
       <p class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))} · ${escapeHtml(fra(v.prossima))} · ${escapeHtml(etichettaCadenza(r.ogniMesi))} · <span class="stato">${escapeHtml(STATI_IMPEGNO[v.stato])}</span></p>
       <div class="barra-traccia" role="img" aria-label="Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))}"><div class="barra barra-fondo" style="width:${Math.max(percento ? 1 : 0, percento)}%"></div></div>
-      <p class="riga-dettaglio">Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))} (${percento}%)${v.stato === 'coperto' ? '' : ` · quota ${escapeHtml(euro(v.quotaCents))} al mese`}</p>
-      <div class="riga-azioni">${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Accantona ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}<button type="button" class="button piccolo" data-action="togli-impegno" data-id="${escapeHtml(r.id)}" aria-label="Togli ${escapeHtml(r.titolo)} dal piano">Togli dal piano</button></div>
+      <p class="riga-dettaglio">Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))} · ${statoCopertura(v)}</p>
+      <div class="riga-azioni">${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Accantona ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}<button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">Modifica</button><button type="button" class="button piccolo" data-action="togli-impegno" data-id="${escapeHtml(r.id)}" aria-label="Togli ${escapeHtml(r.titolo)} dal piano">Togli dal piano</button></div>
     </li>`;
   }).join('');
   const pesanti = p.mesiPesanti.filter(m => m.cents > 0);
@@ -641,6 +685,7 @@ function vistaAcqua() {
   return `<h1>Acqua alla gola</h1>
   <p class="nota-piccola">Le spese grosse che sai che arriveranno. Metti da parte un po’ ogni mese: quando arrivano le paghi dal fondo e il saldo non ne risente.</p>
   ${mese}
+  ${avanzi(p)}
   ${attivi.length ? `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">I tuoi impegni (${attivi.length})</h2><ul class="impegni">${righeImpegni}</ul></section>` : '<section class="card"><p class="vuoto">Nessun impegno ancora. Aggiungi le spese grosse dell’anno: assicurazioni, tasse, bollo, manutenzioni, regali di Natale.</p></section>'}
   ${candidati}
   ${mesiPesanti}
@@ -649,6 +694,12 @@ function vistaAcqua() {
 }
 // Card «Quanto versare»: spese del mese + quote per le scadenze future, con la verifica sulle entrate.
 // Le entrate decidono solo il verdetto di fattibilità, mai l'importo da versare.
+// Spese una tantum già pagate con denaro avanzato nel fondo: si rimette nel saldo con un tocco.
+function avanzi(p) {
+  const voci = p.impegni.filter(v => v.stato === 'concluso' && v.avanzoCents > 0);
+  if (!voci.length) return '';
+  return `<section class="card" aria-labelledby="titolo-avanzi"><h2 id="titolo-avanzi">Avanzi da rimettere nel saldo</h2><ul class="righe">${voci.map(v => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(v.ricorrenza.titolo)}</span><span class="riga-dettaglio">Pagata · avanzati nel fondo</span></span><strong class="importo-entrata">${escapeHtml(euro(v.avanzoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="libera-fondo" data-id="${escapeHtml(v.ricorrenza.id)}">Rimetti nel saldo</button></span></li>`).join('')}</ul></section>`;
+}
 function cardVersamento(oggi, p) {
   const meseOggi = meseDi(oggi);
   const distanza = mesiTra(meseOggi, meseAcqua);
@@ -964,6 +1015,13 @@ function handleClick(event) {
       bozza.ripete = CADENZE.some(([n]) => n === Number(mesi)) ? Number(mesi) : 0; render();
       break;
     case 'prima-pagata': bozza.primaPagata = !bozza.primaPagata; render(); break;
+    case 'nel-piano': bozza.nelPiano = !bozza.nelPiano; render(); break;
+    case 'nuova-spesa-futura': vai('acqua'); document.querySelector('#impegno-nome')?.focus(); break;
+    case 'libera-fondo': {
+      const r = dati.ricorrenze.find(x => x.id === id);
+      if (r) { const idMov = nuovoId(); commitAnnullabile(d => liberaFondo(d, id, todayIso(), idMov), d => eliminaMovimento(d, idMov, todayIso()), `Rimesso nel saldo l’avanzo di ${r.titolo}.`); }
+      break;
+    }
     case 'nuova-categoria': nuovaCategoria(GRUPPI_CATEGORIE.includes(gruppo) ? gruppo : gruppoCategoria(bozza.tipo)); break;
     case 'rimuovi-categoria':
       if (GRUPPI_CATEGORIE.includes(gruppo)) commit(d => rimuoviCategoria(d, gruppo, categoria, todayIso()), { messaggio: 'Categoria rimossa.' });

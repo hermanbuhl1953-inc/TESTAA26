@@ -198,6 +198,8 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
 .tabella-storico th, .tabella-storico td { padding: .4rem .3rem; border-bottom: 1px solid var(--linea); text-align: left; }
 .tabella-storico .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (min-width: 600px) { .scelta-mese { grid-template-columns: 1fr 1fr; } }
+.accantona-home h3 { margin: 1rem 0 .4rem; font-size: .95rem; }
+.accantona-home .barre .riga-dettaglio { margin: .2rem 0 0; }
 .passi { margin: .75rem 0 1rem; padding-left: 1.3rem; display: grid; gap: .35rem; }
 .azioni.secondarie { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--linea); }
 .banner-esempio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; max-width: 720px; margin: .5rem auto; padding: .35rem .9rem; border: 1px dashed var(--testo-2); border-radius: 10px; font-size: .9rem; }

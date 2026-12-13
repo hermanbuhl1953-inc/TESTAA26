@@ -342,7 +342,8 @@ test('acqua alla gola: nuovo impegno, quota del mese, accantona e annulla, pagam
   assert.match(h.testo(), /Assicurazione auto per il 18 apr 2027 · 6 quote rimaste 100,00 €/);
   assert.match(h.testo(), /Assicurazione auto 600,00 €/);
   h.click('vista', { vista: 'home' });
-  assert.match(h.testo(), /questo mese metti da parte ancora 100,00 €/);
+  // Cambio intenzionale: la Home apre con «Da accantonare questo mese».
+  assert.match(h.testo(), /Da accantonare questo mese 100,00 €/);
   h.click('accantona-piano');
   assert.match(testoPiano(h.toast()), /Accantonati 100,00 €/);
   assert.equal(modello.saldoAttuale(h.api.dati), 290000);
@@ -414,8 +415,8 @@ test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fat
   assert.match(h.testo(), /Questo mese: solo spese fisse \(800,00 €\). Nei fondi restano 0,00 €/);
   assert.match(h.testo(), /Rimandato: questo mese solo spese fisse/);
   h.click('vista', { vista: 'home' });
-  assert.match(h.testo(), /questo mese paghi solo le spese fisse/);
-  assert.doesNotMatch(h.testo(), /metti da parte ancora/);
+  assert.match(h.testo(), /Questo mese: solo spese fisse/);
+  assert.doesNotMatch(h.testo(), /Da accantonare questo mese/);
   h.click('annulla');
   assert.equal(h.api.dati.soloSpese, undefined);
   // Di nuovo solo spese, poi «Ho cambiato idea»: toglie la scelta e accantona in un solo passo.
@@ -427,6 +428,62 @@ test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fat
   assert.match(h.testo(), /Le tue scelte Mese Scelta Versato Nei fondi Novembre 2026 Spese \+ accantonamento 100,00 € 100,00 €/);
   h.click('annulla');
   assert.deepEqual([...h.api.dati.soloSpese], ['2026-11'], 'annullare ripristina anche la scelta precedente');
+});
+
+test('Home mobile: prima «quanto accantonare», spese certe con copertura; creazione rapida da Registra nel piano', () => {
+  const h = harness();
+  h.saldo('2000');
+  assert.match(h.testo(), /Programma le spese certe .* \+ Spesa futura/);
+  h.click('nuova-spesa-futura');
+  assert.equal(h.api.vista, 'acqua');
+  // Registra: spesa una tantum futura → nel piano per impostazione predefinita.
+  h.click('vista', { vista: 'registra' });
+  assert.match(h.testo(), /Se la data è futura: metti da parte una quota ogni mese/);
+  h.click('categoria', { categoria: 'Casa' });
+  h.registra('300', { data: '2027-01-20', nota: 'Caldaia' });
+  const [caldaia] = h.api.dati.ricorrenze;
+  assert.equal(caldaia.fondo, 'Caldaia'); assert.equal(caldaia.pianoDal, OGGI);
+  assert.match(h.toast(), /Nel piano/);
+  // Spesa ogni 6 mesi con il piano disattivato → scadenza normale.
+  h.click('ripete', { mesi: '6' });
+  assert.match(h.testo(), /Metti da parte una quota ogni mese per questa spesa/);
+  h.click('nel-piano');
+  h.registra('80', { data: '2027-03-01', nota: 'Revisione' });
+  assert.equal(h.api.dati.ricorrenze[1].fondo, undefined);
+  // Mensile: niente piano (si paga col mese).
+  h.click('ripete', { mesi: '1' });
+  assert.doesNotMatch(h.testo(), /metti da parte una quota/i);
+  // Spesa quotidiana: non cambia la cifra da accantonare.
+  h.click('vista', { vista: 'home' });
+  const prima = h.testo().match(/Da accantonare questo mese ([\d.,]+ €)/)[1];
+  h.click('vista', { vista: 'registra' });
+  h.click('ripete', { mesi: '0' });
+  h.click('categoria', { categoria: 'Trasporti' });
+  h.registra('60', { nota: 'Benzina' });
+  h.click('vista', { vista: 'home' });
+  assert.equal(h.testo().match(/Da accantonare questo mese ([\d.,]+ €)/)[1], prima);
+  assert.equal(prima, '100,00 €', 'Caldaia 300 € in 3 quote (nov, dic, gen)');
+  assert.match(h.testo(), /Prossime spese certe Caldaia 20 gen 2027 0,00 € \/ 300,00 € In linea · coperta al 0% · quota 100,00 € al mese/);
+});
+
+test('ritardo e avanzi in vista: ritardo dopo un mese saltato, avanzo rimesso nel saldo con annulla', () => {
+  // Impegno nel piano da ottobre (dati salvati), a novembre nulla nel fondo: in ritardo.
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-10-01', sogliaCents: 0 }, '2026-10-01');
+  d = modello.aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Trasporti', inizio: '2027-03-15', ogniMesi: 12 }, '2026-10-01');
+  d = modello.aggiungiImpegno(d, { id: 'tari', titolo: 'TARI', importoCents: 10000, categoria: 'Casa', inizio: '2026-11-10', ogniMesi: 0, giaAccantonatoCents: 15000, idAccantonato: 'g' }, '2026-10-01');
+  d = modello.pagaScadenza(d, 'tari', '2026-11-10', OGGI, 'p');
+  const h = harness({ [KEY]: v5(d) });
+  // Ott–mar = 6 quote da 100: a novembre attesi 100, nel fondo 0.
+  assert.match(h.testo(), /In ritardo di 100,00 € rispetto a quote costanti/);
+  assert.match(h.testo(), /Assicurazione .* ! In ritardo di 100,00 € · coperta al 0%/);
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Avanzi da rimettere nel saldo TARI Pagata · avanzati nel fondo 50,00 € Rimetti nel saldo/);
+  const saldo = modello.saldoAttuale(h.api.dati);
+  h.click('libera-fondo', { id: 'tari' });
+  assert.equal(modello.saldoAttuale(h.api.dati), saldo + 5000);
+  assert.doesNotMatch(h.testo(), /Avanzi da rimettere/);
+  h.click('annulla');
+  assert.equal(modello.saldoAttuale(h.api.dati), saldo);
 });
 
 test('acqua alla gola: nome impegno con HTML escapato', () => {
@@ -453,10 +510,17 @@ test('scadenze: modifica importo, termina ed elimina con annullamento', () => {
   const [palestra, corso] = h.api.dati.ricorrenze;
   h.click('modifica-ricorrenza', { id: palestra.id });
   assert.match(h.html(), /Modifica scadenza/);
-  h.node('#importo').value = '12'; h.node('#nota').value = 'Palestra'; h.node('#fine').value = '';
+  // Il campo data è precompilato con la data della scadenza (nessun pagamento: si potrebbe spostare).
+  h.node('#importo').value = '12'; h.node('#nota').value = 'Palestra'; h.node('#fine').value = ''; h.node('#data').value = '2026-11-01';
   h.invia('form-movimento');
   assert.equal(h.api.dati.ricorrenze[0].importoCents, 1200);
   assert.equal(h.api.dati.ricorrenze[0].inizio, '2026-11-01', 'date e cadenza invariate');
+  // Spostare la data del corso (non ancora pagato) in avanti.
+  h.click('modifica-ricorrenza', { id: corso.id });
+  assert.match(h.testo(), /Puoi spostare la data finché non ci sono pagamenti/);
+  h.node('#importo').value = '50'; h.node('#nota').value = 'Corso'; h.node('#data').value = '2027-02-15';
+  h.invia('form-movimento');
+  assert.equal(h.api.dati.ricorrenze[1].inizio, '2027-02-15');
   h.click('termina-ricorrenza', { id: palestra.id });
   assert.equal(h.api.dati.ricorrenze[0].fine, OGGI);
   h.click('elimina-ricorrenza', { id: corso.id });
