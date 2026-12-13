@@ -1,18 +1,18 @@
 {
-  "shell": "0656779fcd0b20be9ed3",
-  "runtime": "./assets/shell/runtime-89ec45921a40fa7108c9.js",
+  "shell": "3cadd7036104c7e006b4",
+  "runtime": "./assets/shell/runtime-75078a6fe42cadd5a608.js",
   "files": [
     {
       "path": "./index.html",
-      "sha256": "b918e45ea358cb92cc10490363e715bc27c26c919094b294c9bc2ebaa7e56866"
+      "sha256": "5672a7c5d38b1b520cf1ad2870a19ac160ac89391095d3cb787084bf0e898f0e"
     },
     {
       "path": "./app.js",
-      "sha256": "89ec45921a40fa7108c94c9e20b7f34f74d9a4766ca16064f86c2861100f0f23"
+      "sha256": "75078a6fe42cadd5a608b703480dfb6535f95ee2911f77d094c329a1640d7114"
     },
     {
-      "path": "./assets/shell/runtime-89ec45921a40fa7108c9.js",
-      "sha256": "89ec45921a40fa7108c94c9e20b7f34f74d9a4766ca16064f86c2861100f0f23"
+      "path": "./assets/shell/runtime-75078a6fe42cadd5a608.js",
+      "sha256": "75078a6fe42cadd5a608b703480dfb6535f95ee2911f77d094c329a1640d7114"
     },
     {
       "path": "./styles.css",
@@ -28,7 +28,7 @@
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "465ddbeb36467dc323478ddc043b2770fbe806a3c5f7f10b982245ae15889a88"
+      "sha256": "39d0c7a0763cb31bbcc9f0d3ae2abba5b321b5cb23f359f62e5a457b0ffe6563"
     },
     {
       "path": "./icons/icon.svg",
@@ -43,5 +43,5 @@
       "sha256": "30998c80710334d4df0b51cc8f707ccbb638d9bf5a65ca87477414978fcf2b9a"
     }
   ],
-  "id": "3fc13ed121ac66381bb9"
+  "id": "805f6411b5488cab74d6"
 }

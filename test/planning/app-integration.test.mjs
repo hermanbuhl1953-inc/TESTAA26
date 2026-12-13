@@ -40,13 +40,13 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
     document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} },
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
-    window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {} } },
+    window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {}, search: opzioni.search ?? '' } },
     navigator: { ...(opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } }),
       ...(opzioni.storage ? { storage: opzioni.storage } : {}), ...(opzioni.userAgent ? { userAgent: opzioni.userAgent, standalone: opzioni.standalone } : {}) },
     setTimeout() {}, clearTimeout() {}, console: { error(...a) { erroriConsole.push(a.join(' ')); }, warn() {} },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [`${OGGI}T12:00:00`])); } static now() { return 1; } }, Intl, Math, JSON,
     fetch: async () => { throw new Error('Rete disabilitata nel test'); },
-    Blob, URL: { createObjectURL(value) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
+    Blob, URLSearchParams, URL: { createObjectURL(value) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
   });
   vm.runInContext(`${codice}
 globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get bloccato() { return archivio.bloccato; }, bozza, render, handleClick, handleSubmit, handleInput, restoreBackup, exportBackup };`, context);
@@ -100,6 +100,15 @@ test('primo avvio: benvenuto in 3 passi, dati di esempio esplorabili e rimovibil
   assert.match(h.testo(), /Benvenuto in Scadenzario/);
   h.saldo('800');
   assert.doesNotMatch(h.testo(), /Benvenuto|dati di esempio/);
+});
+
+test('scorciatoie del manifest: ?vista= apre la scheda richiesta, valori sconosciuti ignorati', async () => {
+  assert.equal(harness({}, { search: '?vista=acqua' }).api.vista, 'acqua');
+  assert.equal(harness({}, { search: '?vista=registra' }).api.vista, 'registra');
+  assert.equal(harness({}, { search: '?vista=<script>' }).api.vista, 'home');
+  const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', radice), 'utf8'));
+  for (const s of manifest.shortcuts) assert.match(s.url, /^\.\/\?vista=(acqua|registra)$/);
+  assert.ok(manifest.categories.includes('finance'));
 });
 
 test('installazione su iPhone: istruzioni solo su iOS non installato', () => {

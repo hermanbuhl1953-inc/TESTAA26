@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Scadenzario",
   "short_name": "Scadenzario",
-  "description": "Saldo, scadenze e abbonamenti sotto controllo, con un piano per arrivare coperto alle spese grosse.",
+  "description": "Quanto mettere da parte ogni mese per arrivare coperto alle spese certe: assicurazioni, tasse, bollo, abbonamenti.",
   "lang": "it-IT",
   "start_url": "./",
   "scope": "./",
@@ -27,6 +27,36 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    }
+  ],
+  "orientation": "portrait",
+  "categories": [
+    "finance",
+    "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Acqua alla gola",
+      "short_name": "Accantona",
+      "description": "Quanto mettere da parte questo mese",
+      "url": "./?vista=acqua",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Registra una spesa",
+      "short_name": "Registra",
+      "url": "./?vista=registra",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

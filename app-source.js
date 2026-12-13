@@ -1113,7 +1113,15 @@ window.addEventListener('storage', event => {
   } catch (error) { showStorageProblem(`Archivio non leggibile: ${error.message}`); }
 });
 
+// Scorciatoie dell'app installata (manifest): ./?vista=acqua apre direttamente quella scheda.
+function vistaIniziale() {
+  try {
+    const richiesta = new URLSearchParams(window.location?.search ?? '').get('vista');
+    if (VISTE.includes(richiesta)) vista = richiesta;
+  } catch { /* indirizzo non leggibile: si resta sulla Home */ }
+}
 try {
+  vistaIniziale();
   loadSavedState();
   render();
 } catch (error) {

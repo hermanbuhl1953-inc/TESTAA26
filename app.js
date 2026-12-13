@@ -1,5 +1,5 @@
 // Generato: modificare app-source.js, archivio.js, esempio.js, movimenti.js, planning.js, index.template.html e styles.css.
-const SHELL_ID = "0656779fcd0b20be9ed3";
+const SHELL_ID = "3cadd7036104c7e006b4";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
@@ -2427,7 +2427,15 @@ window.addEventListener('storage', event => {
   } catch (error) { showStorageProblem(`Archivio non leggibile: ${error.message}`); }
 });
 
+// Scorciatoie dell'app installata (manifest): ./?vista=acqua apre direttamente quella scheda.
+function vistaIniziale() {
+  try {
+    const richiesta = new URLSearchParams(window.location?.search ?? '').get('vista');
+    if (VISTE.includes(richiesta)) vista = richiesta;
+  } catch { /* indirizzo non leggibile: si resta sulla Home */ }
+}
 try {
+  vistaIniziale();
   loadSavedState();
   render();
 } catch (error) {
