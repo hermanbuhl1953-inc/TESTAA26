@@ -683,7 +683,7 @@ function cardVersamento(oggi, p) {
       <h2 id="titolo-versare">Quanto versare a ${nome}</h2>
       <button class="icon-button" type="button" data-action="mese-acqua" data-delta="1" aria-label="Mese successivo" ${distanza >= MESI_FABBISOGNO - 1 ? 'disabled' : ''}>›</button>
     </div>
-    <p class="saldo-grande"><span class="sr-only">Totale da versare: </span>${escapeHtml(euro(f.totaleCents))}</p>
+    <p class="saldo-grande"><span class="visually-hidden">Totale da versare: </span>${escapeHtml(euro(f.totaleCents))}</p>
     <div class="cifre">
       <div><span>Spese del mese</span><strong>${escapeHtml(euro(f.speseCents))}</strong></div>
       <div><span>Accantonamento per le scadenze future</span><strong class="importo-entrata">${escapeHtml(euro(f.accantonamentoCents))}</strong></div>
