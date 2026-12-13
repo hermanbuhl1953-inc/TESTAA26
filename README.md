@@ -36,6 +36,8 @@ La CI (`.github/workflows/pages.yml`) esegue controllo e test su ogni pull reque
 Sorgenti (si modificano)                 Generati da npm run build (non modificare)
 ─────────────────────────                 ─────────────────────────────────────────
 planning.js     motore ricorrenze, v1–v3  ┐
+qr.js           lettura QR pagoPA / SEPA   │
+pagamenti.js    dati di pagamento          │
 movimenti.js    modello puro v5            │  app.js  e  assets/shell/runtime-<hash>.js
 archivio.js     salvataggio locale         ├─▶ (bundle unico, stesso contenuto)
 esempio.js      dati di prova              │
@@ -46,6 +48,9 @@ scripts/service-worker.template.js        ─▶ service-worker.js con l'elenco 
 ```
 
 - **`movimenti.js`**: tutto il dominio (conto, movimenti, ricorrenze, fondi, proiezione, piano «Acqua alla gola», report, validazione, migrazioni). Funzioni pure: ricevono i dati e restituiscono una copia nuova validata.
+- **`scripts/moduli.mjs`**: elenco unico, in ordine, dei moduli inclusi nel bundle; lo usano sia la build sia i test.
+- **`qr.js`**: legge il testo di un QR code (avviso pagoPA, bonifico SEPA/EPC) e controlla codice avviso, codice fiscale dell'ente e IBAN. Non usa la rete.
+- **`pagamenti.js`**: valida i dati di pagamento salvati su una scadenza (`pagaCon`) e prepara le istruzioni per pagare fuori dall'app.
 - **`archivio.js`**: unico punto che legge e scrive `localStorage`. Scrive solo dentro un Web Lock esclusivo e solo se nessun'altra scheda ha salvato nel frattempo; tiene la revisione e il promemoria del backup.
 - **`app-source.js`**: viste (Home, Registra, Acqua alla gola, Scadenze, Report, Impostazioni), eventi e service worker. Ogni modifica passa da `commit()`: calcola i dati nuovi, li valida, li salva; se qualcosa fallisce non cambia nulla, né in memoria né nel browser.
 - **Service worker**: installa una release solo se tutti i file corrispondono agli hash; non aggiorna mai la cache file per file; il passaggio alla nuova versione avviene con il consenso dell'utente.
@@ -59,6 +64,7 @@ scripts/service-worker.template.js        ─▶ service-worker.js con l'elenco 
 - **Scadenze**: abbonamenti e ricorrenze attive con prossima data e costo medio mensile; modifica (nome, importo, categoria, fine), termina, elimina.
 - **Report**: mese con frecce. Entrate, Spese e **Saldo del mese** (entrate + prelievi − spese − accantonamenti). Spese per categoria, grafico SVG di 6 mesi, movimenti filtrabili.
 - **Impostazioni** (icona ⚙): saldo e soglia, nome profilo, categorie e fondi, backup JSON con data dell'ultimo backup, istruzioni di installazione (anche iPhone), cancellazione con doppia conferma.
+- **Grafica**: icone nella barra in basso, card principale in evidenza con la quota del mese e un anello che mostra quanto è già messo da parte, badge di stato (coperta, in linea, in ritardo). Layout pensato per schermi da 360 px in su, con tema chiaro e scuro.
 - **Primo avvio**: benvenuto in 3 passi con il saldo del conto, «Prova con dati di esempio» (rimovibili con «Inizia con i tuoi dati») e «Ripristina un backup».
 
 ### Regole del saldo e del piano
@@ -81,7 +87,7 @@ scripts/service-worker.template.js        ─▶ service-worker.js con l'elenco 
 - I dati stanno solo nel browser (chiave `scadenzario.pwa.v5`), nessuna richiesta di rete con dati dell'utente. Dopo il primo salvataggio l'app chiede al browser l'**archiviazione permanente**.
 - **Backup**: esportazione JSON completa; il ripristino accetta backup v1–v5, li valida (limite 5 MB), rifiuta file non riconosciuti o malevoli e chiede conferma mostrando cosa contengono. In Home compare un **promemoria** se non c'è un backup recente delle ultime modifiche (dopo 5 salvataggi, poi ogni 14 giorni).
 - **Migrazione**: al primo avvio vengono convertiti i dati `v4`, `v3` o `v1`; le chiavi vecchie restano intatte per il rollback finché non si cancella tutto.
-- Formato: `{ schemaVersion: 5, profilo, categorie, conto, movimenti[], ricorrenze[], archivioV3, soloSpese?, esempio? }`. Importi sempre in centesimi interi.
+- Formato: `{ schemaVersion: 5, profilo, categorie, conto, movimenti[], ricorrenze[], archivioV3, soloSpese?, esempio? }`. Importi sempre in centesimi interi. Una ricorrenza di spesa può avere il campo facoltativo `pagaCon` (`{canale:'pagopa', codiceAvviso, cfEnte}` oppure `{canale:'bonifico', iban, beneficiario, causale?}`): sono solo dati per pagare, mai credenziali.
 - Protezioni: `escapeHtml` su ogni valore mostrato, Content Security Policy (solo lo script della build, nessuna risorsa esterna, niente form verso l'esterno), blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce (es. memoria piena).
 
 ## Pubblicazione negli store

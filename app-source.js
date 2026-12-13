@@ -24,6 +24,15 @@ const archivio = creaArchivio({ storage: localStorage, locks: navigator.locks, s
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
 const SCHEDE = [['home', 'Home'], ['registra', 'Registra'], ['acqua', 'Acqua alla gola'], ['scadenze', 'Scadenze'], ['report', 'Report']];
 const VISTE = [...SCHEDE.map(([v]) => v), 'impostazioni'];
+// Icone delle schede: SVG in linea (nessuna risorsa esterna), decorative: l'etichetta resta testo.
+const ICONE = {
+  home: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
+  registra: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',
+  acqua: '<path d="M12 3.5c3.2 4 6 7.2 6 10.3a6 6 0 0 1-12 0c0-3.1 2.8-6.3 6-10.3z"/><path d="M8.5 14.5a3.5 3.5 0 0 0 3.5 3"/>',
+  scadenze: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  report: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+};
+const icona = id => `<svg class="icona" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONE[id]}</svg>`;
 const LIMITE_BACKUP = 5 * 1024 * 1024;
 
 let dati = datiVuoti();
@@ -624,9 +633,16 @@ function cardAccantonaHome(oggi) {
       <div class="barra-testa"><span>${escapeHtml(v.ricorrenza.titolo)} <span class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))}</span></span><span class="barra-valore">${escapeHtml(euro(v.fondoCents))} / ${escapeHtml(euro(v.importoCents))}</span></div>
       <div class="barra-traccia" role="img" aria-label="Coperto al ${v.coperturaPercento}%"><div class="barra barra-fondo" style="width:${Math.max(v.coperturaPercento ? 1 : 0, v.coperturaPercento)}%"></div></div>
       <p class="riga-dettaglio">${statoCopertura(v)}</p></li>`).join('');
-  return `<section class="card saldo-card accantona-home" aria-labelledby="titolo-accantona">
-    <h2 id="titolo-accantona" class="etichetta">${titolo}</h2>
-    <p class="saldo-grande">${escapeHtml(euro(cifra))}</p>
+  // Anello: quota del mese già messa da parte (testo equivalente nell'etichetta accessibile).
+  const fatto = p.quotaMeseCents > 0 ? Math.min(100, Math.round(p.versatoMeseCents / p.quotaMeseCents * 100)) : 100;
+  return `<section class="card hero accantona-home" aria-labelledby="titolo-accantona">
+    <div class="hero-testa">
+      <div>
+        <h2 id="titolo-accantona" class="hero-etichetta">${titolo}</h2>
+        <p class="hero-cifra">${escapeHtml(euro(cifra))}</p>
+      </div>
+      <div class="anello" style="--p:${fatto}" role="img" aria-label="Quota del mese messa da parte al ${fatto}%"><span aria-hidden="true">${fatto}%<small>del mese</small></span></div>
+    </div>
     <p class="nota-piccola">Quota del mese ${escapeHtml(euro(p.quotaMeseCents))}, già messi da parte ${escapeHtml(euro(p.versatoMeseCents))}. Le spese di tutti i giorni non cambiano questa cifra.</p>
     ${ritardo > 0 ? `<p class="avviso-riga" role="note"><strong>In ritardo di ${escapeHtml(euro(ritardo))}</strong> rispetto a quote costanti: le prossime quote sono un po’ più alte per recuperare.</p>` : ''}
     ${p.daVersareCents > 0 && !p.soloSpese ? `<div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button></div>` : ''}
@@ -637,10 +653,11 @@ function cardAccantonaHome(oggi) {
 }
 // Stato leggibile di un impegno: coperto, in ritardo, in linea. Testo + simbolo, mai solo colore.
 function statoCopertura(v) {
-  if (v.stato === 'coperto') return '✓ Coperta: i soldi sono pronti.';
-  if (v.ritardoCents > 0) return `! In ritardo di ${escapeHtml(euro(v.ritardoCents))} · coperta al ${v.coperturaPercento}%`;
-  if (v.ritardoCents === 0) return `In linea · coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`;
-  return `Coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`;
+  const badge = (classe, testo) => `<span class="badge badge-${classe}">${testo}</span>`;
+  if (v.stato === 'coperto') return badge('ok', '✓ Coperta: i soldi sono pronti.');
+  if (v.ritardoCents > 0) return badge('ritardo', `! In ritardo di ${escapeHtml(euro(v.ritardoCents))} · coperta al ${v.coperturaPercento}%`);
+  if (v.ritardoCents === 0) return badge('linea', `In linea · coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`);
+  return badge('linea', `Coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`);
 }
 const STATI_IMPEGNO = { rimandato: 'Rimandato: questo mese solo spese fisse', coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
 function vistaAcqua() {
@@ -978,7 +995,7 @@ function salvaProfilo() {
 function render() {
   const contenuto = { home: vistaHome, registra: vistaRegistra, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
   app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
-  <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${etichetta}</button>`).join('')}</nav>
+  <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${icona(id)}<span>${etichetta}</span></button>`).join('')}</nav>
   ${dati.esempio ? '<p class="banner-esempio" role="note"><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>' : ''}
   <main class="contenuto vista-${vista}">${contenuto}</main>`;
   if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();

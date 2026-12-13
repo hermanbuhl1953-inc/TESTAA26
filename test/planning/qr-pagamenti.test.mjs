@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leggiQr, ibanValido, codiceFiscaleEnteValido, codiceAvvisoValido, ErroreQr } from '../../qr.js';
 import { pagaConValido, pagaConDaQr, istruzioniPagamento, CHECKOUT_PAGOPA } from '../../pagamenti.js';
+import { datiVuoti, impostaConto, aggiungiImpegno, aggiungiRicorrenza, modificaRicorrenza, validaDati, migraDati, scadenzaConStessoPagamento } from '../../movimenti.js';
 
 const CF = '80001234568', IBAN = 'IT60X0542811101000000123456', AVVISO = '301000000000123456';
 
@@ -52,4 +53,23 @@ test('pagamenti: dati salvabili validati, istruzioni solo verso canali esterni',
   const b = istruzioniPagamento({ canale: 'bonifico', iban: IBAN, beneficiario: 'Acqua Spa', causale: 'Bolletta' }, '48,50 €');
   assert.equal(b.link, null);
   assert.deepEqual(b.voci.map(v => v.etichetta), ['Beneficiario', 'IBAN', 'Causale', 'Importo']);
+});
+
+test('modello: dati di pagamento su una scadenza di spesa, validati, modificabili e conservati nel backup', () => {
+  const oggi = '2026-12-13';
+  const pagaCon = { canale: 'pagopa', codiceAvviso: AVVISO, cfEnte: CF };
+  let d = impostaConto(datiVuoti(), { saldoCents: 100000, data: oggi, sogliaCents: 0 }, oggi);
+  d = aggiungiImpegno(d, { id: 'multa', titolo: 'Multa', importoCents: 4200, categoria: 'Trasporti', inizio: '2027-01-20', ogniMesi: 0, pagaCon }, oggi);
+  assert.deepEqual(d.ricorrenze[0].pagaCon, pagaCon);
+  assert.equal(scadenzaConStessoPagamento(d, pagaCon).id, 'multa');
+  assert.equal(scadenzaConStessoPagamento(d, { ...pagaCon, codiceAvviso: '301000000000999999' }), null);
+  assert.deepEqual(migraDati(JSON.parse(JSON.stringify(d)), oggi).ricorrenze[0].pagaCon, pagaCon);
+  const bonifico = { canale: 'bonifico', iban: IBAN, beneficiario: 'Acqua Spa', causale: 'Fattura 12' };
+  d = modificaRicorrenza(d, 'multa', { pagaCon: bonifico }, oggi);
+  assert.deepEqual(d.ricorrenze[0].pagaCon, bonifico);
+  d = modificaRicorrenza(d, 'multa', { pagaCon: null }, oggi);
+  assert.equal(d.ricorrenze[0].pagaCon, undefined);
+  assert.throws(() => modificaRicorrenza(d, 'multa', { pagaCon: { canale: 'pagopa', codiceAvviso: '1', cfEnte: CF } }, oggi), /pagamento/);
+  const entrata = aggiungiRicorrenza(d, { id: 'e', tipo: 'entrata', titolo: 'X', importoCents: 1, categoria: 'Altro', inizio: oggi, ogniMesi: 1, fine: null, saltate: [] }, oggi);
+  assert.throws(() => validaDati({ ...entrata, ricorrenze: entrata.ricorrenze.map(r => r.id === 'e' ? { ...r, pagaCon } : r) }, oggi), /pagamento/);
 });

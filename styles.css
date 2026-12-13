@@ -258,3 +258,77 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
   .report-griglia .kpi { grid-column: 1 / -1; }
   .toast { bottom: 1.5rem; }
 }
+
+/* ---- Grafica v2: gerarchia forte su quanto accantonare, copertura e prossime scadenze ---- */
+:root {
+  --raggio: 16px;
+  --ombra: 0 1px 2px rgb(16 32 48 / .06), 0 4px 14px rgb(16 32 48 / .06);
+  --hero-da: #0a2540;
+  --hero-a: #0f5560;
+  --su-hero: #ffffff;
+  --su-hero-2: #d4e6ee;
+  --ok: #17613f; --ok-sfondo: #e3f3ea;
+  --linea-sfondo: #e8eef6; --linea-testo: #1f4f8a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ombra: 0 1px 2px rgb(0 0 0 / .4);
+    --hero-da: #173a5e; --hero-a: #11545c;
+    --su-hero-2: #c3d8e2;
+    --ok: #7fd6a6; --ok-sfondo: #183427;
+    --linea-sfondo: #1e2f45; --linea-testo: #a9c9f5;
+  }
+}
+body { -webkit-font-smoothing: antialiased; }
+.card { border-radius: var(--raggio); box-shadow: var(--ombra); border-color: transparent; padding: 1.1rem; }
+.card h2 { letter-spacing: -.01em; }
+.marchio { background: linear-gradient(135deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); }
+.testata { padding: .75rem 1rem .5rem; }
+.nome-app { font-size: 1.05rem; letter-spacing: -.01em; }
+/* Barra delle schede con icone */
+.schede { box-shadow: 0 -2px 12px rgb(16 32 48 / .06); border-top-color: transparent; }
+.scheda { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 60px; font-size: .72rem; }
+.scheda .icona { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.scheda[aria-current="page"] { box-shadow: none; color: var(--primario); }
+.scheda[aria-current="page"] .icona { background: var(--linea-sfondo); border-radius: 999px; padding: 2px 14px; width: 52px; box-sizing: border-box; height: 28px; }
+@media (min-width: 900px) {
+  .scheda { display: flex; gap: .4rem; font-size: .92rem; min-height: 44px; }
+  .scheda[aria-current="page"] .icona { background: none; padding: 0; width: 20px; height: 20px; }
+  .scheda .icona { width: 20px; height: 20px; }
+}
+/* Hero «Da accantonare» */
+.hero { background: linear-gradient(140deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); display: grid; gap: .6rem; }
+.hero .nota-piccola, .hero .riga-dettaglio, .hero .barra-valore { color: var(--su-hero-2); }
+.hero h3 { color: var(--su-hero-2); }
+.hero-testa { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.hero-etichetta { margin: 0; font-size: .95rem; font-weight: 600; color: var(--su-hero-2); }
+.hero-cifra { font-size: 2.7rem; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.anello { --p: 0; flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--su-hero) calc(var(--p) * 1%), rgb(255 255 255 / .22) 0); }
+.anello span { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--hero-a); font-weight: 800; font-size: .95rem; }
+.hero .barra-traccia { background: rgb(255 255 255 / .2); }
+.hero .barra-fondo { background: var(--su-hero); }
+.hero .button { background: rgb(255 255 255 / .12); color: var(--su-hero); border-color: rgb(255 255 255 / .45); }
+.hero .button.primario { background: var(--su-hero); color: var(--hero-da); border-color: var(--su-hero); }
+.hero .avviso-riga { background: rgb(255 255 255 / .14); color: var(--su-hero); }
+.hero :focus-visible { outline-color: var(--su-hero); }
+/* Badge di stato: sempre testo + simbolo, il colore rinforza soltanto */
+.badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; font-weight: 600; white-space: normal; }
+.badge-ok { background: var(--ok-sfondo); color: var(--ok); }
+.badge-ritardo { background: var(--attenzione-sfondo); color: var(--attenzione); }
+.badge-linea { background: var(--linea-sfondo); color: var(--linea-testo); }
+.hero .badge-ok, .hero .badge-linea, .hero .badge-ritardo { background: rgb(255 255 255 / .16); color: var(--su-hero); }
+.barra-traccia { height: 8px; border-radius: 999px; }
+.barra { border-radius: 999px; }
+.impegno { border: 1px solid var(--linea); border-radius: 14px; }
+.button { border-radius: 12px; }
+.chip[aria-pressed="true"] { box-shadow: var(--ombra); }
+/* Le card a griglia non devono allargarsi oltre lo schermo con testi lunghi (titoli, voci, importi). */
+.saldo-card, .hero { grid-template-columns: minmax(0, 1fr); }
+.mese-nav h2 { flex: 1; min-width: 0; }
+.dettaglio-voci li > span { min-width: 0; }
+.banner-esempio { margin: .5rem 1rem; }
+@media (min-width: 752px) { .banner-esempio { margin: .5rem auto; } }
+.anello span { display: grid; gap: 0; line-height: 1.05; text-align: center; }
+.anello small { font-size: .62rem; font-weight: 600; color: var(--su-hero-2); }
+.dettaglio-voci .riga-dettaglio { white-space: normal; }
