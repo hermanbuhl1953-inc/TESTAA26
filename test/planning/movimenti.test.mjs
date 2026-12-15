@@ -12,7 +12,7 @@ import {
   movimentiDelMese, spostaMese, nomeMese, riepilogoArchivio, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza,
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
-  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante,
+  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, impostaImportoScadenza, prossimeScadenze,
   impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo,
 } from '../../movimenti.js';
 
@@ -814,4 +814,80 @@ test('cifra costante: mese «solo spese fisse» e scadenza passata non pagata', 
   const f = fabbisognoMese(r, oggi);
   assert.deepEqual(f.spese.filter(v => v.scoperto).map(v => [v.chiave, v.importoCents]), [['2026-11-10', 10000]]);
   assert.equal(pianoAccantonamenti(r, oggi).impegni[0].stato, 'urgente');
+});
+
+// Sviluppo 4: importi che crescono.
+test('aumento annuo: le scadenze successive crescono, il piano ne tiene conto, si toglie', () => {
+  let d = aggiungiImpegno(conConto(300000, { sogliaCents: 0 }), impegno(), oggi);
+  d = modificaRicorrenza(d, 'rca', { aumentoAnnuo: 5 }, oggi);
+  const r = d.ricorrenze[0];
+  assert.deepEqual([r.aumentoAnnuo, r.aumentoDal], [5, '2027-03-15'], 'l’importo vale per la prossima scadenza');
+  assert.deepEqual(['2027-03-15', '2028-03-15', '2029-03-15'].map(k => importoOccorrenza(r, k)), [60000, 63000, 66150]);
+  const { cicli } = simulaImpegno(d, r, oggi, '2029-04-01');
+  assert.deepEqual(cicli.map(c => c.importoCents), [60000, 63000, 66150]);
+  assert.equal(cicli[1].quotaCents, 5250, '630 € in 12 quote');
+  // Cambiando l'importo, l'aumento riparte dalla prossima scadenza.
+  const corretto = modificaRicorrenza(d, 'rca', { importoCents: 62000 }, oggi).ricorrenze[0];
+  assert.deepEqual([importoOccorrenza(corretto, '2027-03-15'), importoOccorrenza(corretto, '2028-03-15')], [62000, 65100]);
+  const senza = modificaRicorrenza(d, 'rca', { aumentoAnnuo: null }, oggi).ricorrenze[0];
+  assert.deepEqual([senza.aumentoAnnuo, senza.aumentoDal, importoOccorrenza(senza, '2028-03-15')], [undefined, undefined, 60000]);
+  assert.throws(() => modificaRicorrenza(d, 'rca', { aumentoAnnuo: 31 }, oggi), /Aumento annuo/);
+  const entrata = aggiungiRicorrenza(conConto(), ric({ id: 'st', tipo: 'entrata', titolo: 'Stipendio', categoria: 'Stipendio' }), oggi);
+  assert.throws(() => modificaRicorrenza(entrata, 'st', { aumentoAnnuo: 3 }, oggi), /solo per spese che si ripetono/);
+  const unaTantum = aggiungiImpegno(conConto(), impegno({ id: 'u', ogniMesi: 0 }), oggi);
+  assert.throws(() => modificaRicorrenza(unaTantum, 'u', { aumentoAnnuo: 3 }, oggi), /solo per spese che si ripetono/);
+});
+
+test('pagato più del previsto: proposta di usare l’importo per le prossime scadenze', () => {
+  // Mensile già iniziata: il 20/10 è nel saldo, si paga in anticipo il 20/11 e si corregge l'importo.
+  let d = aggiungiRicorrenza(conConto(), ric({ inizio: '2026-10-20' }), oggi);
+  d = pagaScadenza(d, 'netflix', '2026-11-20', oggi, 'p1');
+  assert.equal(propostaNuovoImporto(d, 'p1', oggi), null, 'stesso importo: niente proposta');
+  d = modificaMovimento(d, { ...d.movimenti[0], importoCents: 1599 }, oggi);
+  assert.deepEqual(propostaNuovoImporto(d, 'p1', oggi), { serieId: 'netflix', titolo: 'Netflix', previstoCents: 1399, pagatoCents: 1599, prossima: '2026-12-20', prossimoCents: 1399, nuovoCents: 1599 });
+  const nuovo = usaImportoPagato(d, 'p1', oggi);
+  assert.equal(importoOccorrenza(nuovo.ricorrenze[0], '2026-12-20'), 1599);
+  assert.equal(propostaNuovoImporto(nuovo, 'p1', oggi), null, 'già usato');
+  // Una scadenza precedente ancora da confermare tiene il suo importo.
+  let e = aggiungiRicorrenza(conConto(), ric({ inizio: '2026-11-16' }), oggi);
+  e = pagaScadenza(e, 'netflix', '2026-12-16', oggi, 'p2');
+  e = usaImportoPagato(modificaMovimento(e, { ...e.movimenti[0], importoCents: 1599 }, oggi), 'p2', oggi);
+  assert.deepEqual(['2026-11-16', '2027-01-16'].map(k => importoOccorrenza(e.ricorrenze[0], k)), [1399, 1599]);
+  // Una tantum o movimento non collegato: nessuna proposta.
+  const sciolto = aggiungiMovimento(conConto(), mov({ id: 'x' }), oggi);
+  assert.equal(propostaNuovoImporto(sciolto, 'x', oggi), null);
+  assert.throws(() => usaImportoPagato(sciolto, 'x', oggi), /non collegato/);
+});
+
+test('pagato più del previsto con aumento annuo: l’aumento riparte dall’importo pagato', () => {
+  const marzo = '2027-03-20';
+  let d = aggiungiImpegno(conConto(300000, { sogliaCents: 0 }), impegno({ giaAccantonatoCents: 60000, idAccantonato: 'g' }), oggi);
+  d = modificaRicorrenza(d, 'rca', { aumentoAnnuo: 5 }, oggi);
+  d = pagaScadenza(d, 'rca', '2027-03-15', marzo, 'p');
+  d = modificaMovimento(d, { ...d.movimenti.find(m => m.id === 'p'), importoCents: 65000 }, marzo);
+  const proposta = propostaNuovoImporto(d, 'p', marzo);
+  assert.deepEqual([proposta.prossima, proposta.prossimoCents, proposta.nuovoCents], ['2028-03-15', 63000, 68250]);
+  const r = usaImportoPagato(d, 'p', marzo).ricorrenze[0];
+  assert.deepEqual([r.importoCents, r.aumentoDal, importoOccorrenza(r, '2028-03-15')], [65000, '2027-03-15', 68250]);
+});
+
+test('importo solo per una scadenza: il resto della serie non cambia, il piano lo usa, si ripristina', () => {
+  let d = aggiungiImpegno(conConto(300000, { sogliaCents: 0 }), impegno(), oggi);
+  d = impostaImportoScadenza(d, 'rca', '2028-03-15', 65000, oggi);
+  const r = d.ricorrenze[0];
+  assert.deepEqual(['2027-03-15', '2028-03-15', '2029-03-15'].map(k => importoOccorrenza(r, k)), [60000, 65000, 60000]);
+  assert.deepEqual(prossimeScadenze(d, r, oggi, 3), [
+    { chiave: '2027-03-15', importoCents: 60000, proprio: false }, { chiave: '2028-03-15', importoCents: 65000, proprio: true }, { chiave: '2029-03-15', importoCents: 60000, proprio: false }]);
+  assert.equal(simulaImpegno(d, r, oggi, '2028-04-01').cicli[1].importoCents, 65000);
+  // Prevale anche sull'aumento annuo.
+  const conAumento = modificaRicorrenza(d, 'rca', { aumentoAnnuo: 5 }, oggi).ricorrenze[0];
+  assert.deepEqual(['2028-03-15', '2029-03-15'].map(k => importoOccorrenza(conAumento, k)), [65000, 66150]);
+  const ripristinato = impostaImportoScadenza(d, 'rca', '2028-03-15', null, oggi);
+  assert.equal(ripristinato.ricorrenze[0].importi, undefined);
+  assert.throws(() => impostaImportoScadenza(d, 'rca', '2028-03-16', 1000, oggi), /non trovata/);
+  assert.throws(() => impostaImportoScadenza(d, 'rca', '2027-03-15', 0, oggi), /non valido/);
+  const pagata = pagaScadenza(d, 'rca', '2027-03-15', '2027-03-20', 'p');
+  assert.throws(() => impostaImportoScadenza(pagata, 'rca', '2027-03-15', 1000, '2027-03-20'), /già pagata/);
+  const saltata = saltaScadenza(d, 'rca', '2027-03-15', oggi);
+  assert.throws(() => impostaImportoScadenza(saltata, 'rca', '2027-03-15', 1000, oggi), /saltata/);
 });

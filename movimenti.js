@@ -58,12 +58,24 @@ export function dateRicorrenza(r, da, a) {
   if (a < da || a < r.inizio) return [];
   return occurrences([serieDi(r)], a, da).map(o => o.key).filter(k => k >= da && k <= a);
 }
-export function importoOccorrenza(r, chiave) { return r.importi?.[chiave] ?? r.importoCents; }
+// Importo di una scadenza: quello scritto per la singola scadenza, altrimenti l'importo della serie.
+// Con un aumento annuo l'importo vale alla scadenza aumentoDal e cresce di aumentoAnnuo% per ogni anno intero
+// dopo, arrotondato per eccesso (stima prudente).
+export const AUMENTO_MASSIMO = 30;
+export function importoOccorrenza(r, chiave) {
+  if (r.importi?.[chiave] !== undefined) return r.importi[chiave];
+  if (!r.aumentoAnnuo || chiave <= r.aumentoDal) return r.importoCents;
+  const anni = Math.floor(mesiTra(meseDi(r.aumentoDal), meseDi(chiave)) / 12);
+  return Math.min(LIMITE_CENTS, Math.ceil(r.importoCents * (1 + r.aumentoAnnuo / 100) ** anni - 1e-9));
+}
 export function etichettaCadenza(mesi) {
   return CADENZE.find(([n]) => n === mesi)?.[1] ?? `Ogni ${mesi} mesi`;
 }
 export function validaRicorrenza(r) {
-  verifica(oggetto(r) && Object.keys(r).every(k => ['id', 'tipo', 'titolo', 'importoCents', 'categoria', 'inizio', 'ogniMesi', 'fine', 'saltate', 'importi', 'regolaMensile', 'mesiEsclusi', 'fondo', 'pianoDal', 'pagaCon'].includes(k)), 'Scadenza non valida.');
+  verifica(oggetto(r) && Object.keys(r).every(k => ['id', 'tipo', 'titolo', 'importoCents', 'categoria', 'inizio', 'ogniMesi', 'fine', 'saltate', 'importi', 'regolaMensile', 'mesiEsclusi', 'fondo', 'pianoDal', 'pagaCon', 'aumentoAnnuo', 'aumentoDal'].includes(k)), 'Scadenza non valida.');
+  // aumentoAnnuo: percentuale intera di aumento ogni anno (solo spese ricorrenti); aumentoDal: scadenza a cui vale importoCents.
+  verifica(r.aumentoAnnuo === undefined && r.aumentoDal === undefined || Number.isInteger(r.aumentoAnnuo) && r.aumentoAnnuo >= 1 && r.aumentoAnnuo <= AUMENTO_MASSIMO
+    && validDate(r.aumentoDal) && r.tipo === 'spesa' && r.ogniMesi > 0, `Aumento annuo: da 1 a ${AUMENTO_MASSIMO}%, solo per spese che si ripetono.`);
   // pagaCon: dati per pagare fuori dall'app (avviso pagoPA o bonifico), solo per le spese.
   verifica(r.pagaCon === undefined || r.tipo === 'spesa' && pagaConValido(r.pagaCon), 'Dati di pagamento della scadenza non validi.');
   // pianoDal: giorno in cui la spesa è entrata nel piano di accantonamento (serve a misurare il ritardo).
@@ -353,7 +365,7 @@ export function eliminaMovimento(d, id, oggi) {
 export function aggiungiRicorrenza(d, r, oggi) { return conValidazione(d, oggi, next => { next.ricorrenze.push(copia(r)); }); }
 // Si modificano nome, importo, categoria e fine; per cambiare date o cadenza si termina e se ne crea una nuova.
 export function modificaRicorrenza(d, id, campi, oggi) {
-  verifica(Object.keys(campi).every(k => ['titolo', 'importoCents', 'categoria', 'fine', 'inizio', 'pagaCon'].includes(k)), 'Modifica scadenza non supportata.');
+  verifica(Object.keys(campi).every(k => ['titolo', 'importoCents', 'categoria', 'fine', 'inizio', 'pagaCon', 'aumentoAnnuo'].includes(k)), 'Modifica scadenza non supportata.');
   return conValidazione(d, oggi, next => {
     const r = trovaRicorrenza(next, id);
     // Spostare la data è possibile solo se nessuna scadenza è stata già pagata o saltata (le chiavi dipendono dalla data).
@@ -362,9 +374,66 @@ export function modificaRicorrenza(d, id, campi, oggi) {
       verifica(validDate(campi.inizio) && campi.inizio >= oggi, 'La nuova data deve essere da oggi in poi.');
       if (r.fine !== null && r.fine < campi.inizio) r.fine = null;
     }
-    const { pagaCon, ...altri } = campi;
+    const { pagaCon, aumentoAnnuo, ...altri } = campi;
     Object.assign(r, copia(altri));
     if (pagaCon === null) delete r.pagaCon; else if (pagaCon !== undefined) r.pagaCon = copia(pagaCon);
+    // Aumento annuo: l'importo scritto vale per la prossima scadenza, le successive crescono da lì.
+    if (aumentoAnnuo === null || aumentoAnnuo === 0) { delete r.aumentoAnnuo; delete r.aumentoDal; }
+    else if (aumentoAnnuo !== undefined) r.aumentoAnnuo = aumentoAnnuo;
+    if (r.aumentoAnnuo && (aumentoAnnuo !== undefined || campi.importoCents !== undefined)) r.aumentoDal = prossimaData(next, r, oggi) ?? r.inizio;
+  });
+}
+// Importo di una sola scadenza (es. il rinnovo del 2028 già noto): il resto della serie non cambia.
+// cents null: la scadenza torna all'importo della serie.
+export function impostaImportoScadenza(d, id, chiave, cents, oggi) {
+  return conValidazione(d, oggi, next => {
+    const r = trovaRicorrenza(next, id);
+    verifica(dateRicorrenza(r, chiave, chiave).length === 1, 'Scadenza non trovata.');
+    verifica(!next.movimenti.some(m => m.serieId === id && m.chiave === chiave), 'Scadenza già pagata: correggi l’importo del pagamento.');
+    verifica(!r.saltate.includes(chiave), 'Scadenza saltata: ripristinala prima.');
+    const importi = { ...r.importi };
+    if (cents === null) delete importi[chiave]; else { verifica(centsValidi(cents), 'Importo non valido.'); importi[chiave] = cents; }
+    if (Object.keys(importi).length) r.importi = importi; else delete r.importi;
+  });
+}
+// Prossime scadenze da pagare di una serie, con l'importo previsto e se è un importo proprio.
+export function prossimeScadenze(d, r, oggi, quante = 6) {
+  const pagate = new Set(d.movimenti.filter(m => m.serieId === r.id).map(m => m.chiave));
+  const fine = shiftMonth(oggi, Math.max(12, r.ogniMesi * quante));
+  return dateRicorrenza(r, oggi, r.fine && r.fine < fine ? r.fine : fine).filter(k => !r.saltate.includes(k) && !pagate.has(k)).slice(0, quante)
+    .map(chiave => ({ chiave, importoCents: importoOccorrenza(r, chiave), proprio: r.importi?.[chiave] !== undefined }));
+}
+// Pagamento di una scadenza ricorrente con importo diverso dal previsto: proposta di usarlo per le prossime.
+// null se non serve (non collegato, una tantum, stesso importo o nessuna scadenza dopo).
+export function propostaNuovoImporto(d, idMovimento, oggi) {
+  const m = d.movimenti.find(x => x.id === idMovimento);
+  const r = m?.serieId !== undefined ? d.ricorrenze.find(x => x.id === m.serieId) : null;
+  if (!r || r.ogniMesi === 0) return null;
+  const previsto = importoOccorrenza(r, m.chiave);
+  if (m.importoCents === previsto) return null;
+  const prossima = prossimaData(d, r, m.chiave > oggi ? m.chiave : oggi);
+  if (!prossima || prossima <= m.chiave) return null;
+  const dopo = importoOccorrenza(usaImportoPagato(d, idMovimento, oggi).ricorrenze.find(x => x.id === r.id), prossima);
+  if (dopo === importoOccorrenza(r, prossima)) return null;
+  return { serieId: r.id, titolo: r.titolo, previstoCents: previsto, pagatoCents: m.importoCents, prossima, prossimoCents: importoOccorrenza(r, prossima), nuovoCents: dopo };
+}
+// L'importo pagato diventa quello della serie dalla scadenza pagata in poi (con l'aumento annuo, se c'è).
+// Le scadenze precedenti ancora da confermare tengono il loro importo; quelle con un importo proprio restano.
+export function usaImportoPagato(d, idMovimento, oggi) {
+  return conValidazione(d, oggi, next => {
+    const m = next.movimenti.find(x => x.id === idMovimento);
+    verifica(m && m.serieId !== undefined, 'Pagamento non collegato a una scadenza.');
+    const r = trovaRicorrenza(next, m.serieId);
+    verifica(r.ogniMesi > 0, 'Solo per le scadenze che si ripetono.');
+    const pagate = new Set(next.movimenti.filter(x => x.serieId === r.id).map(x => x.chiave));
+    const da = next.conto ? giornoDopo(next.conto.data) : oggi;
+    const importi = { ...r.importi };
+    for (const chiave of da < m.chiave ? dateRicorrenza(r, da, m.chiave) : []) {
+      if (chiave < m.chiave && !pagate.has(chiave) && !r.saltate.includes(chiave) && importi[chiave] === undefined) importi[chiave] = importoOccorrenza(r, chiave);
+    }
+    if (Object.keys(importi).length) r.importi = importi;
+    r.importoCents = m.importoCents;
+    if (r.aumentoAnnuo) r.aumentoDal = m.chiave;
   });
 }
 // Termina dopo oggi: le occorrenze passate restano (pagate o da confermare), le future spariscono.

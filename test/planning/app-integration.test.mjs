@@ -379,6 +379,53 @@ test('cifra costante e spese di tutti i giorni nel verdetto: scelta in Acqua all
   assert.equal(h.api.dati.quoteCostanti, undefined);
 });
 
+test('importi che crescono: proposta dopo la correzione del pagamento e aumento annuo in Modifica', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-11-15', sogliaCents: 0 }, OGGI);
+  d = modello.aggiungiRicorrenza(d, { id: 'ass', tipo: 'spesa', titolo: 'Assicurazione', importoCents: 50000, categoria: 'Trasporti', inizio: '2026-11-16', ogniMesi: 12, fine: null, saltate: [] }, OGGI);
+  d = modello.pagaScadenza(d, 'ass', '2026-11-16', OGGI, 'p1');
+  const h = harness({ [KEY]: v5(d) });
+  h.click('modifica', { id: 'p1' });
+  h.node('#importo').value = '540'; h.node('#data').value = '2026-11-16'; h.node('#nota').value = 'Assicurazione';
+  h.invia('form-movimento');
+  assert.match(testoPiano(h.toast()), /Il previsto era 500,00 €: usare 540,00 € dalla prossima scadenza di Assicurazione\?/);
+  h.click('usa-importo');
+  assert.equal(modello.importoOccorrenza(h.api.dati.ricorrenze[0], '2027-11-16'), 54000);
+  h.click('annulla');
+  assert.equal(modello.importoOccorrenza(h.api.dati.ricorrenze[0], '2027-11-16'), 50000, 'annullabile');
+  // Aumento annuo dalla modifica della scadenza.
+  h.click('modifica-ricorrenza', { id: 'ass' });
+  assert.match(h.testo(), /Aumento annuo previsto/);
+  h.node('#importo').value = '500'; h.node('#nota').value = 'Assicurazione'; h.node('#fine').value = '';
+  h.node('#aumento').value = 'tanto'; h.invia('form-movimento');
+  assert.match(h.node('#errore-movimento').textContent, /Aumento annuo/);
+  h.node('#aumento').value = '4'; h.invia('form-movimento');
+  const r = h.api.dati.ricorrenze[0];
+  assert.deepEqual([r.aumentoAnnuo, r.aumentoDal, modello.importoOccorrenza(r, '2028-11-16')], [4, '2027-11-16', 52000]);
+});
+
+test('importo solo per una scadenza: dalla modifica della serie, annullabile e ripristinabile', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-11-15', sogliaCents: 0 }, OGGI);
+  d = modello.aggiungiRicorrenza(d, { id: 'ass', tipo: 'spesa', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Trasporti', inizio: '2027-03-15', ogniMesi: 12, fine: null, saltate: [] }, OGGI);
+  const h = harness({ [KEY]: v5(d) }, { prompt: 'xx' });
+  h.click('modifica-ricorrenza', { id: 'ass' });
+  assert.match(h.testo(), /Prossime scadenze 15 mar 2027 importo della serie 600,00 € Cambia 15 mar 2028 importo della serie 600,00 € Cambia/);
+  h.click('importo-scadenza', { id: 'ass', chiave: '2028-03-15' });
+  assert.match(h.toast(), /Importo non valido/);
+  h.risposte.prompt = '650';
+  h.click('importo-scadenza', { id: 'ass', chiave: '2028-03-15' });
+  assert.equal(modello.importoOccorrenza(h.api.dati.ricorrenze[0], '2028-03-15'), 65000);
+  assert.equal(h.api.vista, 'registra', 'resta nella modifica');
+  assert.match(h.testo(), /15 mar 2028 importo solo per questa scadenza 650,00 € Cambia Ripristina/);
+  h.click('annulla');
+  assert.equal(modello.importoOccorrenza(h.api.dati.ricorrenze[0], '2028-03-15'), 60000);
+  h.click('importo-scadenza', { id: 'ass', chiave: '2028-03-15' });
+  h.click('importo-serie', { id: 'ass', chiave: '2028-03-15' });
+  assert.equal(h.api.dati.ricorrenze[0].importi, undefined);
+  h.risposte.prompt = null;
+  h.click('importo-scadenza', { id: 'ass', chiave: '2029-03-15' });
+  assert.equal(h.api.dati.ricorrenze[0].importi, undefined, 'Annulla del prompt: nessuna modifica');
+});
+
 test('accantonare: dalla Home al fondo, saldo disponibile ridotto e prelievo oltre il fondo rifiutato', () => {
   const h = harness();
   h.saldo('1000', '200');
