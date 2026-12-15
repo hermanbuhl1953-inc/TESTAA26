@@ -204,7 +204,7 @@ test('Home: saldo con azioni rapide, al massimo 5 pagamenti in arrivo, elenco co
   assert.match(home, /Tutte le scadenze \(6\)/);
   assert.doesNotMatch(home, /Uscite programmate|\+ Nuova scadenza/, 'registrare e il calendario stanno nelle schede dedicate');
   h.click('vista', { vista: 'scadenze' });
-  assert.match(h.testo(), /Scadenze fino al 18 feb 2027 .* Uscite programmate 60,00 €/);
+  assert.match(h.testo(), /Scadenze e abbonamenti Uscite ricorrenti 20,00 € .* Attive 2 Da confermare 0 tutto in ordine Scadenze fino al 18 feb 2027 .* Uscite programmate 60,00 €/);
 });
 
 test('abbonamento ricorrente: creato da Registra, compare in Home e Scadenze, Pagata e Salta annullabili', () => {
@@ -699,6 +699,9 @@ test('Home mobile: prima «quanto accantonare», spese certe con copertura; crea
   assert.equal(h.testo().match(/Da accantonare questo mese ([\d.,]+ €)/)[1], prima);
   assert.equal(prima, '100,00 €', 'Caldaia 300 € in 3 quote (nov, dic, gen)');
   assert.match(h.testo(), /Prossime spese certe Caldaia 20 gen 2027 0,00 € \/ 300,00 € Coperta al 0% · questo mese 100,00 €/);
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Acqua alla gola Pronti nei fondi per le spese certe 0,00 € .* Ancora da coprire 300,00 € su 300,00 € Da accantonare questo mese 100,00 € .* Impegni attivi 1 prossimo: Caldaia 20 gen 2027/);
+  h.click('vista', { vista: 'home' });
 });
 
 test('ritardo e avanzi in vista: ritardo dopo un mese saltato, avanzo rimesso nel saldo con annulla', () => {
@@ -946,7 +949,7 @@ test('report: entrate, spese, SALDO del mese, categorie, 6 mesi in SVG e filtro 
   const testo = h.testo();
   assert.match(testo, /Novembre 2026/);
   assert.match(testo, /Entrate 2000,00 €/); assert.match(testo, /Spese 1000,00 €/);
-  assert.match(testo, /Saldo del mese 600,00 € hai tenuto il 50% delle entrate · accantonati 400,00 €/);
+  assert.match(testo, /Saldo del mese 600,00 € hai tenuto il 50% delle entrate Entrate 2000,00 € Spese 1000,00 € Accantonati 400,00 €/);
   assert.doesNotMatch(testo, /Risparmio/);
   assert.match(h.html(), /<svg class="grafico"/); assert.match(h.html(), /class="barra" style="width:100\.0%"/);
   h.click('filtra', { categoria: 'Svago' });

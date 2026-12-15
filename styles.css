@@ -401,3 +401,35 @@ body { -webkit-font-smoothing: antialiased; }
   .azioni-rapide { max-width: 420px; }
   .saldo-hero .saldo-grande { font-size: 3.3rem; }
 }
+
+/* ---- Schede v3: stesso linguaggio della Home in tutte le schede ----------- */
+.titolo-pagina { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin-top: .25rem; }
+.mese-nav .titolo-pagina { flex: 1; min-width: 0; text-align: center; }
+.mese-nav .icon-button { border-radius: 50%; box-shadow: var(--ombra); border-color: transparent; }
+.hero-scheda { border-radius: 24px; padding: 1.3rem 1.25rem 1.1rem; }
+.hero .hero-cifra.negativo { color: #ffd1cc; }
+.hero-scheda .hero-stat { margin-top: .1rem; }
+/* Registra: tipo a pillola, importo grande al centro */
+.vista-registra .registra { padding: 1.3rem 1.2rem; border-radius: 24px; }
+.tipo-toggle { border-radius: 999px; padding: 5px; }
+.tipo { border-radius: 999px; min-height: 48px; }
+.tipo[aria-pressed="true"] { box-shadow: var(--ombra), 0 0 0 2px currentColor inset; }
+.campo-importo { text-align: center; }
+.campo-importo input { text-align: center; min-height: 88px; font-size: 2.7rem; letter-spacing: -.02em; border-radius: 20px; border-color: transparent; background: var(--tenue); }
+.campo-importo input:focus { border-color: var(--primario); background: var(--superficie); }
+.campo input, .campo textarea { border-radius: 12px; }
+.chip-larga { border-radius: 14px; }
+/* Acqua alla gola: impegni come schede morbide */
+.impegno { padding: .95rem 1rem; border-radius: 18px; border-color: var(--linea); background: var(--superficie); }
+.impegno-testa strong { font-size: 1.1rem; }
+.impegno .barra-traccia { margin: .5rem 0 .2rem; }
+.mese-nav .icon-button:disabled { opacity: .4; box-shadow: none; }
+/* Liste: righe più ariose */
+.righe .riga { padding: .3rem 0; }
+.card > h2 { font-size: 1.08rem; }
+/* Impostazioni */
+.vista-impostazioni { max-width: 760px; margin: 0 auto; width: 100%; }
+.pericolo { border: 1px solid var(--errore); box-shadow: none; }
+@media (min-width: 900px) {
+  .titolo-pagina { font-size: 1.9rem; }
+}
