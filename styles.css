@@ -293,6 +293,7 @@ body { -webkit-font-smoothing: antialiased; }
 .scheda[aria-current="page"] .icona { background: var(--linea-sfondo); border-radius: 999px; padding: 2px 14px; width: 52px; box-sizing: border-box; height: 28px; }
 @media (min-width: 900px) {
   .scheda { display: flex; gap: .4rem; font-size: .92rem; min-height: 44px; }
+  .scheda[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
   .scheda[aria-current="page"] .icona { background: none; padding: 0; width: 20px; height: 20px; }
   .scheda .icona { width: 20px; height: 20px; }
 }
@@ -356,3 +357,47 @@ body { -webkit-font-smoothing: antialiased; }
 .dati-paga dd { grid-area: dd; margin: 0; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .dati-paga .button { grid-area: bt; }
 .pagamento > a.button { justify-self: stretch; }
+
+/* ---- Home v3: saldo in evidenza, quadro veloce, azioni rapide ------------- */
+:root { --raggio: 20px; }
+.card { padding: 1.15rem 1.2rem; }
+.button { border-radius: 999px; }
+.saldo-hero { gap: .5rem; padding: 1.4rem 1.25rem 1.1rem; border-radius: 24px; }
+.saldo-hero h1.hero-etichetta { font-size: .95rem; }
+.saldo-hero .saldo-grande { font-size: 2.9rem; color: var(--su-hero); margin: 0; }
+.saldo-hero .saldo-grande.negativo { color: #ffd1cc; }
+.saldo-hero .text-button { color: var(--su-hero); min-height: 32px; padding: 0 .25rem; }
+.hero-stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: .4rem; }
+.hero-stat > div { display: grid; align-content: start; gap: .15rem; padding: .65rem .7rem; border-radius: 14px; background: rgb(255 255 255 / .1); min-width: 0; }
+.hero-stat span { font-size: .75rem; color: var(--su-hero-2); line-height: 1.2; }
+.hero-stat strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hero-stat small { font-size: .7rem; color: var(--su-hero-2); line-height: 1.25; overflow-wrap: anywhere; }
+.azioni-rapide { display: grid; grid-template-columns: repeat(4, 1fr); gap: .25rem; margin-top: .6rem; }
+.rapida { display: grid; justify-items: center; gap: .3rem; min-height: 44px; padding: .2rem 0; border: 0; background: none; color: var(--su-hero); font-size: .8rem; font-weight: 600; cursor: pointer; }
+.rapida-cerchio { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: rgb(255 255 255 / .16); border: 1px solid rgb(255 255 255 / .3); }
+.rapida .icona { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.rapida:hover .rapida-cerchio { background: rgb(255 255 255 / .26); }
+.saldo-hero :focus-visible { outline-color: var(--su-hero); }
+/* «Questo mese»: card chiara con anello nel colore primario */
+.mese-home { display: grid; gap: .6rem; grid-template-columns: minmax(0, 1fr); }
+.mese-home .hero-etichetta { color: var(--testo-2); margin: 0; }
+.mese-home .hero-cifra { font-size: 2.2rem; }
+.mese-home .anello { background: conic-gradient(var(--primario) calc(var(--p) * 1%), var(--linea-sfondo) 0); }
+.mese-home .anello span { background: var(--superficie); color: var(--testo); }
+.mese-home .anello small { color: var(--testo-2); }
+.mese-home .azioni { margin-top: .2rem; }
+/* Prossimi pagamenti: righe compatte con data a pillola */
+.data-pillola { display: inline-grid; place-items: center; min-width: 3.8rem; padding: .3rem .4rem; border-radius: 10px; background: var(--linea-sfondo); color: var(--linea-testo); font-size: .8rem; text-align: center; }
+.riga-prossima { gap: .6rem; padding: .35rem 0; }
+.riga-prossima .button.piccolo { flex: none; }
+@media (max-width: 420px) {
+  .hero-stat { grid-template-columns: 1fr 1fr; }
+  .hero-stat > div:first-child { grid-column: 1 / -1; }
+}
+@media (min-width: 900px) {
+  .vista-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .vista-home > .saldo-hero, .vista-home > .promemoria-backup, .vista-home > .saldo-card, .vista-home > .benvenuto { grid-column: 1 / -1; }
+  .vista-home .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .azioni-rapide { max-width: 420px; }
+  .saldo-hero .saldo-grande { font-size: 3.3rem; }
+}

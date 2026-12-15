@@ -186,6 +186,27 @@ test('importo non valido: nessun salvataggio e messaggio nel form', () => {
   assert.match(h.node('#errore-movimento').textContent, /importo maggiore di zero/);
 });
 
+test('Home: saldo con azioni rapide, al massimo 5 pagamenti in arrivo, elenco completo in Scadenze', () => {
+  const h = harness();
+  h.saldo('1000');
+  assert.match(h.testo(), /Saldo disponibile 1000,00 € .* Spesa Entrata Accantona Banca/);
+  h.click('registra-tipo', { tipo: 'entrata' });
+  assert.equal(h.api.vista, 'registra'); assert.equal(h.api.bozza.tipo, 'entrata'); assert.equal(h.api.bozza.ripete, 0);
+  h.click('registra-tipo', { tipo: 'spesa' });
+  assert.equal(h.api.bozza.tipo, 'spesa');
+  for (const [nota, data] of [['Netflix', '2026-11-20'], ['Palestra', '2026-11-25']]) {
+    h.click('nuova-scadenza'); h.click('categoria', { categoria: 'Abbonamenti' });
+    h.registra('10', { data, nota });
+  }
+  h.click('vista', { vista: 'home' });
+  const home = h.testo();
+  assert.equal(home.match(/ Pagata/g).length, 5, '6 scadenze in 3 mesi, in Home solo le prime 5');
+  assert.match(home, /Tutte le scadenze \(6\)/);
+  assert.doesNotMatch(home, /Uscite programmate|\+ Nuova scadenza/, 'registrare e il calendario stanno nelle schede dedicate');
+  h.click('vista', { vista: 'scadenze' });
+  assert.match(h.testo(), /Scadenze fino al 18 feb 2027 .* Uscite programmate 60,00 €/);
+});
+
 test('abbonamento ricorrente: creato da Registra, compare in Home e Scadenze, Pagata e Salta annullabili', () => {
   const h = harness();
   h.saldo('1000', '100');
@@ -199,9 +220,13 @@ test('abbonamento ricorrente: creato da Registra, compare in Home e Scadenze, Pa
   assert.equal(h.api.dati.movimenti.length, 0, 'prima scadenza futura: nessun pagamento');
   h.click('vista', { vista: 'home' });
   assert.match(h.testo(), /20 nov Netflix Abbonamenti · ricorrente −13,99 €/);
+  assert.match(h.testo(), /Prossimi pagamenti 20 nov Netflix .* Pagata Tutte le scadenze/);
+  // Il calendario completo per periodo sta nella scheda Scadenze.
+  h.click('vista', { vista: 'scadenze' });
   assert.match(h.testo(), /Uscite programmate 41,97 €/, '3 mesi: 20/11, 20/12, 20/1');
   h.click('periodo', { mesi: '1' });
   assert.match(h.testo(), /Uscite programmate 13,99 €/, '1 mese: fino al 18/12');
+  h.click('vista', { vista: 'home' });
   h.click('pagata', { id: r.id, chiave: '2026-11-20' });
   assert.deepEqual(h.api.dati.movimenti.map(m => [m.importoCents, m.data, m.serieId, m.chiave]), [[1399, OGGI, r.id, '2026-11-20']]);
   assert.equal(modello.saldoAttuale(h.api.dati), 100000 - 1399);
@@ -254,8 +279,8 @@ test('entrata ricorrente dal pulsante dedicato: Registra impostato su Entrata, I
   assert.deepEqual(h.api.dati.ricorrenze.map(r => [r.tipo, r.titolo, r.ogniMesi]), [['entrata', 'Stipendio', 1]]);
   h.click('vista', { vista: 'home' });
   assert.match(h.testo(), /27 nov Stipendio Stipendio · ricorrente \+1800,00 € Incassata/);
-  assert.match(h.testo(), /Entrate previste 5400,00 €/);
   h.click('vista', { vista: 'scadenze' });
+  assert.match(h.testo(), /Entrate previste 5400,00 €/);
   assert.match(h.testo(), /Entrate ricorrenti 1800,00 €/);
   assert.match(h.html(), /data-action="nuova-entrata"/);
 });

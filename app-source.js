@@ -33,6 +33,10 @@ const ICONE = {
   acqua: '<path d="M12 3.5c3.2 4 6 7.2 6 10.3a6 6 0 0 1-12 0c0-3.1 2.8-6.3 6-10.3z"/><path d="M8.5 14.5a3.5 3.5 0 0 0 3.5 3"/>',
   scadenze: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
   report: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+  uscita: '<path d="M7 17 17 7M9 7h8v8"/>',
+  entrata: '<path d="M17 7 7 17M15 17H7V9"/>',
+  accantona: '<ellipse cx="12" cy="7" rx="6" ry="2.5"/><path d="M6 7v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V7M6 12v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-5"/>',
+  banca: '<path d="M3.5 9.5 12 4.5l8.5 5M5 9.5h14M6.5 10v7M10 10v7M14 10v7M17.5 10v7M4 20h16"/>',
   qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
 };
 const icona = id => `<svg class="icona" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONE[id]}</svg>`;
@@ -566,10 +570,20 @@ function righeScadenze(elenco) {
     <span class="riga-azioni">${s.tipo === 'spesa' ? bottonePaga(dati.ricorrenze.find(r => r.id === s.serieId) ?? {}) : ''}<button type="button" class="button piccolo primario" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button><button type="button" class="button piccolo" data-action="salta" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="Salta: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">Salta</button></span>
   </li>`).join('')}</ul>`;
 }
+// Righe compatte per la Home: data, titolo, importo e un solo pulsante (Pagata/Incassata).
+function righeProssime(elenco) {
+  return `<ul class="righe righe-prossime">${elenco.map(s => `<li class="riga riga-prossima">
+    <span class="riga-data data-pillola">${escapeHtml(dataBreve(s.data))}</span>
+    <span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span><span class="riga-dettaglio">${escapeHtml(s.categoria)}${s.ricorrente ? ' · ricorrente' : ''}</span></span>
+    <strong class="importo-${escapeHtml(s.tipo)}">${segnoTipo[s.tipo]}${escapeHtml(euro(s.importoCents))}</strong>
+    <button type="button" class="button piccolo" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button>
+  </li>`).join('')}</ul>`;
+}
+const PROSSIME_HOME = 5;
+// Home: un colpo d'occhio. Saldo in evidenza, quanto accantonare, cosa scade, come stanno le spese certe.
+// Registrare e modificare restano nelle schede dedicate.
 function vistaHome() {
   const oggi = todayIso(), q = quadro(dati, oggi, periodo);
-  const fine = dataBreve(q.fine);
-  const scadute = q.scadenze.filter(s => s.scaduta), future = q.scadenze.filter(s => !s.scaduta);
   let saldo;
   if (dati.conto && confronto && !modificaConto) {
     saldo = pannelloConfronto(oggi);
@@ -579,32 +593,47 @@ function vistaHome() {
     saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">${dati.conto ? 'Correggi il saldo' : 'Saldo del conto'}</h1>
       <p class="nota-piccola">${dati.conto ? 'Inserisci il saldo che vedi oggi in banca: i movimenti già registrati oggi sono considerati inclusi.' : 'Inserisci una volta il saldo attuale del conto: da qui l’app lo aggiorna con entrate, uscite e accantonamenti.'}</p>${formConto(oggi)}</section>`;
   } else {
-    const avviso = q.sottoSogliaData ? `<p class="avviso-riga" role="note"><strong>Attenzione:</strong> il saldo previsto scende sotto la soglia di ${escapeHtml(euro(q.sogliaCents))} il ${escapeHtml(dataBreve(q.sottoSogliaData))}.</p>` : '';
-    saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo">
-      <h1 id="titolo-saldo" class="etichetta">Saldo disponibile</h1>
-      <p class="saldo-grande${q.saldoCents < 0 ? ' negativo' : ''}">${escapeHtml(euro(q.saldoCents))}</p>
-      <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati.</p>
-      ${rigaControlloBanca(oggi)}
-      <div class="cifre">
-        <div><span>${dati.ricorrenze.some(r => r.fondo) ? 'Puoi accantonare ancora (oltre al piano)' : 'Puoi accantonare'}</span><strong class="evidenza">${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${escapeHtml(fine)}</small></div>
-        <div><span>Saldo previsto al ${escapeHtml(fine)}</span><strong class="${q.saldoFineCents < 0 ? 'negativo' : ''}">${escapeHtml(euro(q.saldoFineCents))}</strong><small>punto più basso ${escapeHtml(euro(q.minimoCents))} il ${escapeHtml(dataBreve(q.minimoData))}</small></div>
-        <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
-      </div>
-      ${avviso}
-      ${q.accantonabileCents > 0 ? '<div class="azioni"><button class="button" type="button" data-action="accantona">Accantona una quota libera</button></div>' : ''}
-    </section>`;
+    saldo = heroSaldo(oggi, q);
   }
-  return `${dati.conto && !modificaConto && !confronto ? cardAccantonaHome(oggi) : ''}
-  ${saldo}
+  const p = dati.conto && !modificaConto && !confronto ? pianoAccantonamenti(dati, oggi) : null;
+  return `${saldo}
   ${rigaBackup(oggi)}
-  <section class="card" aria-labelledby="titolo-scadenze">
-    <div class="intestazione"><h2 id="titolo-scadenze">Scadenze fino al ${escapeHtml(fine)}</h2>
-      <div class="chips periodo" role="group" aria-label="Periodo">${PERIODI.map(n => `<button type="button" class="chip" data-action="periodo" data-mesi="${n}" aria-pressed="${n === periodo}">${n === 12 ? '1 anno' : `${n} ${n === 1 ? 'mese' : 'mesi'}`}</button>`).join('')}</div>
+  ${p ? cardAccantonaHome(oggi, p) : ''}
+  ${primoAvvio() ? '' : cardProssimiPagamenti(q)}
+  ${p ? cardSpeseCerte(p) : ''}`;
+}
+function heroSaldo(oggi, q) {
+  const fine = escapeHtml(dataBreve(q.fine));
+  const avviso = q.sottoSogliaData ? `<p class="avviso-riga" role="note"><strong>! Attenzione:</strong> il saldo previsto scende sotto la soglia di ${escapeHtml(euro(q.sogliaCents))} il ${escapeHtml(dataBreve(q.sottoSogliaData))}.</p>` : '';
+  const rapida = (azione, icon, testo, extra = '') => `<button type="button" class="rapida" data-action="${azione}"${extra}><span class="rapida-cerchio">${icona(icon)}</span><span>${testo}</span></button>`;
+  return `<section class="card hero saldo-hero" aria-labelledby="titolo-saldo">
+    <h1 id="titolo-saldo" class="hero-etichetta">Saldo disponibile</h1>
+    <p class="saldo-grande hero-cifra${q.saldoCents < 0 ? ' negativo' : ''}">${escapeHtml(euro(q.saldoCents))}</p>
+    <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati.</p>
+    ${rigaControlloBanca(oggi)}
+    <div class="hero-stat">
+      <div><span>${dati.ricorrenze.some(r => r.fondo) ? 'Puoi accantonare ancora (oltre al piano)' : 'Puoi accantonare'}</span><strong>${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${fine}</small></div>
+      <div><span>Saldo previsto al ${fine}</span><strong>${escapeHtml(euro(q.saldoFineCents))}</strong><small>punto più basso ${escapeHtml(euro(q.minimoCents))} il ${escapeHtml(dataBreve(q.minimoData))}</small></div>
+      <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
     </div>
-    <p class="totali">Uscite programmate <strong class="importo-spesa">${escapeHtml(euro(q.usciteCents))}</strong> · Entrate previste <strong class="importo-entrata">${escapeHtml(euro(q.entrateCents))}</strong></p>
-    ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}<h3>In arrivo</h3>` : ''}
-    ${future.length ? righeScadenze(future) : `<p class="vuoto">Nessuna scadenza in arrivo in questo periodo.</p>`}
-    <div class="azioni"><button class="button" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button><button class="button" type="button" data-action="nuova-entrata">+ Nuova entrata ricorrente</button></div>
+    ${avviso}
+    <nav class="azioni-rapide" aria-label="Azioni rapide">
+      ${rapida('registra-tipo', 'uscita', 'Spesa', ' data-tipo="spesa"')}
+      ${rapida('registra-tipo', 'entrata', 'Entrata', ' data-tipo="entrata"')}
+      ${rapida('accantona', 'accantona', 'Accantona')}
+      ${rapida('confronta-banca', 'banca', 'Banca')}
+    </nav>
+  </section>`;
+}
+// Prossimi pagamenti: prima quelli da confermare, poi i primi in arrivo. L'elenco completo è in Scadenze.
+function cardProssimiPagamenti(q) {
+  const scadute = q.scadenze.filter(s => s.scaduta), future = q.scadenze.filter(s => !s.scaduta);
+  const tutte = future.length > PROSSIME_HOME ? `Tutte le scadenze (${future.length})` : 'Tutte le scadenze';
+  return `<section class="card" aria-labelledby="titolo-scadenze">
+    <h2 id="titolo-scadenze">Prossimi pagamenti</h2>
+    ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}${future.length ? '<h3>In arrivo</h3>' : ''}` : ''}
+    ${future.length ? righeProssime(future.slice(0, PROSSIME_HOME)) : scadute.length ? '' : `<p class="vuoto">Nessuna scadenza fino al ${escapeHtml(dataBreve(q.fine))}.</p>`}
+    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="scadenze">${tutte}</button></div>
   </section>`;
 }
 // ---- Primo avvio e dati di esempio --------------------------------------
@@ -653,9 +682,8 @@ function testoUltimoBackup() {
 function rigaControlloBanca(oggi) {
   const giorni = giorniTra(dati.conto.verificato, oggi);
   const quando = giorni === 0 ? 'oggi' : giorni === 1 ? 'ieri' : `${giorni} giorni fa`;
-  const pulsante = '<button class="button" type="button" data-action="confronta-banca">Confronta con la banca</button>';
-  if (giorni > GIORNI_PROMEMORIA_BANCA) return `<p class="avviso-riga" role="note"><strong>Controllo consigliato:</strong> l’ultimo confronto con la banca è di ${escapeHtml(quando)}.</p><div class="azioni">${pulsante}</div>`;
-  return `<p class="nota-piccola">Ultimo controllo con la banca: ${escapeHtml(quando)}.</p><div class="azioni">${pulsante}</div>`;
+  if (giorni > GIORNI_PROMEMORIA_BANCA) return `<p class="avviso-riga" role="note"><strong>Controllo consigliato:</strong> l’ultimo confronto con la banca è di ${escapeHtml(quando)}. <button class="text-button" type="button" data-action="confronta-banca">Confronta ora</button></p>`;
+  return `<p class="nota-piccola">Ultimo controllo con la banca: ${escapeHtml(quando)}.</p>`;
 }
 function pannelloConfronto(oggi) {
   if (confronto.fase === 'inserisci') {
@@ -728,9 +756,8 @@ function pagata(serieId, chiave) {
 }
 
 // ---- Acqua alla gola --------------------------------------------------------
-// Home: prima di tutto quanto accantonare questo mese e come stanno le prossime spese certe.
-function cardAccantonaHome(oggi) {
-  const p = pianoAccantonamenti(dati, oggi);
+// Home, «Questo mese»: quanto accantonare, a che punto sei e se le entrate bastano.
+function cardAccantonaHome(oggi, p) {
   const attivi = p.impegni.filter(v => v.stato !== 'concluso');
   if (!attivi.length && !p.imprevisti) {
     return `<section class="card accantona-home" aria-labelledby="titolo-accantona">
@@ -744,13 +771,9 @@ function cardAccantonaHome(oggi) {
   // Promemoria: le quote si versano dopo l'incasso dello stipendio (entrata mensile più grande).
   const attesa = p.stipendio && !p.stipendio.arrivato && p.daVersareCents > 0 && !p.soloSpese ? ` Incasso «${p.stipendio.titolo}» previsto il ${dataBreve(p.stipendio.data)}: accantona dopo l’incasso.` : '';
   const cifra = p.soloSpese ? p.versatoMeseCents : p.daVersareCents > 0 ? p.daVersareCents : p.versatoMeseCents;
-  const prossimi = attivi.slice(0, 3).map(v => `<li>
-      <div class="barra-testa"><span>${escapeHtml(v.ricorrenza.titolo)} <span class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))}</span></span><span class="barra-valore">${escapeHtml(euro(v.fondoCents))} / ${escapeHtml(euro(v.importoCents))}</span></div>
-      <div class="barra-traccia" role="img" aria-label="Coperto al ${v.coperturaPercento}%"><div class="barra barra-fondo" style="width:${Math.max(v.coperturaPercento ? 1 : 0, v.coperturaPercento)}%"></div></div>
-      <p class="riga-dettaglio">${statoCopertura(v)}</p></li>`).join('');
   // Anello: quota del mese già messa da parte (testo equivalente nell'etichetta accessibile).
   const fatto = p.quotaMeseCents > 0 ? Math.min(100, Math.round(p.versatoMeseCents / p.quotaMeseCents * 100)) : 100;
-  return `<section class="card hero accantona-home" aria-labelledby="titolo-accantona">
+  return `<section class="card mese-home accantona-home" aria-labelledby="titolo-accantona">
     <div class="hero-testa">
       <div>
         <h2 id="titolo-accantona" class="hero-etichetta">${escapeHtml(titolo)}</h2>
@@ -759,12 +782,30 @@ function cardAccantonaHome(oggi) {
       <div class="anello" style="--p:${fatto}" role="img" aria-label="Quota del mese messa da parte al ${fatto}%"><span aria-hidden="true">${fatto}%<small>del mese</small></span></div>
     </div>
     <p class="nota-piccola">${p.quoteCostanti ? 'Cifra costante del mese' : 'Quota del mese'} ${escapeHtml(euro(p.quotaMeseCents))}, già messi da parte ${escapeHtml(euro(p.versatoMeseCents))}.${escapeHtml(attesa)} Le spese di tutti i giorni non cambiano questa cifra.</p>
+    ${verdettoHome(oggi)}
     ${ritardo > 0 ? `<p class="avviso-riga" role="note"><strong>In ritardo di ${escapeHtml(euro(ritardo))}</strong> rispetto a quote costanti: le prossime quote sono un po’ più alte per recuperare.</p>` : ''}
-    ${p.daVersareCents > 0 && !p.soloSpese ? `<div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button></div>` : ''}
-    ${attivi.length ? `<h3>Prossime spese certe</h3>
-    <ul class="barre">${prossimi}</ul>` : ''}
+    <div class="azioni">${p.daVersareCents > 0 && !p.soloSpese ? `<button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button>` : ''}<button class="button" type="button" data-action="vista" data-vista="acqua">Piano completo</button></div>
+  </section>`;
+}
+// Verdetto in una riga: le entrate del mese bastano per spese fisse e quote? Testo + simbolo.
+function verdettoHome(oggi) {
+  const fa = fabbisognoMese(dati, oggi).fattibilita;
+  if (fa.stato === 'senza-entrate') return '';
+  if (fa.stato === 'fattibile') return `<p><span class="badge badge-ok">✓ Le entrate del mese bastano · restano ${escapeHtml(euro(fa.scartoCents))}</span></p>`;
+  return `<p><span class="badge badge-ritardo">! ${fa.stato === 'solo-spese' ? 'Le entrate coprono solo le spese fisse' : 'Entrate del mese non sufficienti'} · mancano ${escapeHtml(euro(-fa.scartoCents))}</span></p>`;
+}
+// Home, spese certe: copertura delle prossime tre e del fondo imprevisti.
+function cardSpeseCerte(p) {
+  const attivi = p.impegni.filter(v => v.stato !== 'concluso');
+  if (!attivi.length && !p.imprevisti) return '';
+  const prossimi = attivi.slice(0, 3).map(v => `<li>
+      <div class="barra-testa"><span>${escapeHtml(v.ricorrenza.titolo)} <span class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))}</span></span><span class="barra-valore">${escapeHtml(euro(v.fondoCents))} / ${escapeHtml(euro(v.importoCents))}</span></div>
+      <div class="barra-traccia" role="img" aria-label="Coperto al ${v.coperturaPercento}%"><div class="barra barra-fondo" style="width:${Math.max(v.coperturaPercento ? 1 : 0, v.coperturaPercento)}%"></div></div>
+      <p class="riga-dettaglio">${statoCopertura(v)}</p></li>`).join('');
+  return `<section class="card" aria-labelledby="titolo-spese-certe">
+    ${attivi.length ? `<h2 id="titolo-spese-certe">Prossime spese certe</h2><ul class="barre">${prossimi}</ul>` : '<h2 id="titolo-spese-certe">Fondo imprevisti</h2>'}
     ${p.imprevisti ? `<p class="riga-dettaglio">Fondo imprevisti ${escapeHtml(euro(p.imprevisti.fondoCents))} su ${escapeHtml(euro(p.imprevisti.obiettivoCents))} (${p.imprevisti.coperturaPercento}%).</p>` : ''}
-    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="acqua">Piano completo</button><button class="button" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR</span></button></div>
+    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="acqua">Apri «Acqua alla gola»</button></div>
   </section>`;
 }
 // Stato leggibile di un impegno: coperto, in ritardo, in linea. Testo + simbolo, mai solo colore.
@@ -1172,7 +1213,17 @@ function vistaScadenze() {
       ? `${prossima ? `<button type="button" class="button piccolo" data-action="termina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Termina ${escapeHtml(r.titolo)}">Termina</button>` : ''}`
       : `<button type="button" class="button piccolo" data-action="elimina-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Elimina ${escapeHtml(r.titolo)}">Elimina</button>`}</span>
   </li>`;
+  const q = quadro(dati, oggi, periodo), fine = escapeHtml(dataBreve(q.fine));
+  const scadute = q.scadenze.filter(s => s.scaduta), future = q.scadenze.filter(s => !s.scaduta);
   return `<h1>Scadenze e abbonamenti</h1>
+  <section class="card" aria-labelledby="titolo-calendario">
+    <div class="intestazione"><h2 id="titolo-calendario">Scadenze fino al ${fine}</h2>
+      <div class="chips periodo" role="group" aria-label="Periodo">${PERIODI.map(n => `<button type="button" class="chip" data-action="periodo" data-mesi="${n}" aria-pressed="${n === periodo}">${n === 12 ? '1 anno' : `${n} ${n === 1 ? 'mese' : 'mesi'}`}</button>`).join('')}</div>
+    </div>
+    <p class="totali">Uscite programmate <strong class="importo-spesa">${escapeHtml(euro(q.usciteCents))}</strong> · Entrate previste <strong class="importo-entrata">${escapeHtml(euro(q.entrateCents))}</strong></p>
+    ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}<h3>In arrivo</h3>` : ''}
+    ${future.length ? righeScadenze(future) : '<p class="vuoto">Nessuna scadenza in arrivo in questo periodo.</p>'}
+  </section>
   <section class="card cifre" aria-label="Costo medio mensile">
     <div><span>Uscite ricorrenti</span><strong class="importo-spesa">${escapeHtml(euro(costi.usciteCents))}</strong><small>in media al mese</small></div>
     <div><span>Entrate ricorrenti</span><strong class="importo-entrata">${escapeHtml(euro(costi.entrateCents))}</strong><small>in media al mese</small></div>
@@ -1401,6 +1452,9 @@ function handleClick(event) {
     case 'quote-costanti': if (['si', 'no'].includes(button.dataset.valore)) commit(d => impostaQuoteCostanti(d, button.dataset.valore === 'si', todayIso()), { messaggio: button.dataset.valore === 'si' ? 'Cifra costante: una sola quota al mese per tutti gli impegni.' : 'Quote per scadenza.' }); break;
     case 'accantona':
       resetBozza({ tieniTipo: false }); bozza.tipo = 'risparmio'; vai('registra');
+      break;
+    case 'registra-tipo':
+      if (['spesa', 'entrata'].includes(tipo)) { resetBozza({ tieniTipo: false }); bozza.tipo = tipo; vai('registra'); }
       break;
     case 'nuova-scadenza':
     case 'nuova-entrata':
