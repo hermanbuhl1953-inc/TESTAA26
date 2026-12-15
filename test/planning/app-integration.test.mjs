@@ -25,7 +25,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   const node = selector => {
     if (!nodes.has(selector)) nodes.set(selector, { value: '', textContent: '', innerHTML: '', hidden: false, dataset: {}, files: null,
       classList: { add() {}, remove() {}, toggle() {} }, setAttribute(k, v) { this[k] = v; }, append() {}, remove() {}, click() { this.clicked = (this.clicked ?? 0) + 1; },
-      addEventListener() {}, focus() { this.focused = (this.focused ?? 0) + 1; } });
+      addEventListener(tipo, fn) { (this.ascoltatori ??= {})[tipo] = fn; }, focus() { this.focused = (this.focused ?? 0) + 1; } });
     return nodes.get(selector);
   };
   let creati = 0;
@@ -33,6 +33,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   let quotaPiena = false;
   let blob = null;
   const erroriConsole = [];
+  const timer = [];
   const risposte = { confirm: true, prompt: null, ...opzioni };
   const context = vm.createContext({
     modello, moduli,
@@ -40,11 +41,11 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
     window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {}, search: opzioni.search ?? '' },
-      ...(opzioni.BarcodeDetector ? { BarcodeDetector: opzioni.BarcodeDetector } : {}) },
+      ...(opzioni.BarcodeDetector ? { BarcodeDetector: opzioni.BarcodeDetector } : {}), ...(opzioni.showSaveFilePicker ? { showSaveFilePicker: opzioni.showSaveFilePicker } : {}) },
     createImageBitmap: opzioni.createImageBitmap,
     navigator: { ...(opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } }),
       ...(opzioni.storage ? { storage: opzioni.storage } : {}), ...(opzioni.clipboard ? { clipboard: opzioni.clipboard } : {}), ...(opzioni.userAgent ? { userAgent: opzioni.userAgent, standalone: opzioni.standalone } : {}) },
-    setTimeout() {}, clearTimeout() {}, console: { error(...a) { erroriConsole.push(a.join(' ')); }, warn() {} },
+    setTimeout(fn, ms) { timer.push({ fn, ms, attivo: true }); return timer.length; }, clearTimeout(id) { if (timer[id - 1]) timer[id - 1].attivo = false; }, console: { error(...a) { erroriConsole.push(a.join(' ')); }, warn() {} },
     Date: class extends Date { constructor(...args) { super(...(args.length ? args : [`${OGGI}T12:00:00`])); } static now() { return 1; } }, Intl, Math, JSON,
     fetch: async () => { throw new Error('Rete disabilitata nel test'); },
     Blob, URLSearchParams, URL: { createObjectURL(value) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
@@ -53,7 +54,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
 globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get bloccato() { return archivio.bloccato; }, bozza, render, handleClick, handleSubmit, handleInput, restoreBackup, exportBackup };`, context);
   const api = context.api;
   const h = {
-    api, storage, node, listeners, risposte, erroriConsole,
+    api, storage, node, listeners, risposte, erroriConsole, timer,
     html: () => node('#app').innerHTML,
     // Controllo che ha il focus prima di un'azione (nel DOM finto: dataset/id e posizione).
     attivo(elemento, { nelToast = false } = {}) { context.document.activeElement = { dataset: {}, ...elemento, closest: sel => sel === '.toast' ? nelToast : true }; },
@@ -552,8 +553,10 @@ test('spese ricorrenti dai movimenti: proposte in Acqua alla gola, metti nel pia
   const r = h.api.dati.ricorrenze[0];
   assert.deepEqual([r.titolo, r.importoCents, r.inizio, r.ogniMesi, r.categoria, Boolean(r.fondo)], ['Caldaia', 48000, '2027-10-10', 12, 'Casa', true]);
   assert.doesNotMatch(h.testo(), /Caldaia Dai tuoi movimenti/);
+  assert.equal(h.api.dati.quoteCostanti, true, 'il primo impegno attiva la cifra costante');
   h.click('annulla');
   assert.equal(h.api.dati.ricorrenze.length, 0);
+  assert.equal(h.api.dati.quoteCostanti, undefined, 'annullando torna anche la scelta di prima (nessuna)');
   h.click('ignora-suggerita', { chiave: 'Salute|dentista' });
   assert.deepEqual(h.api.dati.ignorati, ['Salute|dentista']);
   assert.doesNotMatch(h.testo(), /Dentista Dai tuoi movimenti/);
@@ -990,6 +993,53 @@ test('backup e archiviazione: promemoria in Home dopo 5 salvataggi, sparisce dop
   h.risposte.prompt = 'CANCELLA';
   h.click('cancella-tutto');
   assert.equal(h.storage.has('scadenzario.pwa.ultimo-backup'), false);
+});
+
+test('Annulla resta 10 secondi e il tempo si ferma mentre il messaggio è in uso; gli altri messaggi 3 secondi', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'registra' });
+  h.registra('5');
+  const ultimo = () => h.timer.filter(t => t.attivo).at(-1);
+  assert.equal(ultimo().ms, 3000);
+  const [m] = h.api.dati.movimenti;
+  h.click('elimina', { id: m.id });
+  assert.equal(ultimo().ms, 10000, 'con Annulla: 10 secondi');
+  const toast = h.node('creato-0');
+  toast.ascoltatori.focusin();
+  assert.equal(h.timer.filter(t => t.attivo).length, 0, 'col focus sul messaggio il tempo è fermo');
+  toast.ascoltatori.focusout();
+  assert.equal(ultimo().ms, 10000, 'uscendo riparte');
+  toast.ascoltatori.pointerenter();
+  h.click('annulla');
+  assert.equal(ultimo().ms, 3000, 'un nuovo messaggio riparte pulito anche se il precedente era in uso');
+});
+
+test('Home a 3 mesi fissi: il periodo scelto in Scadenze non cambia il saldo previsto', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'scadenze' });
+  h.click('periodo', { mesi: '12' });
+  assert.match(h.testo(), /Scadenze fino al 18 nov 2027/);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Saldo previsto al 18 feb 2027/);
+});
+
+test('backup con «Salva con nome»: segnato solo se il file è scritto; annullare lascia il promemoria', async () => {
+  const scritti = [];
+  let annulla = true;
+  const picker = async () => { if (annulla) { const e = new Error('annullato'); e.name = 'AbortError'; throw e; }
+    return { createWritable: async () => ({ write: async t => scritti.push(t), close: async () => {} }) }; };
+  const h = harness({}, { showSaveFilePicker: picker });
+  h.saldo('1000');
+  await h.api.exportBackup();
+  assert.match(h.toast(), /Backup non salvato: nessun file scelto/);
+  assert.equal(h.storage.has('scadenzario.pwa.ultimo-backup'), false);
+  annulla = false;
+  await h.api.exportBackup();
+  assert.equal(JSON.parse(scritti[0]).app, 'Scadenzario');
+  assert.match(h.toast(), /Backup esportato/);
+  assert.deepEqual(JSON.parse(h.storage.get('scadenzario.pwa.ultimo-backup')), { data: OGGI, revisione: 1 });
 });
 
 test('conflitto tra schede: evento storage blocca i salvataggi senza sovrascrivere', () => {

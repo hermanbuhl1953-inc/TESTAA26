@@ -139,8 +139,17 @@ function resetBozza({ tieniTipo = true } = {}) {
   if (tieniTipo) Object.assign(bozza, { tipo, categoria });
 }
 
+// Con un'azione (Annulla) il messaggio resta 10 secondi e il tempo si ferma mentre ci sei sopra col dito,
+// col mouse o col focus: chi legge piano o usa la tastiera fa in tempo (WCAG 2.2.1).
+const DURATA_TOAST = 3000, DURATA_TOAST_AZIONE = 10000;
+let durataToast = DURATA_TOAST, toastInUso = false;
+function avviaTimerToast() {
+  clearTimeout(toastTimer);
+  if (!toastInUso) toastTimer = setTimeout(() => { toastElement.hidden = true; }, durataToast);
+}
 function showToast(message, isError = false, azione = null) {
   clearTimeout(toastTimer);
+  toastInUso = false; // il messaggio precedente può essere sparito col focus dentro: si riparte puliti
   toastElement.textContent = message;
   toastElement.classList.toggle('errore', isError);
   if (azione) {
@@ -152,7 +161,11 @@ function showToast(message, isError = false, azione = null) {
     toastElement.append(button);
   }
   toastElement.hidden = false;
-  toastTimer = setTimeout(() => { toastElement.hidden = true; }, azione ? 6000 : 3000);
+  durataToast = azione ? DURATA_TOAST_AZIONE : DURATA_TOAST;
+  avviaTimerToast();
+}
+for (const [evento, inUso] of [['pointerenter', true], ['pointerleave', false], ['focusin', true], ['focusout', false]]) {
+  toastElement.addEventListener(evento, () => { toastInUso = inUso; if (inUso) clearTimeout(toastTimer); else avviaTimerToast(); });
 }
 function showStorageProblem(message, conflict = false) {
   archivio.blocca();
@@ -257,11 +270,30 @@ function scarica(nome, contenuto) {
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function exportBackup() {
-  scarica(`scadenzario-backup-${todayIso()}.json`, { app: 'Scadenzario', esportatoIl: new Date().toISOString(), ...dati });
-  archivio.segnaBackup(todayIso());
-  showToast('Backup esportato: conservalo fuori dal telefono (email, cloud o computer).');
-  if (vista === 'home' || vista === 'impostazioni') render();
+// Dove il browser offre «Salva con nome» (showSaveFilePicker) il backup risulta fatto solo se il file è stato
+// scritto; annullando la finestra il promemoria resta. Altrove (es. Safari) il download non dice se è andato
+// a buon fine: si considera fatto, come prima. La revisione segnata è quella dei dati esportati.
+async function exportBackup() {
+  const nome = `scadenzario-backup-${todayIso()}.json`, revisione = archivio.revisione, oggi = todayIso();
+  const contenuto = { app: 'Scadenzario', esportatoIl: new Date().toISOString(), ...dati };
+  const fatto = () => {
+    archivio.segnaBackup(oggi, revisione);
+    showToast('Backup esportato: conservalo fuori dal telefono (email, cloud o computer).');
+    if (vista === 'home' || vista === 'impostazioni') render();
+  };
+  if (typeof window.showSaveFilePicker === 'function') {
+    let file = null;
+    try { file = await window.showSaveFilePicker({ suggestedName: nome, types: [{ description: 'Backup Scadenzario', accept: { 'application/json': ['.json'] } }] }); }
+    catch (error) { if (error?.name === 'AbortError') { showToast('Backup non salvato: nessun file scelto.'); return; } }
+    if (file) {
+      try { const scrittura = await file.createWritable(); await scrittura.write(JSON.stringify(contenuto, null, 2)); await scrittura.close(); }
+      catch (error) { showToast(`Backup non salvato: ${error.message}`, true); return; }
+      fatto();
+      return;
+    }
+  }
+  scarica(nome, contenuto);
+  fatto();
 }
 function exportConflictDraft() {
   scarica(`scadenzario-copia-locale-${todayIso()}.json`, { app: 'Scadenzario', conflictDraft: true, sourceRevision: archivio.revisione, esportatoIl: new Date().toISOString(), ...dati });
@@ -420,9 +452,11 @@ function pianificaSuggerita(chiave, ignora) {
   const oggi = todayIso(), v = speseRicorrentiNonPianificate(dati, oggi).find(x => x.chiave === chiave);
   if (!v) return;
   if (ignora) { commitAnnullabile(d => ignoraSuggerimento(d, chiave, oggi), d => { const { ignorati = [], ...resto } = d; const altri = ignorati.filter(k => k !== chiave); return altri.length ? { ...resto, ignorati: altri } : resto; }, `Non verrà più proposta: ${v.titolo}.`); return; }
-  const id = nuovoId();
+  const id = nuovoId(), quotePrima = dati.quoteCostanti;
+  // Il primo impegno può attivare la cifra costante: annullando torna anche la scelta di prima.
+  const annulla = d => { const { quoteCostanti, ...senza } = eliminaRicorrenza(d, id, todayIso()); return quotePrima === undefined ? senza : { ...senza, quoteCostanti: quotePrima }; };
   commitAnnullabile(d => aggiungiImpegno(d, { id, titolo: v.titolo, importoCents: v.importoCents, categoria: v.categoria, inizio: v.prossima, ogniMesi: v.ogniMesi }, oggi),
-    d => eliminaRicorrenza(d, id, todayIso()), `Nel piano: ${v.titolo} ${euro(v.importoCents)}, ${etichettaCadenza(v.ogniMesi).toLowerCase()}, prossima il ${dataBreve(v.prossima)}. Correggi data e importo da «Modifica».`);
+    annulla, `Nel piano: ${v.titolo} ${euro(v.importoCents)}, ${etichettaCadenza(v.ogniMesi).toLowerCase()}, prossima il ${dataBreve(v.prossima)}. Correggi data e importo da «Modifica».`);
 }
 function conAumento(r) { return r.tipo === 'spesa' && r.ogniMesi > 0; }
 function usaImporto() {
@@ -616,8 +650,10 @@ function heroScheda({ etichetta, cifra, negativo = false, nota = '', stat = [], 
 }
 // Home: un colpo d'occhio. Saldo in evidenza, quanto accantonare, cosa scade, come stanno le spese certe.
 // Registrare e modificare restano nelle schede dedicate.
+// La Home guarda sempre 3 mesi avanti: il periodo scelto in Scadenze vale solo per quel calendario.
+const MESI_HOME = 3;
 function vistaHome() {
-  const oggi = todayIso(), q = quadro(dati, oggi, periodo);
+  const oggi = todayIso(), q = quadro(dati, oggi, MESI_HOME);
   let saldo;
   if (dati.conto && confronto && !modificaConto) {
     saldo = pannelloConfronto(oggi);

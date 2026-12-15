@@ -40,3 +40,29 @@ const doppioni = [...dichiarati].filter(([, dove]) => dove.length > 1);
 for (const [nome, dove] of doppioni) console.error(`✗ «${nome}» dichiarato più volte nel bundle: ${dove.join(', ')}`);
 if (doppioni.length) process.exit(1);
 console.info(`Nessun nome duplicato tra i ${MODULI.length + 1} moduli del bundle.`);
+
+// CSS: lo stesso selettore ridefinito più volte nello stesso contesto (@media) rende fragile la cascata
+// (così la scheda attiva su desktop era finita con testo e sfondo dello stesso colore). I doppioni esistenti
+// si riducono un po' alla volta: questo numero può solo scendere. Se ne togli, abbassalo.
+const DOPPIONI_CSS_MASSIMI = 31;
+const css = (await readFile(path.join(root, 'styles.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+const contesti = [], conteggio = new Map();
+for (let pos = 0; pos < css.length;) {
+  const apre = css.indexOf('{', pos), chiude = css.indexOf('}', pos);
+  if (apre < 0 && chiude < 0) break;
+  if (apre >= 0 && (chiude < 0 || apre < chiude)) {
+    const testa = css.slice(pos, apre).trim().replace(/\s+/g, ' ');
+    if (testa.startsWith('@')) { contesti.push(testa); pos = apre + 1; continue; }
+    for (const selettore of testa.split(',').map(x => x.trim())) {
+      const chiave = `${contesti.join(' ')} ${selettore}`.trim();
+      conteggio.set(chiave, (conteggio.get(chiave) ?? 0) + 1);
+    }
+    pos = css.indexOf('}', apre) + 1;
+  } else { contesti.pop(); pos = chiude + 1; }
+}
+const doppioniCss = [...conteggio].filter(([, n]) => n > 1).map(([k]) => k);
+if (doppioniCss.length > DOPPIONI_CSS_MASSIMI) {
+  console.error(`✗ styles.css: ${doppioniCss.length} selettori ridefiniti nello stesso contesto (massimo ${DOPPIONI_CSS_MASSIMI}). Unisci le regole invece di aggiungerne in coda:\n  ${doppioniCss.join('\n  ')}`);
+  process.exit(1);
+}
+console.info(`CSS: ${doppioniCss.length} selettori ridefiniti (massimo ${DOPPIONI_CSS_MASSIMI}, da ridurre).`);

@@ -75,9 +75,20 @@ button, input { font: inherit; color: inherit; }
 .testata .impostazioni { margin-left: auto; }
 .profilo + .impostazioni { margin-left: 0; }
 .testata .impostazioni[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
-.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom); }
-.scheda { min-height: 56px; padding: 0 2px; border: 0; background: none; font-weight: 600; font-size: .8rem; line-height: 1.15; color: var(--testo-2); cursor: pointer; }
-.scheda[aria-current="page"] { color: var(--primario); box-shadow: inset 0 3px 0 var(--primario); }
+/* Barra delle schede: definita solo qui (prima era ridefinita in tre punti e la scheda attiva su desktop
+   finiva con testo e sfondo dello stesso colore). Mobile: in basso, icona sopra l'etichetta. Da 900px: pillola in alto. */
+.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--superficie); border-top: 1px solid transparent; box-shadow: 0 -2px 12px rgb(16 32 48 / .06); padding-bottom: env(safe-area-inset-bottom); }
+.scheda { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 60px; padding: 0 2px; border: 0; background: none; font-weight: 600; font-size: .72rem; line-height: 1.15; color: var(--testo-2); cursor: pointer; }
+.scheda .icona { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.scheda[aria-current="page"] { color: var(--primario); box-shadow: none; }
+.scheda[aria-current="page"] .icona { background: var(--linea-sfondo); border-radius: 999px; padding: 2px 14px; width: 52px; box-sizing: border-box; height: 28px; }
+@media (min-width: 900px) {
+  .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }
+  .scheda { flex: 1; display: flex; gap: .4rem; min-height: 44px; border-radius: 9px; font-size: .92rem; }
+  .scheda .icona { width: 20px; height: 20px; }
+  .scheda[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
+  .scheda[aria-current="page"] .icona { background: none; padding: 0; width: 20px; height: 20px; }
+}
 .contenuto { display: grid; gap: 1rem; padding: 0 1rem 1rem; }
 .vista-registra { max-width: 640px; margin: 0 auto; }
 .card { background: var(--superficie); border: 1px solid var(--linea); border-radius: var(--raggio); padding: 1rem; min-width: 0; }
@@ -248,9 +259,6 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
 @media (min-width: 900px) {
   .app { padding-bottom: 1rem; }
   .testata { padding: 1rem 1.5rem .5rem; }
-  .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }
-  .scheda { flex: 1; min-height: 44px; border-radius: 9px; font-size: .92rem; }
-  .scheda[aria-current="page"] { background: var(--primario); color: var(--su-primario); box-shadow: none; }
   .contenuto { padding: 0 1.5rem 1.5rem; }
   .vista-home { grid-template-columns: minmax(320px, 2fr) 3fr; align-items: start; }
   .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }
@@ -285,18 +293,6 @@ body { -webkit-font-smoothing: antialiased; }
 .marchio { background: linear-gradient(135deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); }
 .testata { padding: .75rem 1rem .5rem; }
 .nome-app { font-size: 1.05rem; letter-spacing: -.01em; }
-/* Barra delle schede con icone */
-.schede { box-shadow: 0 -2px 12px rgb(16 32 48 / .06); border-top-color: transparent; }
-.scheda { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 60px; font-size: .72rem; }
-.scheda .icona { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.scheda[aria-current="page"] { box-shadow: none; color: var(--primario); }
-.scheda[aria-current="page"] .icona { background: var(--linea-sfondo); border-radius: 999px; padding: 2px 14px; width: 52px; box-sizing: border-box; height: 28px; }
-@media (min-width: 900px) {
-  .scheda { display: flex; gap: .4rem; font-size: .92rem; min-height: 44px; }
-  .scheda[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
-  .scheda[aria-current="page"] .icona { background: none; padding: 0; width: 20px; height: 20px; }
-  .scheda .icona { width: 20px; height: 20px; }
-}
 /* Hero «Da accantonare» */
 .hero { background: linear-gradient(140deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); display: grid; gap: .6rem; }
 .hero .nota-piccola, .hero .riga-dettaglio, .hero .barra-valore { color: var(--su-hero-2); }

@@ -86,8 +86,9 @@ export function creaArchivio({ storage, locks, schema }) {
         return v && /^\d{4}-\d{2}-\d{2}$/.test(v.data) && Number.isSafeInteger(v.revisione) ? v : null;
       } catch { return null; }
     },
-    segnaBackup(data) {
-      try { storage.setItem(CHIAVE_ULTIMO_BACKUP, JSON.stringify({ data, revisione })); return true; } catch { return false; }
+    // revisioneEsportata: quella dei dati scritti nel file (di default la corrente).
+    segnaBackup(data, revisioneEsportata = revisione) {
+      try { storage.setItem(CHIAVE_ULTIMO_BACKUP, JSON.stringify({ data, revisione: revisioneEsportata })); return true; } catch { return false; }
     },
     dimenticaBackup() { storage.removeItem(CHIAVE_ULTIMO_BACKUP); },
     rimuoviPrecedenti() {
