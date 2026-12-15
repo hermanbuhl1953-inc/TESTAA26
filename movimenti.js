@@ -140,7 +140,8 @@ export function validaDati(d, oggi) {
   verifica(d.imprevisti === undefined || oggetto(d.imprevisti) && Object.keys(d.imprevisti).length === 3 && testo(d.imprevisti.fondo, 40)
     && centsValidi(d.imprevisti.obiettivoCents) && centsValidi(d.imprevisti.mensileCents) && d.imprevisti.mensileCents <= d.imprevisti.obiettivoCents, 'Fondo imprevisti non valido.');
   // Facoltativo: true se il piano usa una sola cifra mensile costante per tutti gli impegni.
-  verifica(d.quoteCostanti === undefined || d.quoteCostanti === true, 'Modo delle quote non valido.');
+  // Assente: scelta non ancora fatta (per scadenza); false: «per scadenza» scelto esplicitamente.
+  verifica(d.quoteCostanti === undefined || typeof d.quoteCostanti === 'boolean', 'Modo delle quote non valido.');
   verifica(d.esempio === undefined || d.esempio === true, 'Indicatore dei dati di esempio non valido.');
   // Facoltativo: mesi (AAAA-MM) in cui si è scelto di pagare solo le spese fisse, senza accantonare.
   verifica(d.soloSpese === undefined || Array.isArray(d.soloSpese) && d.soloSpese.length <= MAX_ELEMENTI && new Set(d.soloSpese).size === d.soloSpese.length
@@ -928,7 +929,11 @@ function simulatore(d, oggi, fine) {
 }
 export function impostaQuoteCostanti(d, attiva, oggi) {
   verifica(typeof attiva === 'boolean', 'Scelta non valida.');
-  return conValidazione(d, oggi, next => { if (attiva) next.quoteCostanti = true; else delete next.quoteCostanti; });
+  return conValidazione(d, oggi, next => { next.quoteCostanti = attiva; });
+}
+// Chi non ha ancora impegni (e non ha mai scelto) parte con la cifra costante; chi ne ha già resta com'è.
+function modoPerIlPrimoImpegno(next) {
+  if (next.quoteCostanti === undefined && !next.ricorrenze.some(r => r.fondo)) next.quoteCostanti = true;
 }
 // ---- Fondo imprevisti: senza scadenza, si alimenta dopo gli impegni -----------------------
 // Ogni mese si versa il mensile scelto finché il fondo arriva all'obiettivo; se lo usi, le quote riprendono.
@@ -1161,6 +1166,16 @@ export function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
 // negli ultimi mesi completi. Il primo mese con movimenti, di solito parziale, si usa solo se è l'unico.
 // null senza almeno un mese completo di movimenti.
 export const MESI_SPESE_CORRENTI = 3;
+// Spesa registrata a mano già prevista altrove, quindi non «di tutti i giorni»: corrisponde a una scadenza
+// (stesso nome, oppure se grossa stessa categoria e importo simile) o a una spesa riconosciuta come ricorrente
+// dai movimenti. Senza questo filtro, una spesa messa nel piano peserebbe due volte: con la sua quota e nella media.
+// Gli imprevisti veri (multa, guasto) e le spese segnate «Non si ripete» restano nella media.
+function giaPrevista(d, oggi) {
+  const suggerite = new Set(ricorrentiDaMovimenti(d, oggi).map(v => v.chiave));
+  const scadenze = d.ricorrenze.filter(r => r.tipo === 'spesa');
+  return m => suggerite.has(chiaveSuggerimento(m.categoria, m.nota ?? ''))
+    || scadenze.some(r => m.nota?.trim() && stessoNome(r.titolo, m.nota.trim()) || m.importoCents >= SOGLIA_SPESA_GROSSA && r.categoria === m.categoria && simili(r.importoCents, m.importoCents));
+}
 export function speseCorrentiMedie(d, oggi) {
   const meseOggi = meseDi(oggi);
   const primo = d.movimenti.map(m => meseDi(m.data)).sort()[0];
@@ -1168,8 +1183,9 @@ export function speseCorrentiMedie(d, oggi) {
   const dopoIlPrimo = spostaMese(primo, 1);
   const da = [spostaMese(meseOggi, -MESI_SPESE_CORRENTI), dopoIlPrimo < meseOggi ? dopoIlPrimo : primo].sort().at(-1);
   let totale = 0;
+  const prevista = giaPrevista(d, oggi);
   for (const m of d.movimenti) {
-    if (m.tipo === 'spesa' && m.serieId === undefined && meseDi(m.data) >= da && meseDi(m.data) < meseOggi) totale = somma(totale, m.importoCents);
+    if (m.tipo === 'spesa' && m.serieId === undefined && meseDi(m.data) >= da && meseDi(m.data) < meseOggi && !prevista(m)) totale = somma(totale, m.importoCents);
   }
   const mesi = mesiTra(da, meseOggi);
   return { mediaCents: Math.round(totale / mesi), mesi };
@@ -1188,6 +1204,7 @@ export function aggiungiImpegno(d, { id, titolo, importoCents, categoria, inizio
   // Una spesa una tantum nel piano ha senso solo da oggi in poi (le ricorrenti possono essere iniziate prima).
   verifica(ogniMesi > 0 || validDate(inizio) && inizio >= oggi, 'Una spesa una tantum da pianificare deve avere una data da oggi in poi.');
   return conValidazione(d, oggi, next => {
+    modoPerIlPrimoImpegno(next);
     const fondo = nomeFondoLibero(next, titolo);
     next.ricorrenze.push({ id, tipo: 'spesa', titolo: titolo.trim(), importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [], fondo, pianoDal: oggi, ...(pagaCon ? { pagaCon: copia(pagaCon) } : {}) });
     aggiungiFondoAllElenco(next, fondo);
@@ -1199,6 +1216,7 @@ export function preparaImpegno(d, id, oggi) {
   return conValidazione(d, oggi, next => {
     const r = trovaRicorrenza(next, id);
     verifica(r.tipo === 'spesa' && !r.fondo, 'Solo una scadenza di spesa non ancora preparata può diventare un impegno.');
+    modoPerIlPrimoImpegno(next);
     r.fondo = nomeFondoLibero(next, r.titolo);
     r.pianoDal = oggi;
     aggiungiFondoAllElenco(next, r.fondo);
@@ -1246,7 +1264,8 @@ export function accantonaQuote(d, oggi, prefissoId, soloId = null) {
 const SIMILE = 0.15;
 function simili(a, b) { return Math.abs(a - b) <= SIMILE * Math.max(a, b); }
 export function chiaveSuggerimento(categoria, nota) { return `${categoria}|${nota.trim().toLocaleLowerCase('it')}`.slice(0, 300); }
-export function speseRicorrentiNonPianificate(d, oggi) {
+export function speseRicorrentiNonPianificate(d, oggi) { return ricorrentiDaMovimenti(d, oggi).slice(0, 5); }
+function ricorrentiDaMovimenti(d, oggi) {
   const gruppi = new Map();
   for (const m of d.movimenti) {
     if (m.tipo !== 'spesa' || m.serieId !== undefined || m.importoCents < SOGLIA_SPESA_GROSSA || m.categoria === CATEGORIA_DIFFERENZA) continue;
@@ -1258,8 +1277,9 @@ export function speseRicorrentiNonPianificate(d, oggi) {
     if ((d.ignorati ?? []).includes(chiave)) continue;
     elenco.sort((a, b) => a.data.localeCompare(b.data));
     // Solo le ultime due del gruppo, consecutive: una spesa frequente (es. la spesa alimentare) non sembra annuale.
+    if (elenco.length < 2) continue;
     const [precedente, ultimoMov] = elenco.slice(-2);
-    const distanza = precedente ? mesiTra(meseDi(precedente.data), meseDi(ultimoMov.data)) : 0;
+    const distanza = mesiTra(meseDi(precedente.data), meseDi(ultimoMov.data));
     const cadenza = distanza >= 11 && distanza <= 13 ? 12 : distanza >= 5 && distanza <= 7 ? 6 : 0;
     const trovato = cadenza && simili(precedente.importoCents, ultimoMov.importoCents) ? { ultimo: ultimoMov, ogniMesi: cadenza } : null;
     if (!trovato) continue;
@@ -1271,7 +1291,7 @@ export function speseRicorrentiNonPianificate(d, oggi) {
     while (prossima < oggi) prossima = shiftMonth(prossima, ogniMesi);
     risultato.push({ chiave, titolo, categoria: ultimo.categoria, importoCents: ultimo.importoCents, ogniMesi, ultima: ultimo.data, prossima });
   }
-  return risultato.sort((a, b) => a.prossima.localeCompare(b.prossima) || a.titolo.localeCompare(b.titolo, 'it')).slice(0, 5);
+  return risultato.sort((a, b) => a.prossima.localeCompare(b.prossima) || a.titolo.localeCompare(b.titolo, 'it'));
 }
 export function ignoraSuggerimento(d, chiave, oggi) {
   verifica(testo(chiave, 300), 'Suggerimento non valido.');

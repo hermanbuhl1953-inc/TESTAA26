@@ -361,7 +361,8 @@ test('cifra costante e spese di tutti i giorni nel verdetto: scelta in Acqua all
   d = modello.aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Altro', inizio: '2027-01-05', ogniMesi: 12 }, OGGI);
   d = modello.aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Altro', inizio: '2027-10-10', ogniMesi: 12 }, OGGI);
   for (const [id, data, importoCents] of [['a', '2026-08-20', 1000], ['b', '2026-09-10', 80000], ['c', '2026-10-10', 80000]]) d = modello.aggiungiMovimento(d, { id, tipo: 'spesa', importoCents, categoria: 'Spesa', data }, OGGI);
-  const h = harness({ [KEY]: v5(d) });
+  // Utente che usa il modo «per scadenza».
+  const h = harness({ [KEY]: v5({ ...d, quoteCostanti: false }) });
   h.click('vista', { vista: 'acqua' });
   assert.match(h.testo(), /Come mettere da parte Modo delle quote Per scadenza Cifra costante/);
   assert.match(h.testo(), /meno le spese di tutti i giorni \(media degli ultimi 2 mesi\) 800,00 €/);
@@ -376,7 +377,7 @@ test('cifra costante e spese di tutti i giorni nel verdetto: scelta in Acqua all
   assert.match(h.testo(), /Cifra costante del mese/);
   h.click('vista', { vista: 'acqua' });
   h.click('quote-costanti', { valore: 'no' });
-  assert.equal(h.api.dati.quoteCostanti, undefined);
+  assert.equal(h.api.dati.quoteCostanti, false);
 });
 
 test('importi che crescono: proposta dopo la correzione del pagamento e aumento annuo in Modifica', () => {
@@ -672,7 +673,7 @@ test('Home mobile: prima «quanto accantonare», spese certe con copertura; crea
   h.click('vista', { vista: 'home' });
   assert.equal(h.testo().match(/Da accantonare questo mese ([\d.,]+ €)/)[1], prima);
   assert.equal(prima, '100,00 €', 'Caldaia 300 € in 3 quote (nov, dic, gen)');
-  assert.match(h.testo(), /Prossime spese certe Caldaia 20 gen 2027 0,00 € \/ 300,00 € In linea · coperta al 0% · quota 100,00 € al mese/);
+  assert.match(h.testo(), /Prossime spese certe Caldaia 20 gen 2027 0,00 € \/ 300,00 € Coperta al 0% · questo mese 100,00 €/);
 });
 
 test('ritardo e avanzi in vista: ritardo dopo un mese saltato, avanzo rimesso nel saldo con annulla', () => {

@@ -20,7 +20,9 @@ const oggi = '2026-11-18';
 const backupV3 = JSON.parse(await readFile(new URL('./fixtures/backup-v3.json', import.meta.url), 'utf8'));
 const mov = (extra = {}) => ({ id: 'a', tipo: 'spesa', importoCents: 1250, categoria: 'Casa', data: '2026-11-10', ...extra });
 const ric = (extra = {}) => ({ id: 'netflix', tipo: 'spesa', titolo: 'Netflix', importoCents: 1399, categoria: 'Abbonamenti', inizio: '2026-11-20', ogniMesi: 1, fine: null, saltate: [], ...extra });
-const conConto = (saldoCents = 100000, extra = {}) => impostaConto(datiVuoti(), { saldoCents, data: '2026-11-15', sogliaCents: 20000, ...extra }, oggi);
+// I test del piano verificano il modo «per scadenza»: lo dichiarano esplicitamente (il default per i nuovi è la cifra costante).
+const perScadenza = d => ({ ...d, quoteCostanti: false });
+const conConto = (saldoCents = 100000, extra = {}) => perScadenza(impostaConto(datiVuoti(), { saldoCents, data: '2026-11-15', sogliaCents: 20000, ...extra }, oggi));
 
 test('backup v3 (fixture): pagamenti, scadenze, entrate previste, saldo e riserva tornano attivi senza perdite', () => {
   const input = JSON.parse(JSON.stringify(backupV3));
@@ -412,7 +414,7 @@ test('mesi: confine d’anno e nomi in italiano', () => {
 // ---- Quanto versare nel mese: spese del mese + quote, entrate solo per la fattibilità ----
 // Scenario: oggi 18/11/2026, affitto 800 €/mese il 5, assicurazione 600 € il 15/04/2027 (impegno, 6 quote nov–apr).
 function scenarioVersamento({ stipendioCents = 180000, conStipendio = true } = {}) {
-  let d = impostaConto(datiVuoti(), { saldoCents: 300000, data: '2026-11-01', sogliaCents: 0 }, oggi);
+  let d = perScadenza(impostaConto(datiVuoti(), { saldoCents: 300000, data: '2026-11-01', sogliaCents: 0 }, oggi));
   d = aggiungiRicorrenza(d, ric({ id: 'affitto', titolo: 'Affitto', importoCents: 80000, categoria: 'Casa', inizio: '2026-11-05' }), oggi);
   if (conStipendio) d = aggiungiRicorrenza(d, ric({ id: 'stip', tipo: 'entrata', titolo: 'Stipendio', importoCents: stipendioCents, categoria: 'Stipendio', inizio: '2026-11-27' }), oggi);
   return aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Trasporti', inizio: '2027-04-15', ogniMesi: 12 }, oggi);
@@ -497,7 +499,7 @@ test('fattibilità: le entrate non cambiano il versamento necessario, solo il ve
 // oppure spese + accantonamento. Saltare un mese conserva il fondo e alza le quote successive.
 test('scelta del mese: spese + accantonamento oppure solo spese fisse, fondo conservato e quote ricalcolate', () => {
   const gen = '2027-01-10', feb = '2027-02-10', mar = '2027-03-10', apr = '2027-04-10';
-  let d = impostaConto(datiVuoti(), { saldoCents: 300000, data: '2027-01-01', sogliaCents: 0 }, gen);
+  let d = perScadenza(impostaConto(datiVuoti(), { saldoCents: 300000, data: '2027-01-01', sogliaCents: 0 }, gen));
   d = aggiungiRicorrenza(d, ric({ id: 'fisse', titolo: 'Affitto e bollette', importoCents: 50000, categoria: 'Casa', inizio: '2027-01-02' }), gen);
   d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 18000, categoria: 'Trasporti', inizio: '2027-09-15', ogniMesi: 12 }, gen);
   d = aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 40000, categoria: 'Trasporti', inizio: '2027-10-15', ogniMesi: 12 }, gen);
@@ -585,7 +587,7 @@ test('spese quotidiane (benzina, svago, spesa) non cambiano mai la quota da acca
 test('ritardo: rispetto a quote costanti dall’ingresso nel piano; il mese saltato si vede come ritardo', () => {
   // Bollo 180 € a settembre, nel piano da gennaio: 9 quote da 20 €.
   const gen = '2027-01-10';
-  let d = impostaConto(datiVuoti(), { saldoCents: 300000, data: '2027-01-01', sogliaCents: 0 }, gen);
+  let d = perScadenza(impostaConto(datiVuoti(), { saldoCents: 300000, data: '2027-01-01', sogliaCents: 0 }, gen));
   d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 18000, categoria: 'Trasporti', inizio: '2027-09-15', ogniMesi: 12 }, gen);
   assert.equal(d.ricorrenze[0].pianoDal, gen);
   let v = pianoAccantonamenti(d, gen).impegni[0];
@@ -798,8 +800,8 @@ test('cifra costante: totale mensile stabile, ogni scadenza coperta in tempo, ma
   // La proiezione della Home usa le stesse quote.
   assert.equal(quadro(d, oggi, 3).quoteCents, costante.slice(0, 4).reduce((t, q) => t + q, 0));
   // Si torna al modo per scadenza.
-  assert.equal(impostaQuoteCostanti(d, false, oggi).quoteCostanti, undefined);
-  assert.throws(() => validaDati({ ...d, quoteCostanti: false }, oggi), /Modo delle quote/);
+  assert.equal(impostaQuoteCostanti(d, false, oggi).quoteCostanti, false, 'scelta esplicita: resta salvata');
+  assert.throws(() => validaDati({ ...d, quoteCostanti: 'si' }, oggi), /Modo delle quote/);
 });
 test('cifra costante: mese «solo spese fisse» e scadenza passata non pagata', () => {
   const d = impostaQuoteCostanti(scenarioTreImpegni(), true, oggi);
@@ -1011,6 +1013,7 @@ test('spese ricorrenti non pianificate: annuali e semestrali dai movimenti, escl
     ['p1', '2025-11-02', 30000, 'Svago', 'Palestra'], ['p2', '2026-11-04', 60000, 'Svago', 'Palestra'],    // importo troppo diverso
     ['x1', '2025-11-10', 5000, 'Trasporti', 'Revisione'], ['x2', '2026-11-12', 5000, 'Trasporti', 'Revisione'], // sotto 100 €
     ['nr1', '2025-11-01', 20000, 'Non registrato', ''], ['nr2', '2026-11-01', 20000, 'Non registrato', ''],
+    ['u1', '2026-06-01', 25000, 'Altro', 'Multa'], // una sola volta: nessun suggerimento (e nessun errore)
   ];
   // Spesa alimentare da 120 € ogni mese: le ultime due sono a un mese di distanza.
   for (let i = 0; i < 13; i += 1) spese.push([`s${i}`, `${spostaMese('2025-11', i)}-15`, 12000, 'Spesa alimentare', '']);
@@ -1032,4 +1035,38 @@ test('spese ricorrenti non pianificate: annuali e semestrali dai movimenti, escl
   const vecchia = aggiungiMovimento(aggiungiMovimento(conConto(), mov({ id: 'v1', data: '2024-05-01', importoCents: 30000, categoria: 'Casa', nota: 'Tende' }), oggi),
     mov({ id: 'v2', data: '2025-05-03', importoCents: 30000, categoria: 'Casa', nota: 'Tende' }), oggi);
   assert.equal(speseRicorrentiNonPianificate(vecchia, oggi)[0].prossima, '2027-05-03');
+});
+
+// Cifra costante predefinita per chi non ha ancora impegni.
+test('modo delle quote: cifra costante dal primo impegno, chi ha già impegni o ha scelto resta com’è', () => {
+  const vuoto = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-11-15', sogliaCents: 0 }, oggi);
+  assert.equal(aggiungiImpegno(vuoto, impegno(), oggi).quoteCostanti, true, 'primo impegno: cifra costante');
+  const daScadenza = aggiungiRicorrenza(vuoto, ric({ id: 'bollo', titolo: 'Bollo', importoCents: 20000, ogniMesi: 12, inizio: '2027-02-01' }), oggi);
+  assert.equal(preparaImpegno(daScadenza, 'bollo', oggi).quoteCostanti, true, 'anche mettendo nel piano una scadenza');
+  // Utente esistente con impegni e nessuna scelta salvata: resta «per scadenza».
+  const esistente = { ...aggiungiImpegno(vuoto, impegno(), oggi) };
+  delete esistente.quoteCostanti;
+  assert.equal(aggiungiImpegno(esistente, impegno({ id: 'altro', titolo: 'Altro' }), oggi).quoteCostanti, undefined);
+  // Scelta esplicita «per scadenza»: resta anche ripartendo da zero impegni.
+  assert.equal(aggiungiImpegno({ ...vuoto, quoteCostanti: false }, impegno(), oggi).quoteCostanti, false);
+});
+
+// Correzione A: nella media delle spese di tutti i giorni non entrano le spese già previste.
+test('spese di tutti i giorni: escluse quelle nel piano o riconosciute come ricorrenti, restano gli imprevisti veri', () => {
+  let d = conConto(300000);
+  for (const [id, data, importoCents, categoria, nota] of [
+    ['c0', '2025-10-03', 45000, 'Casa', 'Caldaia'], ['c1', '2026-10-10', 48000, 'Casa', 'Caldaia'],
+    ['s1', '2026-09-10', 40000, 'Spesa alimentare', ''], ['s2', '2026-10-10', 40000, 'Spesa alimentare', ''], ['m', '2026-10-20', 15000, 'Altro', 'Multa'],
+  ]) d = aggiungiMovimento(d, mov({ id, data, importoCents, categoria, ...(nota ? { nota } : {}) }), oggi);
+  // Agosto, settembre, ottobre: spesa 400 + 400 e multa 150; la caldaia (riconosciuta annuale) non conta.
+  assert.deepEqual(speseCorrentiMedie(d, oggi), { mediaCents: 31667, mesi: 3 });
+  // Messa nel piano: non pesa due volte (quota + media).
+  const pianificata = aggiungiImpegno(d, impegno({ id: 'cal', titolo: 'Caldaia', categoria: 'Casa', importoCents: 48000, inizio: '2027-10-10' }), oggi);
+  assert.equal(speseCorrentiMedie(pianificata, oggi).mediaCents, 31667);
+  // Segnata «Non si ripete»: è un imprevisto, torna nella media.
+  assert.equal(speseCorrentiMedie(ignoraSuggerimento(d, chiaveSuggerimento('Casa', 'Caldaia'), oggi), oggi).mediaCents, 47667);
+  // Una spesa grossa nella stessa categoria e con importo simile a una scadenza (registrata a mano invece di «Pagata»): esclusa.
+  let e = aggiungiRicorrenza(conConto(), ric({ id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Trasporti', ogniMesi: 12, inizio: '2027-09-01' }), oggi);
+  e = aggiungiMovimento(aggiungiMovimento(e, mov({ id: 'a1', data: '2026-08-01', importoCents: 1000, categoria: 'Altro' }), oggi), mov({ id: 'a2', data: '2026-09-05', importoCents: 58000, categoria: 'Trasporti' }), oggi);
+  assert.deepEqual(speseCorrentiMedie(e, oggi), { mediaCents: 0, mesi: 2 });
 });
