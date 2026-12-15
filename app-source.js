@@ -1399,13 +1399,38 @@ function salvaProfilo() {
 }
 
 // ---- Shell ----------------------------------------------------------------
+// Ogni render sostituisce tutta la pagina: senza intervento il focus tornerebbe al body e chi usa tastiera
+// o lettore di schermo ripartirebbe dall'inizio. Si ricorda il controllo attivo (id oppure i suoi data-*) e
+// lo si rimette sullo stesso controllo; se non c'è più (es. riga pagata) va sul contenuto principale.
+// Cambiando scheda il focus va al titolo della nuova pagina.
+let vistaMostrata = null;
+const valoreAttributo = v => String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+function focusDaRicordare() {
+  const attivo = document.activeElement;
+  if (!attivo || typeof attivo.closest !== 'function' || !attivo.closest('#app, .toast')) return null;
+  // Il toast sparisce con il render (es. «Annulla»): si va al contenuto principale.
+  if (attivo.closest('.toast')) return { selettore: null };
+  if (attivo.id) return { selettore: `[id="${valoreAttributo(attivo.id)}"]` };
+  const voci = Object.entries(attivo.dataset ?? {});
+  if (!voci.some(([k]) => k === 'action')) return { selettore: null };
+  return { selettore: voci.map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}="${valoreAttributo(v)}"]`).join('') };
+}
+function metti(elemento) {
+  if (!elemento?.focus) return;
+  if (!/^(BUTTON|INPUT|SELECT|TEXTAREA|A|SUMMARY)$/.test(elemento.tagName ?? '') && !elemento.hasAttribute?.('tabindex')) elemento.setAttribute('tabindex', '-1');
+  elemento.focus({ preventScroll: true });
+}
 function render() {
+  const fuoco = focusDaRicordare(), cambioVista = vistaMostrata !== null && vistaMostrata !== vista;
+  vistaMostrata = vista;
   const contenuto = { home: vistaHome, registra: vistaRegistra, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
   app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
   <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${icona(id)}<span>${etichetta}</span></button>`).join('')}</nav>
   ${dati.esempio ? '<p class="banner-esempio" role="note"><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>' : ''}
   <main class="contenuto vista-${vista}">${pagamentoAperto ? pannelloPagamento() : ''}${contenuto}</main>`;
   if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();
+  else if (cambioVista) metti(document.querySelector('main.contenuto h1') ?? document.querySelector('main.contenuto'));
+  else if (fuoco) metti((fuoco.selettore && document.querySelector(fuoco.selettore)) || document.querySelector('main.contenuto'));
   focusImporto = false;
 }
 class ErroreOrologio extends Error {

@@ -433,3 +433,6 @@ body { -webkit-font-smoothing: antialiased; }
 @media (min-width: 900px) {
   .titolo-pagina { font-size: 1.9rem; }
 }
+
+/* Focus spostato dal codice su titoli e contenuto (cambio scheda, riga sparita): non sono controlli, niente anello. */
+h1[tabindex="-1"]:focus, main[tabindex="-1"]:focus { outline: none; }

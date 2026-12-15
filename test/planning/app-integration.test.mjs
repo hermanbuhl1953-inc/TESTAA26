@@ -36,7 +36,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   const risposte = { confirm: true, prompt: null, ...opzioni };
   const context = vm.createContext({
     modello, moduli,
-    document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} },
+    document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} }, activeElement: null,
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
     window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {}, search: opzioni.search ?? '' },
@@ -55,6 +55,8 @@ globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, g
   const h = {
     api, storage, node, listeners, risposte, erroriConsole,
     html: () => node('#app').innerHTML,
+    // Controllo che ha il focus prima di un'azione (nel DOM finto: dataset/id e posizione).
+    attivo(elemento, { nelToast = false } = {}) { context.document.activeElement = { dataset: {}, ...elemento, closest: sel => sel === '.toast' ? nelToast : true }; },
     testo: () => testoPiano(node('#app').innerHTML),
     // Il primo elemento creato dall'app è il toast.
     toast: () => node('creato-0').textContent,
@@ -205,6 +207,27 @@ test('Home: saldo con azioni rapide, al massimo 5 pagamenti in arrivo, elenco co
   assert.doesNotMatch(home, /Uscite programmate|\+ Nuova scadenza/, 'registrare e il calendario stanno nelle schede dedicate');
   h.click('vista', { vista: 'scadenze' });
   assert.match(h.testo(), /Scadenze e abbonamenti Uscite ricorrenti 20,00 € .* Attive 2 Da confermare 0 tutto in ordine Scadenze fino al 18 feb 2027 .* Uscite programmate 60,00 €/);
+});
+
+test('focus: resta sul controllo usato dopo il ridisegno, va al titolo cambiando scheda, al contenuto dopo il toast', () => {
+  const h = harness();
+  h.saldo('1000');
+  h.click('vista', { vista: 'scadenze' });
+  assert.ok(h.node('main.contenuto h1').focused >= 1, 'cambio scheda: focus sul titolo della pagina');
+  assert.equal(h.node('main.contenuto h1').tabindex, '-1');
+  h.attivo({ dataset: { action: 'periodo', mesi: '1' } });
+  h.click('periodo', { mesi: '1' });
+  assert.equal(h.node('[data-action="periodo"][data-mesi="1"]').focused, 1, 'chip del periodo di nuovo a fuoco');
+  h.attivo({ dataset: { action: 'filtra', categoria: 'Casa "nuova" \\ x' } });
+  h.api.render();
+  assert.equal(h.node('[data-action="filtra"][data-categoria="Casa \\"nuova\\" \\\\ x"]').focused, 1, 'valori con virgolette e barre ricostruiti nel selettore');
+  h.attivo({ id: 'soglia' });
+  h.api.render();
+  assert.equal(h.node('[id="soglia"]').focused, 1);
+  const prima = h.node('main.contenuto').focused ?? 0;
+  h.attivo({ dataset: { action: 'annulla' } }, { nelToast: true });
+  h.api.render();
+  assert.equal(h.node('main.contenuto').focused, prima + 1, 'dal toast il focus va al contenuto principale');
 });
 
 test('abbonamento ricorrente: creato da Registra, compare in Home e Scadenze, Pagata e Salta annullabili', () => {
