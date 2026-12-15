@@ -12,7 +12,7 @@ import {
   movimentiDelMese, spostaMese, nomeMese, riepilogoArchivio, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza,
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
-  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, impostaImportoScadenza, prossimeScadenze,
+  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, impostaImportoScadenza, prossimeScadenze, calendarioQuote, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, simulaImprevisti, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, chiaveSuggerimento,
   impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo,
 } from '../../movimenti.js';
 
@@ -890,4 +890,146 @@ test('importo solo per una scadenza: il resto della serie non cambia, il piano l
   assert.throws(() => impostaImportoScadenza(pagata, 'rca', '2027-03-15', 1000, '2027-03-20'), /già pagata/);
   const saltata = saltaScadenza(d, 'rca', '2027-03-15', oggi);
   assert.throws(() => impostaImportoScadenza(saltata, 'rca', '2027-03-15', 1000, oggi), /saltata/);
+});
+
+// Sviluppo 6: le quote si versano il giorno dello stipendio.
+test('quote nel giorno dello stipendio: proiezione, scadenza prima dello stipendio, cifra costante, promemoria', () => {
+  let d = aggiungiRicorrenza(conConto(100000, { sogliaCents: 0 }), ric({ id: 'st', tipo: 'entrata', titolo: 'Stipendio', importoCents: 150000, categoria: 'Stipendio', inizio: '2026-10-27' }), oggi);
+  d = aggiungiRicorrenza(d, ric({ id: 'extra', tipo: 'entrata', titolo: 'Affitto box', importoCents: 10000, categoria: 'Altro', inizio: '2026-10-03' }), oggi);
+  d = aggiungiImpegno(d, impegno({ id: 'bollo', titolo: 'Bollo', importoCents: 30000, inizio: '2027-01-05' }), oggi);
+  const giorno = calendarioQuote(d);
+  assert.deepEqual(giorno('2026-12'), { data: '2026-12-27', serieId: 'st' }, 'l’entrata mensile più grande');
+  const { eventi } = simulaImpegno(d, d.ricorrenze.find(r => r.id === 'bollo'), oggi, '2027-02-01');
+  // Novembre e dicembre il 27; a gennaio la scadenza (5) viene prima dello stipendio: la quota si anticipa al 5.
+  assert.deepEqual(eventi.map(e => [e.data, e.cents]), [['2026-11-27', -10000], ['2026-12-27', -10000], ['2027-01-05', -10000], ['2027-01-05', 0]]);
+  const q = quadro(d, oggi, 3);
+  assert.equal(q.minimoData, '2026-11-27', 'il saldo scende quando arriva lo stipendio e si accantona, non oggi');
+  const costante = simulaCostante(impostaQuoteCostanti(d, true, oggi), oggi, '2027-02-01').perImpegno.get('bollo').eventi;
+  assert.deepEqual(costante.filter(e => e.quota).map(e => e.data), ['2026-11-27', '2026-12-27', '2027-01-05']);
+  assert.deepEqual(pianoAccantonamenti(d, oggi).stipendio, { data: '2026-11-27', arrivato: false, titolo: 'Stipendio' });
+  assert.equal(pianoAccantonamenti(d, '2026-11-28').stipendio.arrivato, true);
+  const incassato = pagaScadenza(d, 'st', '2026-11-27', oggi, 'inc');
+  assert.equal(pianoAccantonamenti(incassato, oggi).stipendio.arrivato, true, 'incassato in anticipo');
+  // Senza entrate mensili: giorno 1, nessun promemoria.
+  const senza = aggiungiImpegno(conConto(), impegno({ id: 'bollo', inizio: '2027-01-05' }), oggi);
+  assert.deepEqual(simulaImpegno(senza, senza.ricorrenze[0], oggi, '2027-02-01').eventi.map(e => e.data), [oggi, '2026-12-01', '2027-01-01', '2027-01-05']);
+  assert.equal(pianoAccantonamenti(senza, oggi).stipendio, null);
+  // Scadenza già passata e non pagata nel mese: la quota resta oggi.
+  const scaduta = aggiungiImpegno(aggiungiRicorrenza(impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-11-01', sogliaCents: 0 }, '2026-11-01'),
+    ric({ id: 'st', tipo: 'entrata', titolo: 'Stipendio', importoCents: 150000, categoria: 'Stipendio', inizio: '2026-11-27' }), '2026-11-01'),
+    impegno({ id: 'c', inizio: '2026-11-10', ogniMesi: 0 }), '2026-11-01');
+  assert.deepEqual(simulaImpegno(scaduta, scaduta.ricorrenze[1], oggi, '2026-12-31').eventi.map(e => e.data), [oggi, oggi]);
+});
+
+// Sviluppo 7: fondo imprevisti.
+test('fondo imprevisti: obiettivo suggerito, quote fino all’obiettivo, riprende dopo un prelievo, nei totali del piano', () => {
+  let d = aggiungiRicorrenza(conConto(500000, { sogliaCents: 0 }), ric({ id: 'affitto', titolo: 'Affitto', importoCents: 80000, categoria: 'Casa', inizio: '2026-12-05' }), oggi);
+  assert.deepEqual(suggerimentoImprevisti(d, oggi), { mesi: 3, speseMensiliCents: 80000, obiettivoCents: 240000, mensileCents: 20000 });
+  assert.equal(pianoAccantonamenti(d, oggi).imprevisti, null);
+  d = impostaImprevisti(d, { obiettivoCents: 240000, mensileCents: 20000 }, oggi);
+  assert.deepEqual(d.imprevisti, { fondo: 'Fondo emergenze', obiettivoCents: 240000, mensileCents: 20000 });
+  let p = pianoAccantonamenti(d, oggi);
+  assert.deepEqual([p.imprevisti.quotaMeseCents, p.imprevisti.daVersareCents, p.daVersareCents, p.quotaMeseCents], [20000, 20000, 20000, 20000]);
+  assert.equal(fabbisognoMese(d, oggi, '2026-12').accantonamenti.find(v => v.imprevisti).quotaCents, 20000);
+  assert.equal(quadro(d, oggi, 3).quoteCents, 80000, 'nov, dic, gen, feb');
+  d = accantonaQuote(d, oggi, 'q');
+  p = pianoAccantonamenti(d, oggi);
+  assert.deepEqual([p.imprevisti.fondoCents, p.imprevisti.daVersareCents, p.daVersareCents], [20000, 0, 0]);
+  // Vicino all'obiettivo: solo quanto manca; raggiunto: niente quote.
+  const quasi = aggiungiMovimento(d, mov({ id: 'v', tipo: 'risparmio', importoCents: 210000, categoria: 'Fondo emergenze', data: '2026-10-01' }), oggi);
+  assert.deepEqual(simulaImprevisti(quasi, oggi, '2027-06-30').eventi.map(e => -e.cents), [10000], 'mancano 100 €: una quota a dicembre');
+  const pieno = aggiungiMovimento(quasi, mov({ id: 'v2', tipo: 'risparmio', importoCents: 10000, categoria: 'Fondo emergenze', data: '2026-10-02' }), oggi);
+  assert.deepEqual(simulaImprevisti(pieno, oggi, '2027-06-30').eventi, []);
+  // Usato per un imprevisto: le quote riprendono.
+  const usato = aggiungiMovimento(pieno, mov({ id: 'pr', tipo: 'prelievo', importoCents: 50000, categoria: 'Fondo emergenze', data: oggi }), oggi);
+  assert.deepEqual(simulaImprevisti(usato, oggi, '2027-06-30').eventi.map(e => -e.cents), [20000, 20000, 10000]);
+  // Mese «solo spese fisse»: niente quota.
+  assert.equal(pianoAccantonamenti(scegliSoloSpese(impostaImprevisti(conConto(), { obiettivoCents: 100000, mensileCents: 10000 }, oggi), oggi, true), oggi).imprevisti.daVersareCents, 0);
+  // Disattivato: il fondo resta tra i fondi.
+  const tolto = togliImprevisti(d, oggi);
+  assert.equal(tolto.imprevisti, undefined);
+  assert.deepEqual(fondi(tolto.movimenti).find(f => f.nome === 'Fondo emergenze'), { nome: 'Fondo emergenze', cents: 20000 });
+  assert.throws(() => impostaImprevisti(d, { obiettivoCents: 10000, mensileCents: 20000 }, oggi), /non può superare/);
+  // Un impegno con lo stesso nome usa un fondo diverso.
+  const omonimo = aggiungiImpegno(d, impegno({ id: 'fe', titolo: 'Fondo emergenze' }), oggi);
+  assert.equal(omonimo.ricorrenze.find(r => r.id === 'fe').fondo, 'Fondo emergenze 2');
+  assert.deepEqual(storicoPiano(d, oggi).at(-1).versatoCents, 20000);
+});
+
+// Sviluppo 5: mese non fattibile, cosa rimandare.
+function scenarioStretto(affittoCents = 85000) {
+  let d = conConto(100000, { sogliaCents: 0 });
+  d = aggiungiRicorrenza(d, ric({ id: 'st', tipo: 'entrata', titolo: 'Stipendio', importoCents: 100000, categoria: 'Stipendio', inizio: '2026-11-27' }), oggi);
+  d = aggiungiRicorrenza(d, ric({ id: 'aff', titolo: 'Affitto', importoCents: affittoCents, categoria: 'Casa', inizio: '2026-11-28' }), oggi);
+  d = aggiungiImpegno(d, impegno({ id: 'bollo', titolo: 'Bollo', importoCents: 30000, inizio: '2026-12-20' }), oggi);
+  d = aggiungiImpegno(d, impegno({ id: 'ass', titolo: 'Assicurazione', importoCents: 60000, inizio: '2027-10-10' }), oggi);
+  return impostaImprevisti(d, { obiettivoCents: 200000, mensileCents: 5000 }, oggi);
+}
+test('mese non fattibile: propone di rimandare prima gli imprevisti, poi la scadenza più lontana, mai quelle vicine', () => {
+  const d = scenarioStretto();
+  // Spese 850 + bollo 150 + assicurazione 50 + imprevisti 50 = 1100 contro 1000 di entrate: mancano 100.
+  assert.equal(fabbisognoMese(d, oggi).fattibilita.stato, 'solo-spese');
+  const p = propostaRimando(d, oggi);
+  assert.deepEqual([p.ids, p.mancaCents, p.risparmioCents, p.fattibile], [['imprevisti', 'ass'], 10000, 10000, true]);
+  assert.deepEqual(p.voci.map(v => [v.titolo, v.oraCents, v.primaCents, v.dopoCents]), [['Fondo imprevisti', 5000, 5000, 5000], ['Assicurazione', 5000, 5000, 5455]]);
+  const r = rimandaImpegni(d, oggi, p.ids);
+  assert.deepEqual(r.rimandati, { '2026-11': ['imprevisti', 'ass'] });
+  assert.equal(fabbisognoMese(r, oggi).fattibilita.stato, 'fattibile');
+  const piano = pianoAccantonamenti(r, oggi);
+  assert.deepEqual(piano.impegni.map(v => [v.ricorrenza.id, v.stato, v.daVersareCents]), [['bollo', 'urgente', 15000], ['ass', 'rimandato', 0]]);
+  assert.deepEqual([piano.imprevisti.rimandato, piano.imprevisti.daVersareCents, piano.daVersareCents], [true, 0, 15000]);
+  assert.equal(accantonaQuote(r, oggi, 'q').movimenti.filter(m => m.tipo === 'risparmio').length, 1, 'si accantona solo il bollo');
+  assert.equal(storicoPiano(r, oggi).at(-1).scelta, 'in-parte');
+  assert.equal(propostaRimando(r, oggi), null, 'già fattibile');
+  // Annullare il rimando.
+  assert.equal(rimandaImpegni(r, oggi, []).rimandati, undefined);
+  // Il mese prossimo il rimando non vale più.
+  assert.equal(pianoAccantonamenti(r, '2026-12-02').impegni.find(v => v.ricorrenza.id === 'ass').stato !== 'rimandato', true);
+  // Se rimandare tutto il rimandabile non basta: nessuna proposta (resta «solo spese fisse»).
+  assert.equal(propostaRimando(scenarioStretto(92000), oggi), null);
+  // Fattibile o non fattibile nemmeno per le spese: nessuna proposta.
+  assert.equal(propostaRimando(scenarioStretto(70000), oggi), null);
+  assert.equal(propostaRimando(scenarioStretto(120000), oggi), null);
+  assert.throws(() => rimandaImpegni(d, oggi, ['aff']), /solo impegni del piano/);
+  assert.throws(() => validaDati({ ...r, rimandati: { '2027-01': ['ass'] } }, oggi), /rimandati non valido/);
+});
+test('rimando con la cifra costante: la parte dell’impegno rimandato non si versa', () => {
+  const d = impostaQuoteCostanti(scenarioStretto(), true, oggi);
+  const prima = pianoAccantonamenti(d, oggi);
+  const r = rimandaImpegni(d, oggi, ['ass']);
+  const dopo = pianoAccantonamenti(r, oggi);
+  assert.equal(dopo.impegni.find(v => v.ricorrenza.id === 'ass').daVersareCents, 0);
+  assert.ok(dopo.daVersareCents <= prima.daVersareCents);
+});
+
+// Sviluppo 8: spese che dai movimenti sembrano ripetersi.
+test('spese ricorrenti non pianificate: annuali e semestrali dai movimenti, escluse le frequenti, le piccole, le pianificate e le ignorate', () => {
+  let d = conConto(300000);
+  const spese = [
+    ['c1', '2025-10-03', 45000, 'Casa', 'Caldaia'], ['c2', '2026-10-10', 48000, 'Casa', 'Caldaia'],        // annuale, prossima ott 2027
+    ['g1', '2026-03-05', 20000, 'Salute', 'Dentista'], ['g2', '2026-09-08', 21000, 'Salute', 'Dentista'],  // semestrale, prossima mar 2027
+    ['p1', '2025-11-02', 30000, 'Svago', 'Palestra'], ['p2', '2026-11-04', 60000, 'Svago', 'Palestra'],    // importo troppo diverso
+    ['x1', '2025-11-10', 5000, 'Trasporti', 'Revisione'], ['x2', '2026-11-12', 5000, 'Trasporti', 'Revisione'], // sotto 100 €
+    ['nr1', '2025-11-01', 20000, 'Non registrato', ''], ['nr2', '2026-11-01', 20000, 'Non registrato', ''],
+  ];
+  // Spesa alimentare da 120 € ogni mese: le ultime due sono a un mese di distanza.
+  for (let i = 0; i < 13; i += 1) spese.push([`s${i}`, `${spostaMese('2025-11', i)}-15`, 12000, 'Spesa alimentare', '']);
+  for (const [id, data, importoCents, categoria, nota] of spese) d = aggiungiMovimento(d, mov({ id, data, importoCents, categoria, ...(nota ? { nota } : {}) }), oggi);
+  const s1 = speseRicorrentiNonPianificate(d, oggi);
+  assert.deepEqual(s1.map(v => [v.titolo, v.ogniMesi, v.importoCents, v.ultima, v.prossima]), [
+    ['Dentista', 6, 21000, '2026-09-08', '2027-03-08'], ['Caldaia', 12, 48000, '2026-10-10', '2027-10-10']]);
+  assert.equal(s1[1].chiave, chiaveSuggerimento('Casa', 'Caldaia'));
+  // Messa nel piano (o già coperta da una scadenza con lo stesso nome): non si propone più.
+  const pianificata = aggiungiImpegno(d, impegno({ id: 'cal', titolo: 'Caldaia', categoria: 'Casa', importoCents: 48000, inizio: '2027-10-10' }), oggi);
+  assert.deepEqual(speseRicorrentiNonPianificate(pianificata, oggi).map(v => v.titolo), ['Dentista']);
+  // Ignorata: non si propone più.
+  const ignorata = ignoraSuggerimento(d, s1[0].chiave, oggi);
+  assert.deepEqual(ignorata.ignorati, [chiaveSuggerimento('Salute', 'Dentista')]);
+  assert.deepEqual(speseRicorrentiNonPianificate(ignorata, oggi).map(v => v.titolo), ['Caldaia']);
+  assert.deepEqual(ignoraSuggerimento(ignorata, s1[0].chiave, oggi).ignorati.length, 1, 'niente doppioni');
+  assert.throws(() => validaDati({ ...d, ignorati: [] }, oggi), /ignorati non valido/);
+  // Data passata: si sposta in avanti di una cadenza alla volta fino a oggi o dopo.
+  const vecchia = aggiungiMovimento(aggiungiMovimento(conConto(), mov({ id: 'v1', data: '2024-05-01', importoCents: 30000, categoria: 'Casa', nota: 'Tende' }), oggi),
+    mov({ id: 'v2', data: '2025-05-03', importoCents: 30000, categoria: 'Casa', nota: 'Tende' }), oggi);
+  assert.equal(speseRicorrentiNonPianificate(vecchia, oggi)[0].prossima, '2027-05-03');
 });

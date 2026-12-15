@@ -1,4 +1,4 @@
-import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi, scadenzaConStessoPagamento, impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, impostaQuoteCostanti, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, AUMENTO_MASSIMO, impostaImportoScadenza, prossimeScadenze } from './movimenti.js';
+import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi, scadenzaConStessoPagamento, impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, impostaQuoteCostanti, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, AUMENTO_MASSIMO, impostaImportoScadenza, prossimeScadenze, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, ID_IMPREVISTI, MESI_IMPREVISTI, fondi, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento } from './movimenti.js';
 import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
 import { datiEsempio } from './esempio.js';
 import { leggiQr, ErroreQr, codiceAvvisoValido, codiceFiscaleEnteValido } from './qr.js';
@@ -63,6 +63,8 @@ let contoNegativo = false;
 let annullaUltima = null;
 // Pagamento corretto con un importo diverso dal previsto: id del movimento da usare per le prossime scadenze.
 let propostaImporto = null;
+// Form del fondo imprevisti aperto (attivazione o modifica).
+let formImprevisti = false;
 let salvataggioInCorso = false;
 let focusImporto = false;
 let importSession = 0;
@@ -386,6 +388,16 @@ function importoScadenza(id, chiave, ripristina) {
   }
   commitAnnullabile(d => impostaImportoScadenza(d, id, chiave, cents, oggi), d => ({ ...d, ricorrenze: d.ricorrenze.map(x => x.id === id ? r : x) }),
     ripristina ? `Scadenza del ${dataBreve(chiave)}: torna all’importo della serie.` : `Scadenza del ${dataBreve(chiave)}: ${euro(cents)} solo per questa.`);
+}
+function fondoDiNome(nome) { return fondi(dati.movimenti).find(f => f.nome === nome)?.cents ?? 0; }
+// Spesa che dai movimenti sembra ripetersi: diventa un impegno con la prossima data e l'ultimo importo.
+function pianificaSuggerita(chiave, ignora) {
+  const oggi = todayIso(), v = speseRicorrentiNonPianificate(dati, oggi).find(x => x.chiave === chiave);
+  if (!v) return;
+  if (ignora) { commitAnnullabile(d => ignoraSuggerimento(d, chiave, oggi), d => { const { ignorati = [], ...resto } = d; const altri = ignorati.filter(k => k !== chiave); return altri.length ? { ...resto, ignorati: altri } : resto; }, `Non verrà più proposta: ${v.titolo}.`); return; }
+  const id = nuovoId();
+  commitAnnullabile(d => aggiungiImpegno(d, { id, titolo: v.titolo, importoCents: v.importoCents, categoria: v.categoria, inizio: v.prossima, ogniMesi: v.ogniMesi }, oggi),
+    d => eliminaRicorrenza(d, id, todayIso()), `Nel piano: ${v.titolo} ${euro(v.importoCents)}, ${etichettaCadenza(v.ogniMesi).toLowerCase()}, prossima il ${dataBreve(v.prossima)}. Correggi data e importo da «Modifica».`);
 }
 function conAumento(r) { return r.tipo === 'spesa' && r.ogniMesi > 0; }
 function usaImporto() {
@@ -720,7 +732,7 @@ function pagata(serieId, chiave) {
 function cardAccantonaHome(oggi) {
   const p = pianoAccantonamenti(dati, oggi);
   const attivi = p.impegni.filter(v => v.stato !== 'concluso');
-  if (!attivi.length) {
+  if (!attivi.length && !p.imprevisti) {
     return `<section class="card accantona-home" aria-labelledby="titolo-accantona">
       <h2 id="titolo-accantona">Programma le spese certe</h2>
       <p>Assicurazione, tasse, bollo, manutenzioni: inseriscile una volta e l’app ti dice quanto mettere da parte ogni mese per avere i soldi pronti.${p.candidati.length ? ` Hai già ${p.candidati.length} ${p.candidati.length === 1 ? 'scadenza grossa da preparare' : 'scadenze grosse da preparare'}.` : ''}</p>
@@ -728,7 +740,9 @@ function cardAccantonaHome(oggi) {
     </section>`;
   }
   const ritardo = attivi.reduce((t, v) => t + (v.ritardoCents ?? 0), 0);
-  const titolo = p.soloSpese ? 'Questo mese: solo spese fisse' : p.daVersareCents > 0 ? 'Da accantonare questo mese' : 'Accantonamento del mese fatto';
+  const titolo = p.soloSpese ? 'Questo mese: solo spese fisse' : p.daVersareCents > 0 ? (p.stipendio?.arrivato ? `Incasso «${p.stipendio.titolo}» arrivato: da accantonare` : 'Da accantonare questo mese') : 'Accantonamento del mese fatto';
+  // Promemoria: le quote si versano dopo l'incasso dello stipendio (entrata mensile più grande).
+  const attesa = p.stipendio && !p.stipendio.arrivato && p.daVersareCents > 0 && !p.soloSpese ? ` Incasso «${p.stipendio.titolo}» previsto il ${dataBreve(p.stipendio.data)}: accantona dopo l’incasso.` : '';
   const cifra = p.soloSpese ? p.versatoMeseCents : p.daVersareCents > 0 ? p.daVersareCents : p.versatoMeseCents;
   const prossimi = attivi.slice(0, 3).map(v => `<li>
       <div class="barra-testa"><span>${escapeHtml(v.ricorrenza.titolo)} <span class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))}</span></span><span class="barra-valore">${escapeHtml(euro(v.fondoCents))} / ${escapeHtml(euro(v.importoCents))}</span></div>
@@ -739,16 +753,17 @@ function cardAccantonaHome(oggi) {
   return `<section class="card hero accantona-home" aria-labelledby="titolo-accantona">
     <div class="hero-testa">
       <div>
-        <h2 id="titolo-accantona" class="hero-etichetta">${titolo}</h2>
+        <h2 id="titolo-accantona" class="hero-etichetta">${escapeHtml(titolo)}</h2>
         <p class="hero-cifra">${escapeHtml(euro(cifra))}</p>
       </div>
       <div class="anello" style="--p:${fatto}" role="img" aria-label="Quota del mese messa da parte al ${fatto}%"><span aria-hidden="true">${fatto}%<small>del mese</small></span></div>
     </div>
-    <p class="nota-piccola">${p.quoteCostanti ? 'Cifra costante del mese' : 'Quota del mese'} ${escapeHtml(euro(p.quotaMeseCents))}, già messi da parte ${escapeHtml(euro(p.versatoMeseCents))}. Le spese di tutti i giorni non cambiano questa cifra.</p>
+    <p class="nota-piccola">${p.quoteCostanti ? 'Cifra costante del mese' : 'Quota del mese'} ${escapeHtml(euro(p.quotaMeseCents))}, già messi da parte ${escapeHtml(euro(p.versatoMeseCents))}.${escapeHtml(attesa)} Le spese di tutti i giorni non cambiano questa cifra.</p>
     ${ritardo > 0 ? `<p class="avviso-riga" role="note"><strong>In ritardo di ${escapeHtml(euro(ritardo))}</strong> rispetto a quote costanti: le prossime quote sono un po’ più alte per recuperare.</p>` : ''}
     ${p.daVersareCents > 0 && !p.soloSpese ? `<div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button></div>` : ''}
-    <h3>Prossime spese certe</h3>
-    <ul class="barre">${prossimi}</ul>
+    ${attivi.length ? `<h3>Prossime spese certe</h3>
+    <ul class="barre">${prossimi}</ul>` : ''}
+    ${p.imprevisti ? `<p class="riga-dettaglio">Fondo imprevisti ${escapeHtml(euro(p.imprevisti.fondoCents))} su ${escapeHtml(euro(p.imprevisti.obiettivoCents))} (${p.imprevisti.coperturaPercento}%).</p>` : ''}
     <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="acqua">Piano completo</button><button class="button" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR</span></button></div>
   </section>`;
 }
@@ -761,7 +776,7 @@ function statoCopertura(v) {
   if (dati.quoteCostanti) return badge('linea', `Coperta al ${v.coperturaPercento}% · ${v.quotaCents ? `questo mese ${escapeHtml(euro(v.quotaCents))}` : 'prima le scadenze più vicine'}`);
   return badge('linea', `Coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`);
 }
-const STATI_IMPEGNO = { rimandato: 'Rimandato: questo mese solo spese fisse', coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
+const STATI_IMPEGNO = { rimandato: 'Rimandato questo mese', coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
 // Dati di versioni precedenti: scadenze comprese nel saldo senza usare il fondo.
 function giaNelSaldo(p) {
   if (!p.nelSaldo.length) return '';
@@ -808,9 +823,12 @@ function vistaAcqua() {
         <div class="barra-traccia" aria-hidden="true"><div class="barra" style="width:${Math.max(1, m.cents / massimo * 100).toFixed(1)}%"></div></div>
         <p class="riga-dettaglio">${m.voci.map(escapeHtml).join(' · ')}</p></li>`).join('')}</ul>
       <p class="nota-piccola">Con il piano, questi mesi non pesano sul saldo: li paghi con i fondi.</p></section>` : '';
-  const candidati = p.candidati.length ? `<section class="card" aria-labelledby="titolo-candidati"><h2 id="titolo-candidati">Da preparare</h2>
+  // Da preparare: scadenze grosse o rare non nel piano, e spese che dai movimenti sembrano ripetersi.
+  const suggerite = speseRicorrentiNonPianificate(dati, oggi);
+  const righeSuggerite = suggerite.map(v => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(v.titolo)}</span><span class="riga-dettaglio">Dai tuoi movimenti: ${escapeHtml(etichettaCadenza(v.ogniMesi).toLowerCase())}, l’ultima il ${escapeHtml(dataBreve(v.ultima))} · prossima verso il ${escapeHtml(dataBreve(v.prossima))}</span></span><strong class="importo-spesa">${escapeHtml(euro(v.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="pianifica-suggerita" data-chiave="${escapeHtml(v.chiave)}">Metti nel piano</button><button type="button" class="button piccolo" data-action="ignora-suggerita" data-chiave="${escapeHtml(v.chiave)}">Non si ripete</button></span></li>`).join('');
+  const candidati = p.candidati.length || suggerite.length ? `<section class="card" aria-labelledby="titolo-candidati"><h2 id="titolo-candidati">Da preparare</h2>
       <p class="nota-piccola">Queste scadenze sono grosse o rare: mettile nel piano per non farti trovare scoperto.</p>
-      <ul class="righe">${p.candidati.map(r => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><span class="riga-dettaglio">${escapeHtml(etichettaCadenza(r.ogniMesi))} · prossima ${escapeHtml(dataBreve(prossimaData(dati, r, oggi)))}</span></span><strong class="importo-spesa">${escapeHtml(euro(r.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="prepara-impegno" data-id="${escapeHtml(r.id)}">Metti nel piano</button></span></li>`).join('')}</ul></section>` : '';
+      <ul class="righe">${righeSuggerite}${p.candidati.map(r => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><span class="riga-dettaglio">${escapeHtml(etichettaCadenza(r.ogniMesi))} · prossima ${escapeHtml(dataBreve(prossimaData(dati, r, oggi)))}</span></span><strong class="importo-spesa">${escapeHtml(euro(r.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="prepara-impegno" data-id="${escapeHtml(r.id)}">Metti nel piano</button></span></li>`).join('')}</ul></section>` : '';
   const categorie = dati.categorie.spesa, sceltaCat = bozzaImpegno.categoria && categorie.includes(bozzaImpegno.categoria) ? bozzaImpegno.categoria : categorie.includes('Altro') ? 'Altro' : categorie[0];
   const b = bozzaImpegno;
   const form = `<section class="card" aria-labelledby="titolo-nuovo-impegno"><div class="card-testa"><h2 id="titolo-nuovo-impegno">Nuovo impegno</h2>${pannelloQr ? '' : `<button type="button" class="button piccolo" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button>`}</div>
@@ -835,10 +853,48 @@ function vistaAcqua() {
   ${mese}
   ${avanzi(p)}
   ${attivi.length ? `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">I tuoi impegni (${attivi.length})</h2><ul class="impegni">${righeImpegni}</ul></section>` : '<section class="card"><p class="vuoto">Nessun impegno ancora. Aggiungi le spese grosse dell’anno: assicurazioni, tasse, bollo, manutenzioni, regali di Natale.</p></section>'}
+  ${cardImprevisti(p, oggi)}
   ${candidati}
   ${mesiPesanti}
   ${tabellaStorico(oggi)}
   ${form}`;
+}
+// Fondo imprevisti: riserva senza scadenza, alimentata dopo gli impegni fino all'obiettivo.
+function cardImprevisti(p, oggi) {
+  const imp = p.imprevisti, sug = suggerimentoImprevisti(dati, oggi);
+  const form = () => `<form id="form-imprevisti" class="registra" novalidate autocomplete="off">
+      <div class="riga-campi">
+        <label class="campo" for="imp-obiettivo"><span>Obiettivo (€)</span><input id="imp-obiettivo" inputmode="decimal" placeholder="es. 3.000,00" value="${escapeHtml(imp ? importoPerCampo(imp.obiettivoCents) : sug.obiettivoCents ? importoPerCampo(sug.obiettivoCents) : '')}" aria-describedby="errore-imprevisti" required></label>
+        <label class="campo" for="imp-mensile"><span>Quanto versare al mese (€)</span><input id="imp-mensile" inputmode="decimal" placeholder="es. 100,00" value="${escapeHtml(imp ? importoPerCampo(imp.mensileCents) : sug.mensileCents ? importoPerCampo(sug.mensileCents) : '')}" required></label>
+      </div>
+      <p class="errore" id="errore-imprevisti" role="alert"></p>
+      <div class="azioni"><button class="button primario" type="submit">${imp ? 'Salva' : 'Attiva il fondo imprevisti'}</button>${imp ? '<button class="button" type="button" data-action="annulla-imprevisti">Annulla</button>' : ''}</div>
+    </form>`;
+  const suggerito = sug.obiettivoCents ? `Suggerito: ${MESI_IMPREVISTI} mesi di spese (${escapeHtml(euro(sug.speseMensiliCents))} al mese tra fisse e di tutti i giorni) = ${escapeHtml(euro(sug.obiettivoCents))}.` : 'Scegli un obiettivo, ad esempio tre mesi di spese.';
+  if (!imp) {
+    return `<section class="card" aria-labelledby="titolo-imprevisti"><h2 id="titolo-imprevisti">Fondo imprevisti</h2>
+      <p>Una riserva per le spese che non puoi prevedere: un guasto, il medico, una multa. Non ha scadenza: ogni mese versi una cifra, dopo le quote degli impegni, finché arrivi all’obiettivo. Se lo usi, le quote riprendono da sole.</p>
+      <p class="nota-piccola">${suggerito}</p>
+      ${formImprevisti ? form() : '<div class="azioni"><button class="button" type="button" data-action="apri-imprevisti">Imposta il fondo imprevisti</button></div>'}</section>`;
+  }
+  const stato = imp.fondoCents >= imp.obiettivoCents ? '✓ Obiettivo raggiunto: nessuna quota finché non lo usi.'
+    : imp.rimandato ? 'Rimandato questo mese.' : `Questo mese ${escapeHtml(euro(imp.quotaMeseCents))}${imp.versatoMeseCents ? `, già versati ${escapeHtml(euro(imp.versatoMeseCents))}` : ''}.`;
+  return `<section class="card" aria-labelledby="titolo-imprevisti"><h2 id="titolo-imprevisti">Fondo imprevisti</h2>
+    <div class="barra-testa"><span>${escapeHtml(imp.fondo)}</span><span class="barra-valore">${escapeHtml(euro(imp.fondoCents))} / ${escapeHtml(euro(imp.obiettivoCents))}</span></div>
+    <div class="barra-traccia" role="img" aria-label="Fondo imprevisti al ${imp.coperturaPercento}% dell’obiettivo"><div class="barra barra-fondo" style="width:${Math.max(imp.coperturaPercento ? 1 : 0, imp.coperturaPercento)}%"></div></div>
+    <p class="riga-dettaglio">${escapeHtml(euro(imp.mensileCents))} al mese fino all’obiettivo · ${stato}</p>
+    ${formImprevisti ? form() : `<div class="azioni">${imp.daVersareCents > 0 ? `<button type="button" class="button primario" data-action="accantona-impegno" data-id="${ID_IMPREVISTI}">Accantona ${escapeHtml(euro(imp.daVersareCents))}</button>` : ''}<button type="button" class="button" data-action="apri-imprevisti">Modifica</button><button type="button" class="button" data-action="togli-imprevisti">Non alimentare più</button></div>`}
+    <p class="nota-piccola">Per usarlo: da Registra, «Accantona» → «Preleva dal fondo» ${escapeHtml(imp.fondo)}.</p></section>`;
+}
+function salvaImprevisti() {
+  const obiettivo = leggiImporto(valoreCampo('#imp-obiettivo')), mensile = leggiImporto(valoreCampo('#imp-mensile'));
+  if (obiettivo === null) { erroreForm('Inserisci l’obiettivo, ad esempio 3.000,00.', '#errore-imprevisti', '#imp-obiettivo'); return; }
+  if (mensile === null) { erroreForm('Inserisci quanto versare al mese, ad esempio 100,00.', '#errore-imprevisti', '#imp-mensile'); return; }
+  const oggi = todayIso(), prima = dati.imprevisti;
+  commit(d => impostaImprevisti(d, { obiettivoCents: obiettivo, mensileCents: mensile }, oggi), {
+    messaggio: `${prima ? 'Fondo imprevisti aggiornato' : 'Fondo imprevisti attivo'}: obiettivo ${euro(obiettivo)}, ${euro(mensile)} al mese.`,
+    dopo: () => { formImprevisti = false; }, errore: m => erroreForm(m, '#errore-imprevisti', '#imp-obiettivo'),
+  });
 }
 // Card «Quanto versare»: spese del mese + quote per le scadenze future, con la verifica sulle entrate.
 // Le entrate decidono solo il verdetto di fattibilità, mai l'importo da versare.
@@ -857,7 +913,7 @@ function cardVersamento(oggi, p) {
   const nome = escapeHtml(nomeMese(f.mese));
   const voceSpesa = v => `<li><span>${escapeHtml(v.titolo)} <span class="riga-dettaglio">${escapeHtml(dataBreve(v.chiave))}${v.pagata ? ' · ✓ pagata' : v.scaduta ? ' · scaduta, da pagare' : ''}</span></span><strong>${escapeHtml(euro(v.importoCents))}</strong></li>`;
   const voceQuota = v => {
-    const quando = v.prossima < oggi
+    const quando = v.imprevisti ? `verso l’obiettivo di ${euro(v.importoCents)}` : v.prossima < oggi
       ? `scaduta il ${dataBreve(v.prossima)}: versa e pagala dal fondo`
       : v.prossima.slice(0, 7) === f.mese
       ? (v.quotaCents ? `scade il ${dataBreve(v.prossima)}: ultima quota` : `scade il ${dataBreve(v.prossima)}: la paghi dal fondo`)
@@ -900,8 +956,33 @@ function cardVersamento(oggi, p) {
 }
 // Scelta del mese corrente: «Spese + accantonamento» oppure «Solo spese fisse». Mostra prima della scelta
 // quanto salirebbero le quote del mese prossimo, così la decisione è informata.
+// Impegni rimandati questo mese e, se il mese non è fattibile, la proposta di cosa rimandare.
+function nomeRimandato(id) { return id === ID_IMPREVISTI ? 'Fondo imprevisti' : dati.ricorrenze.find(r => r.id === id)?.titolo ?? id; }
+function bloccoRimandati(oggi) {
+  const rimandati = dati.rimandati?.[meseDi(oggi)] ?? [];
+  return rimandati.length ? `<p class="esito" role="status"><strong>Rimandati questo mese:</strong> ${rimandati.map(id => escapeHtml(nomeRimandato(id))).join(', ')}. Il loro fondo resta, le quote dei mesi dopo salgono un po’.</p>
+    <div class="azioni"><button class="button" type="button" data-action="annulla-rimando">Ho cambiato idea: non rimandare</button></div>` : '';
+}
+function bloccoProposta(oggi) {
+  const proposta = propostaRimando(dati, oggi);
+  if (!proposta) return '';
+  const effetto = v => v.serieId === ID_IMPREVISTI ? 'nessuna scadenza: riprende il mese prossimo'
+    : v.dopoCents > v.primaCents ? `dal mese prossimo ${euro(v.dopoCents)} invece di ${euro(v.primaCents)}` : 'la quota dopo non cambia';
+  return `<h3>Per farcela questo mese</h3>
+    <p>Puoi rimandare a dopo:</p>
+    <ul class="dettaglio-voci">${proposta.voci.map(v => `<li><span>${escapeHtml(v.titolo)} <span class="riga-dettaglio">${escapeHtml(effetto(v))}</span></span><strong>${escapeHtml(euro(v.oraCents))}</strong></li>`).join('')}</ul>
+    <p class="nota-piccola">Questo mese versi ${escapeHtml(euro(proposta.risparmioCents))} in meno${proposta.fattibile ? ' e il mese diventa fattibile' : ''}. Prima il fondo imprevisti, poi le scadenze più lontane; quelle di questo mese e del prossimo non si toccano.</p>
+    <div class="azioni"><button class="button primario" type="button" data-action="rimanda">Rimanda questi</button></div>`;
+}
+function rimanda(annulla = false) {
+  const oggi = todayIso(), prima = dati.rimandati?.[meseDi(oggi)] ?? [];
+  const ids = annulla ? [] : propostaRimando(dati, oggi)?.ids;
+  if (!ids) return;
+  commitAnnullabile(d => rimandaImpegni(d, oggi, ids), d => rimandaImpegni(d, todayIso(), prima),
+    annulla ? 'Non rimandi più: questo mese accantoni tutte le quote.' : `Rimandati questo mese: ${ids.filter(id => !prima.includes(id)).map(nomeRimandato).join(', ')}.`);
+}
 function sceltaDelMese(oggi, f, p) {
-  if (!dati.ricorrenze.some(r => r.fondo)) return '';
+  if (!dati.ricorrenze.some(r => r.fondo) && !dati.imprevisti) return '';
   const prossimo = spostaMese(meseDi(oggi), 1);
   const pieno = f.soloSpese ? scegliSoloSpese(dati, oggi, false) : dati;
   const saltato = f.soloSpese ? dati : scegliSoloSpese(dati, oggi, true);
@@ -913,9 +994,9 @@ function sceltaDelMese(oggi, f, p) {
     return `<p class="esito" role="status"><strong>Questo mese: solo spese fisse</strong> (${escapeHtml(euro(f.speseCents))}). Nei fondi restano ${escapeHtml(euro(fondiCents))}. ${effetto}</p>
       <div class="azioni"><button class="button" type="button" data-action="scelta-mese" data-modo="accantona">Ho cambiato idea: spese + accantonamento (${escapeHtml(euro(completo.totaleCents))})</button></div>`;
   }
-  if (p.daVersareCents === 0) return completo.accantonamentoCents ? '<p class="nota-piccola">✓ Quote di questo mese accantonate.</p>' : '';
+  if (p.daVersareCents === 0) return `${bloccoRimandati(oggi)}${completo.accantonamentoCents ? '<p class="nota-piccola">✓ Quote di questo mese accantonate.</p>' : ''}`;
   const libero = saldoAttuale(dati) === null ? null : saldoAttuale(dati) - dati.conto.sogliaCents;
-  return `<h3>Cosa fai questo mese?</h3>
+  return `${bloccoRimandati(oggi)}${bloccoProposta(oggi)}<h3>Cosa fai questo mese?</h3>
     ${libero !== null && p.daVersareCents > libero ? `<p class="avviso-riga" role="note"><strong>Acqua alla gola:</strong> oggi il saldo sopra la soglia è ${escapeHtml(euro(Math.max(0, libero)))}.</p>` : ''}
     <div class="scelta-mese">
       <button class="button primario" type="button" data-action="scelta-mese" data-modo="accantona"><strong>Spese + accantonamento</strong><span>${escapeHtml(euro(completo.totaleCents))} · accantona ${escapeHtml(euro(p.daVersareCents))} ora</span></button>
@@ -945,7 +1026,7 @@ function sceltaMese(modo) {
     `Accantonati ${euro(totale)} nei fondi del piano.`);
 }
 // Storico come nello schema: per ogni mese la scelta fatta e il saldo dei fondi a fine mese.
-const SCELTE = { accantonato: 'Spese + accantonamento', 'solo-spese': 'Solo spese fisse', nessuno: 'Nessun accantonamento', 'da-fare': 'Da scegliere' };
+const SCELTE = { 'in-parte': 'Accantonamento in parte (alcuni rimandati)', accantonato: 'Spese + accantonamento', 'solo-spese': 'Solo spese fisse', nessuno: 'Nessun accantonamento', 'da-fare': 'Da scegliere' };
 function tabellaStorico(oggi) {
   const righe = storicoPiano(dati, oggi);
   if (righe.length < 2 && !righe.some(r => r.versatoCents || r.scelta === 'solo-spese')) return '';
@@ -1064,7 +1145,8 @@ function salvaImpegno() {
 function accantonaPiano(soloId = null) {
   const oggi = todayIso(), prefisso = nuovoId();
   const prima = pianoAccantonamenti(dati, oggi);
-  const totale = prima.impegni.filter(v => soloId === null || v.ricorrenza.id === soloId).reduce((t, v) => t + v.daVersareCents, 0);
+  const totale = soloId === null ? prima.daVersareCents : soloId === ID_IMPREVISTI ? prima.imprevisti?.daVersareCents ?? 0
+    : prima.impegni.filter(v => v.ricorrenza.id === soloId).reduce((t, v) => t + v.daVersareCents, 0);
   commitAnnullabile(d => accantonaQuote(d, oggi, prefisso, soloId), d => ({ ...d, movimenti: d.movimenti.filter(m => !m.id.startsWith(`${prefisso}:`)) }),
     `Accantonati ${euro(totale)} nei fondi del piano.`);
 }
@@ -1305,6 +1387,16 @@ function handleClick(event) {
     case 'fondi-sul-conto': if (['si', 'no'].includes(button.dataset.valore)) impostaSceltaFondi(button.dataset.valore === 'si'); break;
     case 'chiudi-nel-saldo': confermaGiaNelSaldo(); break;
     case 'usa-importo': usaImporto(); break;
+    case 'rimanda': rimanda(); break;
+    case 'pianifica-suggerita': case 'ignora-suggerita': if (chiave) pianificaSuggerita(chiave, action === 'ignora-suggerita'); break;
+    case 'annulla-rimando': rimanda(true); break;
+    case 'apri-imprevisti': formImprevisti = true; render(); document.querySelector('#imp-obiettivo')?.focus(); break;
+    case 'annulla-imprevisti': formImprevisti = false; render(); break;
+    case 'togli-imprevisti': {
+      const prima = dati.imprevisti;
+      if (prima) commitAnnullabile(d => togliImprevisti(d, todayIso()), d => ({ ...d, imprevisti: prima }), `Il fondo imprevisti non riceve più quote: i ${euro(fondoDiNome(prima.fondo))} restano nel fondo.`);
+      break;
+    }
     case 'importo-scadenza': case 'importo-serie': if (button.dataset.chiave) importoScadenza(id, button.dataset.chiave, button.dataset.action === 'importo-serie'); break;
     case 'quote-costanti': if (['si', 'no'].includes(button.dataset.valore)) commit(d => impostaQuoteCostanti(d, button.dataset.valore === 'si', todayIso()), { messaggio: button.dataset.valore === 'si' ? 'Cifra costante: una sola quota al mese per tutti gli impegni.' : 'Quote per scadenza.' }); break;
     case 'accantona':
@@ -1385,6 +1477,7 @@ function handleSubmit(event) {
   else if (event.target.id === 'form-conto') salvaConto();
   else if (event.target.id === 'form-banca') salvaBanca();
   else if (event.target.id === 'form-impegno') salvaImpegno();
+  else if (event.target.id === 'form-imprevisti') salvaImprevisti();
   else if (event.target.id === 'form-profilo') salvaProfilo();
 }
 function handleInput(event) {

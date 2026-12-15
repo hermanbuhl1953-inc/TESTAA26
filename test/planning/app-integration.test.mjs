@@ -426,6 +426,91 @@ test('importo solo per una scadenza: dalla modifica della serie, annullabile e r
   assert.equal(h.api.dati.ricorrenze[0].importi, undefined, 'Annulla del prompt: nessuna modifica');
 });
 
+test('promemoria stipendio nella Home: prima e dopo l’incasso', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-11-15', sogliaCents: 0 }, OGGI);
+  d = modello.aggiungiRicorrenza(d, { id: 'st', tipo: 'entrata', titolo: 'Pensione', importoCents: 150000, categoria: 'Stipendio', inizio: '2026-10-27', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  d = modello.aggiungiImpegno(d, { id: 'b', titolo: 'Bollo', importoCents: 30000, categoria: 'Altro', inizio: '2027-01-05', ogniMesi: 12 }, OGGI);
+  const h = harness({ [KEY]: v5(d) });
+  assert.match(h.testo(), /Da accantonare questo mese/);
+  assert.match(h.testo(), /Incasso «Pensione» previsto il 27 nov: accantona dopo l’incasso/);
+  h.click('pagata', { id: 'st', chiave: '2026-11-27' });
+  assert.match(h.testo(), /Incasso «Pensione» arrivato: da accantonare/);
+  assert.doesNotMatch(h.testo(), /accantona dopo l’incasso/);
+});
+
+test('fondo imprevisti: attivazione con obiettivo suggerito, accantona, Home, non alimentare più e annulla', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 500000, data: '2026-11-15', sogliaCents: 0 }, OGGI);
+  d = modello.aggiungiRicorrenza(d, { id: 'aff', tipo: 'spesa', titolo: 'Affitto', importoCents: 80000, categoria: 'Casa', inizio: '2026-12-05', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  const h = harness({ [KEY]: v5(d) });
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Fondo imprevisti Una riserva per le spese che non puoi prevedere/);
+  assert.match(h.testo(), /Suggerito: 3 mesi di spese \(800,00 € al mese tra fisse e di tutti i giorni\) = 2400,00 €/);
+  h.click('apri-imprevisti');
+  assert.match(h.html(), /id="imp-obiettivo"[^>]*value="2400,00"/);
+  h.node('#imp-obiettivo').value = '2400'; h.node('#imp-mensile').value = '3000'; h.invia('form-imprevisti');
+  assert.match(h.node('#errore-imprevisti').textContent, /non può superare/);
+  h.node('#imp-mensile').value = '200'; h.invia('form-imprevisti');
+  assert.deepEqual(h.api.dati.imprevisti, { fondo: 'Fondo emergenze', obiettivoCents: 240000, mensileCents: 20000 });
+  assert.match(h.testo(), /200,00 € al mese fino all’obiettivo · Questo mese 200,00 €/);
+  assert.match(h.testo(), /Fondo imprevisti verso l’obiettivo di 2400,00 € 200,00 €/);
+  h.click('accantona-impegno', { id: 'imprevisti' });
+  assert.match(testoPiano(h.toast()), /Accantonati 200,00 € nei fondi del piano/);
+  assert.equal(modello.fondi(h.api.dati.movimenti).find(f => f.nome === 'Fondo emergenze').cents, 20000);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Fondo imprevisti 200,00 € su 2400,00 € \(8%\)/);
+  h.click('vista', { vista: 'acqua' });
+  h.click('togli-imprevisti');
+  assert.equal(h.api.dati.imprevisti, undefined);
+  assert.match(testoPiano(h.toast()), /i 200,00 € restano nel fondo/);
+  h.click('annulla');
+  assert.equal(h.api.dati.imprevisti.mensileCents, 20000);
+});
+
+test('mese stretto: proposta di cosa rimandare, rimanda, ho cambiato idea, annulla', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-11-15', sogliaCents: 0 }, OGGI);
+  d = modello.aggiungiRicorrenza(d, { id: 'st', tipo: 'entrata', titolo: 'Stipendio', importoCents: 100000, categoria: 'Stipendio', inizio: '2026-11-27', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  d = modello.aggiungiRicorrenza(d, { id: 'aff', tipo: 'spesa', titolo: 'Affitto', importoCents: 85000, categoria: 'Casa', inizio: '2026-11-28', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  d = modello.aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Altro', inizio: '2026-12-20', ogniMesi: 12 }, OGGI);
+  d = modello.aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Altro', inizio: '2027-10-10', ogniMesi: 12 }, OGGI);
+  const h = harness({ [KEY]: v5(d) });
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Per farcela questo mese Puoi rimandare a dopo: Assicurazione dal mese prossimo 54,55 € invece di 50,00 € 50,00 €/);
+  assert.match(h.testo(), /Questo mese versi 50,00 € in meno e il mese diventa fattibile/);
+  h.click('rimanda');
+  assert.deepEqual(h.api.dati.rimandati, { '2026-11': ['ass'] });
+  assert.match(h.testo(), /Rimandati questo mese: Assicurazione/);
+  assert.match(h.testo(), /Assicurazione 600,00 € .* Rimandato questo mese/);
+  assert.doesNotMatch(h.testo(), /Per farcela questo mese/);
+  h.click('annulla');
+  assert.equal(h.api.dati.rimandati, undefined);
+  h.click('rimanda');
+  h.click('annulla-rimando');
+  assert.equal(h.api.dati.rimandati, undefined);
+  assert.match(h.testo(), /Per farcela questo mese/);
+});
+
+test('spese ricorrenti dai movimenti: proposte in Acqua alla gola, metti nel piano o non si ripete', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 300000, data: '2026-11-15', sogliaCents: 0 }, OGGI);
+  for (const [id, data, importoCents, nota] of [['c1', '2025-10-03', 45000, 'Caldaia'], ['c2', '2026-10-10', 48000, 'Caldaia'], ['g1', '2026-03-05', 20000, 'Dentista'], ['g2', '2026-09-08', 21000, 'Dentista']]) {
+    d = modello.aggiungiMovimento(d, { id, tipo: 'spesa', importoCents, categoria: nota === 'Caldaia' ? 'Casa' : 'Salute', data, nota }, OGGI);
+  }
+  const h = harness({ [KEY]: v5(d) });
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Da preparare .* Dentista Dai tuoi movimenti: ogni 6 mesi, l’ultima il 8 set · prossima verso il 8 mar 2027 210,00 € Metti nel piano Non si ripete/);
+  assert.match(h.testo(), /Caldaia Dai tuoi movimenti: ogni anno, l’ultima il 10 ott · prossima verso il 10 ott 2027 480,00 €/);
+  h.click('pianifica-suggerita', { chiave: 'Casa|caldaia' });
+  const r = h.api.dati.ricorrenze[0];
+  assert.deepEqual([r.titolo, r.importoCents, r.inizio, r.ogniMesi, r.categoria, Boolean(r.fondo)], ['Caldaia', 48000, '2027-10-10', 12, 'Casa', true]);
+  assert.doesNotMatch(h.testo(), /Caldaia Dai tuoi movimenti/);
+  h.click('annulla');
+  assert.equal(h.api.dati.ricorrenze.length, 0);
+  h.click('ignora-suggerita', { chiave: 'Salute|dentista' });
+  assert.deepEqual(h.api.dati.ignorati, ['Salute|dentista']);
+  assert.doesNotMatch(h.testo(), /Dentista Dai tuoi movimenti/);
+  h.click('annulla');
+  assert.equal(h.api.dati.ignorati, undefined);
+});
+
 test('accantonare: dalla Home al fondo, saldo disponibile ridotto e prelievo oltre il fondo rifiutato', () => {
   const h = harness();
   h.saldo('1000', '200');
@@ -537,7 +622,7 @@ test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fat
   assert.deepEqual([...h.api.dati.soloSpese], ['2026-11']);
   assert.match(h.testo(), /Totale da versare: 800,00 €/);
   assert.match(h.testo(), /Questo mese: solo spese fisse \(800,00 €\). Nei fondi restano 0,00 €/);
-  assert.match(h.testo(), /Rimandato: questo mese solo spese fisse/);
+  assert.match(h.testo(), /Rimandato questo mese/);
   h.click('vista', { vista: 'home' });
   assert.match(h.testo(), /Questo mese: solo spese fisse/);
   assert.doesNotMatch(h.testo(), /Da accantonare questo mese/);
