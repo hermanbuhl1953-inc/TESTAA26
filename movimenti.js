@@ -58,9 +58,29 @@ export function serieDi(r) {
   return s;
 }
 // Date delle occorrenze comprese tra da e a (inclusi).
+// Il motore genera sempre dalla prima scadenza: per non ripetere il lavoro a ogni calcolo, le date di una
+// ricorrenza restano in cache. La chiave sono i soli campi che decidono le date (non l'oggetto), così una
+// ricorrenza modificata non può mai leggere date vecchie.
+const cacheDate = new Map();
+const LIMITE_CACHE_DATE = 1000;
+function firmaDate(r) { return JSON.stringify([r.inizio, r.ogniMesi, r.fine, r.regolaMensile ?? null, r.mesiEsclusi ?? null]); }
+function primoIndice(elenco, da) {
+  let basso = 0, alto = elenco.length;
+  while (basso < alto) { const medio = (basso + alto) >> 1; if (elenco[medio] < da) basso = medio + 1; else alto = medio; }
+  return basso;
+}
 export function dateRicorrenza(r, da, a) {
   if (a < da || a < r.inizio) return [];
-  return occurrences([serieDi(r)], a, da).map(o => o.key).filter(k => k >= da && k <= a);
+  const firma = firmaDate(r);
+  let voce = cacheDate.get(firma);
+  if (!voce || voce.fino < a) {
+    voce = { fino: a, date: occurrences([serieDi(r)], a).map(o => o.key) };
+    if (cacheDate.size >= LIMITE_CACHE_DATE) cacheDate.clear();
+    cacheDate.set(firma, voce);
+  }
+  const risultato = [];
+  for (let i = primoIndice(voce.date, da); i < voce.date.length && voce.date[i] <= a; i += 1) risultato.push(voce.date[i]);
+  return risultato;
 }
 // Importo di una scadenza: quello scritto per la singola scadenza, altrimenti l'importo della serie.
 // Con un aumento annuo l'importo vale alla scadenza aumentoDal e cresce di aumentoAnnuo% per ogni anno intero
@@ -330,6 +350,17 @@ export function migraDati(grezzo, oggi) {
   }
   validaDati(d, oggi);
   return d;
+}
+// Data più recente scritta in dati v5 non ancora validati (movimenti, saldo, controllo con la banca, mesi
+// scelti). Dati salvati non hanno date future: se questa supera il calendario del dispositivo, l'orologio
+// è indietro (fuso orario, data cambiata a mano). null se non c'è o se i dati non sono v5.
+export function ultimaDataNeiDati(grezzo) {
+  if (!oggetto(grezzo) || grezzo.schemaVersion !== SCHEMA_MOVIMENTI) return null;
+  const date = [grezzo.conto?.data, grezzo.conto?.verificato];
+  for (const m of Array.isArray(grezzo.movimenti) ? grezzo.movimenti : []) date.push(m?.data);
+  const mesi = [...(Array.isArray(grezzo.soloSpese) ? grezzo.soloSpese : []), ...(oggetto(grezzo.rimandati) ? Object.keys(grezzo.rimandati) : [])];
+  for (const mese of mesi) if (typeof mese === 'string') date.push(`${mese}-01`);
+  return date.filter(validDate).sort().at(-1) ?? null;
 }
 export function riepilogoArchivio(archivio) {
   if (!archivio) return null;

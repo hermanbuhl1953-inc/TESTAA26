@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { migrate } from '../../planning.js';
+import { migrate, occurrences } from '../../planning.js';
 import { datiEsempio } from '../../esempio.js';
 import {
   SCHEMA_MOVIMENTI, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento,
@@ -13,7 +13,7 @@ import {
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
   aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, impostaImportoScadenza, prossimeScadenze, calendarioQuote, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, simulaImprevisti, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, chiaveSuggerimento,
-  impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, CAMPI_FACOLTATIVI, ripristinaEliminato,
+  impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, CAMPI_FACOLTATIVI, ripristinaEliminato, serieDi, ultimaDataNeiDati,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -1109,4 +1109,37 @@ test('annullare l’eliminazione rimette pagamento, prelievo dal fondo e inclusi
   const conCaffe = ripristinaEliminato(senza, c, 'caffe', oggi);
   assert.deepEqual(conCaffe.conto.inclusi, ['caffe']);
   assert.equal(saldoAttuale(conCaffe), 5000);
+});
+
+// Le date delle ricorrenze sono in cache: devono restare identiche al motore, in qualsiasi ordine di richiesta
+// e anche dopo una modifica della stessa ricorrenza (la cache dipende dai campi, non dall'oggetto).
+test('date delle ricorrenze in cache: uguali al motore, anche dopo una modifica', () => {
+  const motore = (r, da, a) => a < da || a < r.inizio ? [] : occurrences([serieDi(r)], a, da).map(o => o.key).filter(k => k >= da && k <= a);
+  const serie = [
+    ric({ id: 'm', inizio: '2024-01-31', ogniMesi: 1 }),
+    ric({ id: 'a', inizio: '2023-02-28', ogniMesi: 12, fine: '2031-02-28' }),
+    ric({ id: 'u', inizio: '2027-05-10', ogniMesi: 0 }),
+    ric({ id: 'g', inizio: '2024-03-01', ogniMesi: 1, regolaMensile: { kind: 'weekday', ordinal: -1, weekday: 5 }, mesiEsclusi: [8] }),
+    ric({ id: 'b', inizio: '2025-01-15', ogniMesi: 2, regolaMensile: { kind: 'day', day: 31 } }),
+  ];
+  const intervalli = [['2026-11-18', '2026-12-31'], ['2024-01-01', '2030-12-31'], ['2026-01-01', '2026-01-31'], ['2027-05-10', '2027-05-10'], ['2026-12-01', '2026-11-30'], ['2020-01-01', '2024-02-29']];
+  for (const r of serie) for (const [da, a] of intervalli) assert.deepEqual(dateRicorrenza(r, da, a), motore(r, da, a), `${r.id} ${da}…${a}`);
+  const r = ric({ id: 'x', inizio: '2026-01-10', ogniMesi: 1 });
+  assert.equal(dateRicorrenza(r, '2026-01-01', '2026-12-31').length, 12);
+  r.fine = '2026-03-10';
+  assert.deepEqual(dateRicorrenza(r, '2026-01-01', '2026-12-31'), ['2026-01-10', '2026-02-10', '2026-03-10'], 'stesso oggetto modificato: niente date vecchie');
+  const copia = dateRicorrenza(r, '2026-01-01', '2026-12-31');
+  copia.push('2099-01-01');
+  assert.equal(dateRicorrenza(r, '2026-01-01', '2026-12-31').length, 3, 'il risultato è una copia');
+});
+
+test('ultima data nei dati: movimenti, saldo, controllo banca e mesi scelti; null se non v5', () => {
+  let d = impostaConto(datiVuoti(), { saldoCents: 1000, data: '2026-11-10', sogliaCents: 0 }, oggi);
+  assert.equal(ultimaDataNeiDati(d), '2026-11-10');
+  d = aggiungiMovimento(d, mov({ id: 'x', data: oggi }), oggi);
+  assert.equal(ultimaDataNeiDati(d), oggi);
+  assert.equal(ultimaDataNeiDati({ ...d, rimandati: { '2026-12': ['a'] } }), '2026-12-01');
+  assert.equal(ultimaDataNeiDati({ schemaVersion: 4, movimenti: [mov({ data: '2030-01-01' })] }), null);
+  assert.equal(ultimaDataNeiDati({ schemaVersion: 5, movimenti: 'x', conto: { data: '<b>' } }), null);
+  assert.equal(ultimaDataNeiDati(null), null);
 });

@@ -1,5 +1,5 @@
 // Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, app-source.js, index.template.html e styles.css.
-const SHELL_ID = "74c70364290e9af07890";
+const SHELL_ID = "dc751d1145fce226b2aa";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
@@ -500,9 +500,29 @@ function serieDi(r) {
   return s;
 }
 // Date delle occorrenze comprese tra da e a (inclusi).
+// Il motore genera sempre dalla prima scadenza: per non ripetere il lavoro a ogni calcolo, le date di una
+// ricorrenza restano in cache. La chiave sono i soli campi che decidono le date (non l'oggetto), così una
+// ricorrenza modificata non può mai leggere date vecchie.
+const cacheDate = new Map();
+const LIMITE_CACHE_DATE = 1000;
+function firmaDate(r) { return JSON.stringify([r.inizio, r.ogniMesi, r.fine, r.regolaMensile ?? null, r.mesiEsclusi ?? null]); }
+function primoIndice(elenco, da) {
+  let basso = 0, alto = elenco.length;
+  while (basso < alto) { const medio = (basso + alto) >> 1; if (elenco[medio] < da) basso = medio + 1; else alto = medio; }
+  return basso;
+}
 function dateRicorrenza(r, da, a) {
   if (a < da || a < r.inizio) return [];
-  return occurrences([serieDi(r)], a, da).map(o => o.key).filter(k => k >= da && k <= a);
+  const firma = firmaDate(r);
+  let voce = cacheDate.get(firma);
+  if (!voce || voce.fino < a) {
+    voce = { fino: a, date: occurrences([serieDi(r)], a).map(o => o.key) };
+    if (cacheDate.size >= LIMITE_CACHE_DATE) cacheDate.clear();
+    cacheDate.set(firma, voce);
+  }
+  const risultato = [];
+  for (let i = primoIndice(voce.date, da); i < voce.date.length && voce.date[i] <= a; i += 1) risultato.push(voce.date[i]);
+  return risultato;
 }
 // Importo di una scadenza: quello scritto per la singola scadenza, altrimenti l'importo della serie.
 // Con un aumento annuo l'importo vale alla scadenza aumentoDal e cresce di aumentoAnnuo% per ogni anno intero
@@ -772,6 +792,17 @@ function migraDati(grezzo, oggi) {
   }
   validaDati(d, oggi);
   return d;
+}
+// Data più recente scritta in dati v5 non ancora validati (movimenti, saldo, controllo con la banca, mesi
+// scelti). Dati salvati non hanno date future: se questa supera il calendario del dispositivo, l'orologio
+// è indietro (fuso orario, data cambiata a mano). null se non c'è o se i dati non sono v5.
+function ultimaDataNeiDati(grezzo) {
+  if (!oggetto(grezzo) || grezzo.schemaVersion !== SCHEMA_MOVIMENTI) return null;
+  const date = [grezzo.conto?.data, grezzo.conto?.verificato];
+  for (const m of Array.isArray(grezzo.movimenti) ? grezzo.movimenti : []) date.push(m?.data);
+  const mesi = [...(Array.isArray(grezzo.soloSpese) ? grezzo.soloSpese : []), ...(oggetto(grezzo.rimandati) ? Object.keys(grezzo.rimandati) : [])];
+  for (const mese of mesi) if (typeof mese === 'string') date.push(`${mese}-01`);
+  return date.filter(validDate).sort().at(-1) ?? null;
 }
 function riepilogoArchivio(archivio) {
   if (!archivio) return null;
@@ -2064,6 +2095,8 @@ const ICONE = {
 const icona = id => `<svg class="icona" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONE[id]}</svg>`;
 const LIMITE_BACKUP = 5 * 1024 * 1024;
 
+// Oggi minimo ricavato dai dati quando l'orologio del dispositivo è indietro (vedi allineaOrologio).
+let oggiMinimo = null;
 let dati = datiVuoti();
 let vista = 'home';
 let periodo = 3;
@@ -2117,9 +2150,25 @@ updateNotice.setAttribute('role', 'status');
 updateNotice.hidden = true;
 document.body.append(storageNotice, updateNotice, toastElement);
 
-function todayIso() {
+function dataOrologio() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+// Orologio indietro (viaggio verso ovest, data corretta a mano): i dati possono avere date di «domani».
+// Entro TOLLERANZA_OROLOGIO giorni l'app usa come oggi la data più recente dei dati, finché il calendario
+// non la raggiunge; oltre, non indovina e chiede di controllare data e ora del dispositivo.
+const TOLLERANZA_OROLOGIO = 2;
+function todayIso() {
+  const orologio = dataOrologio();
+  return oggiMinimo !== null && oggiMinimo > orologio ? oggiMinimo : orologio;
+}
+// Restituisce true se i dati sono utilizzabili con l'orologio attuale (eventualmente alzando «oggi»).
+function allineaOrologio(grezzo) {
+  const ultima = ultimaDataNeiDati(grezzo), orologio = dataOrologio();
+  if (ultima === null || ultima <= todayIso()) return true;
+  if (giorniTra(orologio, ultima) > TOLLERANZA_OROLOGIO) return false;
+  oggiMinimo = ultima;
+  return true;
 }
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
@@ -2229,6 +2278,8 @@ function commitAnnullabile(cambia, annulla, messaggio, dopo = () => {}) {
 function loadSavedState() {
   const { grezzo, chiave } = archivio.carica();
   if (grezzo === null) return;
+  if (!allineaOrologio(grezzo)) throw new ErroreOrologio(ultimaDataNeiDati(grezzo));
+  if (oggiMinimo !== null) avvisoOrologio = true;
   if (chiave === CHIAVE_ARCHIVIO) { dati = migraDati(grezzo, todayIso()); return; }
   // Dati di una versione precedente: conversione salvata nella chiave nuova, la vecchia resta intatta.
   const convertiti = migraDati(grezzo, todayIso());
@@ -2278,6 +2329,7 @@ async function restoreBackup(file) {
     const parsed = JSON.parse(text);
     if (parsed?.conflictDraft === true) throw new Error('è una copia di conflitto: confrontala a mano, non può sostituire i dati.');
     if (parsed?.app !== 'Scadenzario') throw new Error('non è un backup Scadenzario.');
+    if (!allineaOrologio(parsed)) throw new Error(`contiene date fino al ${dataBreve(ultimaDataNeiDati(parsed))}, ma questo dispositivo segna il ${dataBreve(dataOrologio())}. Controlla data e ora del dispositivo e riprova.`);
     const nuovi = migraDati(parsed, todayIso());
     if (!window.confirm(`Il backup contiene ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze. Sostituire tutti i dati di questo browser?`)) return;
     await commit(() => nuovi, {
@@ -3409,9 +3461,31 @@ function render() {
   if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();
   focusImporto = false;
 }
-function renderFatalError(error) {
-  app.innerHTML = `<main class="contenuto"><section class="card"><h1>Non riesco ad aprire i dati</h1><p>${escapeHtml(error.message)}.</p><p>I dati salvati non sono stati modificati.</p><button class="button primario" type="button" data-action="scegli-backup">Ripristina da backup</button></section></main>`;
+class ErroreOrologio extends Error {
+  constructor(ultima) { super('Orologio del dispositivo indietro'); this.ultima = ultima; }
 }
+let avvisoOrologio = false;
+function renderFatalError(error) {
+  const orologio = error instanceof ErroreOrologio;
+  const spiegazione = orologio
+    ? `<p>Questo dispositivo segna il <strong>${escapeHtml(dataBreve(dataOrologio()))}</strong>, ma i dati salvati arrivano al <strong>${escapeHtml(dataBreve(error.ultima))}</strong>: la data del dispositivo sembra indietro.</p><p>Controlla data, ora e fuso orario nelle impostazioni del dispositivo, poi riapri l’app.</p>`
+    : `<p>${escapeHtml(error.message)}.</p>`;
+  app.innerHTML = `<main class="contenuto"><section class="card"><h1>Non riesco ad aprire i dati</h1>${spiegazione}<p>I dati salvati non sono stati modificati.</p>
+    <div class="azioni"><button class="button primario" type="button" data-action="esporta-grezzi">Esporta i dati salvati</button>${orologio ? '' : '<button class="button" type="button" data-action="scegli-backup">Ripristina da backup</button>'}</div>
+    <p class="nota-piccola">«Esporta i dati salvati» scarica una copia di quello che c’è in questo browser, così com’è${orologio ? '' : '. «Ripristina da backup» sostituisce questi dati: usalo solo con un backup più recente'}.</p></section></main>`;
+}
+// Copia dei dati salvati così come sono, anche se non si riescono ad aprire: nulla viene modificato.
+function esportaGrezzi() {
+  let testo = null;
+  try { testo = localStorage.getItem(CHIAVE_ARCHIVIO); } catch { /* storage non leggibile */ }
+  if (testo === null) { showToast('Nessun dato salvato in questo browser.', true); return; }
+  let contenuto;
+  try { const grezzo = JSON.parse(testo); contenuto = oggettoSemplice(grezzo) ? { app: 'Scadenzario', esportatoIl: new Date().toISOString(), ...grezzo } : { app: 'Scadenzario', testoOriginale: testo }; }
+  catch { contenuto = { app: 'Scadenzario', testoOriginale: testo }; }
+  scarica(`scadenzario-dati-salvati-${dataOrologio()}.json`, contenuto);
+  showToast('Copia dei dati salvati esportata.');
+}
+const oggettoSemplice = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 function vai(destinazione) {
   vista = destinazione;
   focusImporto = destinazione === 'registra';
@@ -3567,6 +3641,7 @@ function handleClick(event) {
       if (deferredInstallPrompt) { deferredInstallPrompt.prompt(); deferredInstallPrompt = null; render(); }
       break;
     case 'esporta-conflitto': exportConflictDraft(); break;
+    case 'esporta-grezzi': esportaGrezzi(); break;
     case 'ricarica':
       if (window.confirm('Ricaricare i dati più recenti? I campi non salvati andranno persi.')) window.location.reload();
       break;
@@ -3657,6 +3732,7 @@ try {
   vistaIniziale();
   loadSavedState();
   render();
+  if (avvisoOrologio) showToast(`La data di questo dispositivo è indietro rispetto ai dati: l’app usa il ${dataBreve(todayIso())} finché il calendario non lo raggiunge.`);
 } catch (error) {
   renderFatalError(error);
 }

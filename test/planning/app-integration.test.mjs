@@ -837,6 +837,35 @@ test('conversione dalla chiave v4 e dalla legacy v1', () => {
   assert.deepEqual(h1.api.dati.profilo, { nome: 'Bea' });
 });
 
+test('orologio indietro: entro 2 giorni l’app si apre usando la data dei dati, oltre spiega e permette di esportare', async () => {
+  // Movimento registrato «domani» (es. prima di un viaggio verso ovest): il dispositivo segna ancora il 18.
+  const domani = '2026-11-19';
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: domani, sogliaCents: 0 }, domani);
+  d = modello.aggiungiMovimento(d, { id: 'caffe', tipo: 'spesa', importoCents: 150, categoria: 'Svago', data: domani }, domani);
+  const h = harness({ [KEY]: v5(d) });
+  assert.match(h.testo(), /Saldo disponibile 998,50 € Dal saldo del 19 nov/);
+  assert.match(h.toast(), /data di questo dispositivo è indietro .* usa il 19 nov/);
+  h.click('vista', { vista: 'registra' });
+  h.registra('2', { data: domani, nota: 'Giornale' });
+  assert.equal(h.api.dati.movimenti.length, 2, 'si salva con la data dei dati');
+  // Cinque giorni avanti: non si indovina. Nessuna scrittura, spiegazione, copia esportabile.
+  const avanti = '2026-11-23';
+  const lontano = v5(modello.impostaConto(modello.datiVuoti(), { saldoCents: 5000, data: avanti, sogliaCents: 0 }, avanti));
+  const h2 = harness({ [KEY]: lontano });
+  assert.match(h2.testo(), /Non riesco ad aprire i dati Questo dispositivo segna il 18 nov , ma i dati salvati arrivano al 23 nov : la data del dispositivo sembra indietro/);
+  assert.doesNotMatch(h2.html(), /data-action="scegli-backup"/, 'con l’orologio indietro non si propone di sovrascrivere i dati');
+  h2.click('esporta-grezzi');
+  const copia = JSON.parse(await h2.blob().text());
+  assert.equal(copia.app, 'Scadenzario'); assert.equal(copia.conto.data, avanti);
+  assert.equal(h2.storage.get(KEY), lontano, 'nessuna scrittura');
+  // Backup con date oltre la tolleranza: rifiutato con spiegazione, dati intatti.
+  const h3 = harness();
+  h3.saldo('10');
+  await h3.api.restoreBackup(file({ app: 'Scadenzario', ...JSON.parse(lontano) }));
+  assert.match(h3.toast(), /Backup non importato: contiene date fino al 23 nov, ma questo dispositivo segna il 18 nov/);
+  assert.equal(modello.saldoAttuale(h3.api.dati), 1000);
+});
+
 test('archivio locale corrotto o malevolo: errore leggibile, nessuna scrittura, escaping del messaggio', () => {
   for (const raw of ['{', JSON.stringify({ schemaVersion: 5, storageRevision: 1, movimenti: '<img src=x onerror=alert(1)>' }), JSON.stringify({ schemaVersion: 5 })]) {
     const h = harness({ [KEY]: raw });
