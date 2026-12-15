@@ -498,7 +498,8 @@ test('mese stretto: proposta di cosa rimandare, rimanda, ho cambiato idea, annul
   d = modello.aggiungiRicorrenza(d, { id: 'aff', tipo: 'spesa', titolo: 'Affitto', importoCents: 85000, categoria: 'Casa', inizio: '2026-11-28', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
   d = modello.aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Altro', inizio: '2026-12-20', ogniMesi: 12 }, OGGI);
   d = modello.aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Altro', inizio: '2027-10-10', ogniMesi: 12 }, OGGI);
-  const h = harness({ [KEY]: v5(d) });
+  // Quote per scadenza (il primo impegno attiva la cifra costante): ora la scelta resta anche alla riapertura.
+  const h = harness({ [KEY]: v5({ ...d, quoteCostanti: false }) });
   h.click('vista', { vista: 'acqua' });
   assert.match(h.testo(), /Per farcela questo mese Puoi rimandare a dopo: Assicurazione dal mese prossimo 54,55 € invece di 50,00 € 50,00 €/);
   assert.match(h.testo(), /Questo mese versi 50,00 € in meno e il mese diventa fattibile/);
@@ -704,13 +705,39 @@ test('Home mobile: prima «quanto accantonare», spese certe con copertura; crea
   h.click('vista', { vista: 'home' });
 });
 
+test('riapertura e salvataggio conservano piano, fondo imprevisti, rimandi e suggerimenti ignorati', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-11-15', sogliaCents: 0 }, OGGI);
+  d = modello.aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2027-03-10', ogniMesi: 12 }, OGGI);
+  d = modello.impostaImprevisti(d, { obiettivoCents: 300000, mensileCents: 10000 }, OGGI);
+  d = { ...d, quoteCostanti: true, rimandati: { '2026-11': ['bollo'] }, ignorati: ['Casa|caldaia'] };
+  const h = harness({ [KEY]: v5(d) });
+  for (const campo of ['quoteCostanti', 'imprevisti', 'rimandati', 'ignorati']) assert.deepEqual(h.api.dati[campo], d[campo], campo);
+  h.click('vista', { vista: 'registra' });
+  h.registra('5', { nota: 'Caffè' });
+  const salvato = JSON.parse(h.storage.get(KEY));
+  for (const campo of ['quoteCostanti', 'imprevisti', 'rimandati', 'ignorati']) assert.deepEqual(salvato[campo], d[campo], `${campo} dopo un salvataggio`);
+});
+
+test('elimina un pagamento del piano e annulla: saldo e fondo tornano come prima', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-11-01', sogliaCents: 0 }, OGGI);
+  d = modello.aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2026-11-10', ogniMesi: 12, giaAccantonatoCents: 30000, idAccantonato: 'acc' }, OGGI);
+  d = modello.pagaScadenza(d, 'bollo', '2026-11-10', OGGI, 'pag');
+  const h = harness({ [KEY]: v5(d) });
+  const prima = { saldo: modello.saldoAttuale(h.api.dati), fondo: modello.fondoDi(h.api.dati, 'bollo') };
+  h.click('elimina', { id: 'pag' });
+  assert.equal(modello.fondoDi(h.api.dati, 'bollo'), 30000, 'eliminato il pagamento, il prelievo torna nel fondo');
+  h.click('annulla');
+  assert.deepEqual({ saldo: modello.saldoAttuale(h.api.dati), fondo: modello.fondoDi(h.api.dati, 'bollo') }, prima);
+  assert.deepEqual(h.api.dati.movimenti.map(m => m.id).sort(), d.movimenti.map(m => m.id).sort());
+});
+
 test('ritardo e avanzi in vista: ritardo dopo un mese saltato, avanzo rimesso nel saldo con annulla', () => {
   // Impegno nel piano da ottobre (dati salvati), a novembre nulla nel fondo: in ritardo.
   let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-10-01', sogliaCents: 0 }, '2026-10-01');
   d = modello.aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Trasporti', inizio: '2027-03-15', ogniMesi: 12 }, '2026-10-01');
   d = modello.aggiungiImpegno(d, { id: 'tari', titolo: 'TARI', importoCents: 10000, categoria: 'Casa', inizio: '2026-11-10', ogniMesi: 0, giaAccantonatoCents: 15000, idAccantonato: 'g' }, '2026-10-01');
   d = modello.pagaScadenza(d, 'tari', '2026-11-10', OGGI, 'p');
-  const h = harness({ [KEY]: v5(d) });
+  const h = harness({ [KEY]: v5({ ...d, quoteCostanti: false }) });
   // Ott–mar = 6 quote da 100: a novembre attesi 100, nel fondo 0.
   assert.match(h.testo(), /In ritardo di 100,00 € rispetto a quote costanti/);
   assert.match(h.testo(), /Assicurazione .* ! In ritardo di 100,00 € · coperta al 0%/);

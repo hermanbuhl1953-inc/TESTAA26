@@ -1,5 +1,5 @@
 // Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, app-source.js, index.template.html e styles.css.
-const SHELL_ID = "ea5d1acf10f9193ddc89";
+const SHELL_ID = "74c70364290e9af07890";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
@@ -462,6 +462,10 @@ const CATEGORIE_PREDEFINITE = Object.freeze({
 const LIMITE_CENTS = 1000000000000;
 const MAX_ELEMENTI = 100000;
 const MAX_CATEGORIE = 50;
+// Campi dei dati v5 oltre a quelli sempre presenti. Unica fonte per validaDati e migraDati: un campo
+// aggiunto qui viene sia accettato sia conservato alla riapertura e al ripristino di un backup.
+const CAMPI_FACOLTATIVI = Object.freeze(['soloSpese', 'esempio', 'quoteCostanti', 'imprevisti', 'rimandati', 'ignorati']);
+const CAMPI_DATI = Object.freeze(['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', ...CAMPI_FACOLTATIVI]);
 // Categorie del vecchio Scadenzario (chiavi v1–v3) verso le etichette nuove.
 const CATEGORIE_V3 = {
   auto: 'Trasporti', casa: 'Casa', fisco: 'Fisco', documenti: 'Documenti', salute: 'Salute', famiglia: 'Famiglia',
@@ -571,7 +575,7 @@ function validaConto(c, oggi) {
 }
 function validaDati(d, oggi) {
   verifica(oggetto(d) && d.schemaVersion === SCHEMA_MOVIMENTI, 'Versione dati non supportata.');
-  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese', 'esempio', 'quoteCostanti', 'imprevisti', 'rimandati', 'ignorati'].includes(k)), 'Campo dati non supportato.');
+  verifica(Object.keys(d).every(k => CAMPI_DATI.includes(k)), 'Campo dati non supportato.');
   // Facoltativo: suggerimenti di spese ricorrenti scartati dall'utente («Non si ripete»).
   verifica(d.ignorati === undefined || Array.isArray(d.ignorati) && d.ignorati.length > 0 && d.ignorati.length <= MAX_ELEMENTI
     && d.ignorati.every(k => testo(k, 300)) && new Set(d.ignorati).size === d.ignorati.length, 'Elenco dei suggerimenti ignorati non valido.');
@@ -744,7 +748,8 @@ function migraDati(grezzo, oggi) {
   let d;
   if (grezzo.schemaVersion === SCHEMA_MOVIMENTI) {
     d = copia({ schemaVersion: SCHEMA_MOVIMENTI, profilo: grezzo.profilo ?? null, categorie: grezzo.categorie, conto: grezzo.conto ?? null,
-      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null, ...(grezzo.soloSpese === undefined ? {} : { soloSpese: grezzo.soloSpese }), ...(grezzo.esempio === undefined ? {} : { esempio: grezzo.esempio }) });
+      movimenti: grezzo.movimenti, ricorrenze: grezzo.ricorrenze, archivioV3: grezzo.archivioV3 ?? null,
+      ...Object.fromEntries(CAMPI_FACOLTATIVI.filter(k => grezzo[k] !== undefined).map(k => [k, grezzo[k]])) });
     // Dati v5 salvati prima del confronto con la banca: l'ultimo controllo è la data del saldo.
     if (oggetto(d.conto) && d.conto.verificato === undefined) d.conto.verificato = d.conto.data;
   } else if (grezzo.schemaVersion === 4) {
@@ -813,6 +818,20 @@ function eliminaMovimento(d, id, oggi) {
     // Il pagamento di un impegno porta con sé il prelievo dal fondo che lo copriva.
     next.movimenti = next.movimenti.filter(m => m.id !== `${id}${SUFFISSO_FONDO}`);
     if (next.conto) next.conto.inclusi = next.conto.inclusi.filter(x => x !== id && x !== `${id}${SUFFISSO_FONDO}`);
+  });
+}
+// Annulla di eliminaMovimento: rimette il movimento, l'eventuale prelievo dal fondo che lo copriva e,
+// se il saldo di riferimento è lo stesso, la loro inclusione nel saldo. `prima` sono i dati prima dell'eliminazione.
+function ripristinaEliminato(d, prima, id, oggi) {
+  const ids = [id, `${id}${SUFFISSO_FONDO}`];
+  const rimossi = prima.movimenti.filter(m => ids.includes(m.id));
+  verifica(rimossi.length > 0, 'Movimento non trovato.');
+  return conValidazione(d, oggi, next => {
+    verifica(!next.movimenti.some(m => ids.includes(m.id)), 'Movimento già presente.');
+    next.movimenti.push(...copia(rimossi));
+    if (next.conto && prima.conto && next.conto.data === prima.conto.data) {
+      for (const x of ids) if (prima.conto.inclusi.includes(x) && !next.conto.inclusi.includes(x)) next.conto.inclusi.push(x);
+    }
   });
 }
 function aggiungiRicorrenza(d, r, oggi) { return conValidazione(d, oggi, next => { next.ricorrenze.push(copia(r)); }); }
@@ -2442,7 +2461,8 @@ function apriModificaRicorrenza(id) {
 function elimina(id) {
   const m = dati.movimenti.find(x => x.id === id);
   if (!m) return;
-  commitAnnullabile(d => eliminaMovimento(d, id, todayIso()), d => aggiungiMovimento(d, m, todayIso()),
+  const prima = dati;
+  commitAnnullabile(d => eliminaMovimento(d, id, todayIso()), d => ripristinaEliminato(d, prima, id, todayIso()),
     `Eliminato: ${ETICHETTE_TIPO[m.tipo]} ${euro(m.importoCents)}`, () => { if (bozza.modificaId === id) resetBozza(); });
 }
 function nuovaCategoria(gruppo) {

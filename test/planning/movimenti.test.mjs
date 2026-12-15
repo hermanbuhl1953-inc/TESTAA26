@@ -13,7 +13,7 @@ import {
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
   aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, impostaImportoScadenza, prossimeScadenze, calendarioQuote, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, simulaImprevisti, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, chiaveSuggerimento,
-  impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo,
+  impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, CAMPI_FACOLTATIVI, ripristinaEliminato,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -1069,4 +1069,44 @@ test('spese di tutti i giorni: escluse quelle nel piano o riconosciute come rico
   let e = aggiungiRicorrenza(conConto(), ric({ id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Trasporti', ogniMesi: 12, inizio: '2027-09-01' }), oggi);
   e = aggiungiMovimento(aggiungiMovimento(e, mov({ id: 'a1', data: '2026-08-01', importoCents: 1000, categoria: 'Altro' }), oggi), mov({ id: 'a2', data: '2026-09-05', importoCents: 58000, categoria: 'Trasporti' }), oggi);
   assert.deepEqual(speseCorrentiMedie(e, oggi), { mediaCents: 0, mesi: 2 });
+});
+
+// Regressione: alla riapertura e al ripristino di un backup migraDati perdeva i campi facoltativi del v5.
+test('dati v5: ogni campo facoltativo resta uguale alla riapertura e nel backup', () => {
+  let d = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-11-15', sogliaCents: 0 }, oggi);
+  d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2027-03-10', ogniMesi: 12 }, oggi);
+  d = impostaImprevisti(d, { obiettivoCents: 300000, mensileCents: 10000 }, oggi);
+  d = { ...d, soloSpese: ['2026-10'], esempio: true, quoteCostanti: false, rimandati: { '2026-11': ['bollo'] }, ignorati: ['Casa|caldaia'] };
+  d = impostaFondiSulConto(d, true, oggi);
+  assert.deepEqual([...CAMPI_FACOLTATIVI].sort(), ['esempio', 'ignorati', 'imprevisti', 'quoteCostanti', 'rimandati', 'soloSpese'], 'un campo nuovo va aggiunto anche qui sopra');
+  for (const campo of CAMPI_FACOLTATIVI) assert.notEqual(d[campo], undefined, `fixture senza ${campo}`);
+  validaDati(d, oggi);
+  const salvato = JSON.parse(JSON.stringify({ ...d, storageRevision: 7 }));
+  assert.deepEqual(migraDati(salvato, oggi), d, 'riapertura');
+  const backup = JSON.parse(JSON.stringify({ app: 'Scadenzario', esportatoIl: '2026-11-18T10:00:00.000Z', ...d }));
+  assert.deepEqual(migraDati(backup, oggi), d, 'ripristino del backup');
+  assert.throws(() => validaDati({ ...d, sconosciuto: 1 }, oggi), /Campo dati non supportato/);
+});
+
+// Regressione: «Annulla» dopo l'eliminazione di un pagamento del piano rimetteva il pagamento senza il prelievo dal fondo.
+test('annullare l’eliminazione rimette pagamento, prelievo dal fondo e inclusione nel saldo', () => {
+  let d = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-11-01', sogliaCents: 0 }, oggi);
+  d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2026-11-10', ogniMesi: 12, giaAccantonatoCents: 30000, idAccantonato: 'acc' }, oggi);
+  d = pagaScadenza(d, 'bollo', '2026-11-10', oggi, 'pag');
+  const pagato = { saldo: saldoAttuale(d), fondo: fondoDi(d, 'bollo') };
+  assert.deepEqual(pagato, { saldo: 70000, fondo: 0 });
+  const eliminato = eliminaMovimento(d, 'pag', oggi);
+  assert.deepEqual({ saldo: saldoAttuale(eliminato), fondo: fondoDi(eliminato, 'bollo') }, { saldo: 70000, fondo: 30000 });
+  const ripristinato = ripristinaEliminato(eliminato, d, 'pag', oggi);
+  assert.deepEqual({ saldo: saldoAttuale(ripristinato), fondo: fondoDi(ripristinato, 'bollo') }, pagato);
+  assert.deepEqual(ripristinato.movimenti.map(m => m.id).sort(), d.movimenti.map(m => m.id).sort());
+  assert.throws(() => ripristinaEliminato(ripristinato, d, 'pag', oggi), /già presente/);
+  // Movimento compreso nel saldo di riferimento (stesso giorno): torna compreso, il saldo non cambia.
+  let c = aggiungiMovimento(datiVuoti(), mov({ id: 'caffe', data: oggi, importoCents: 150 }), oggi);
+  c = impostaConto(c, { saldoCents: 5000, data: oggi, sogliaCents: 0 }, oggi);
+  assert.deepEqual(c.conto.inclusi, ['caffe']);
+  const senza = eliminaMovimento(c, 'caffe', oggi);
+  const conCaffe = ripristinaEliminato(senza, c, 'caffe', oggi);
+  assert.deepEqual(conCaffe.conto.inclusi, ['caffe']);
+  assert.equal(saldoAttuale(conCaffe), 5000);
 });
