@@ -12,7 +12,8 @@ import {
   movimentiDelMese, spostaMese, nomeMese, riepilogoArchivio, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza,
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
-  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi,
+  aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante,
+  impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -367,8 +368,9 @@ test('acqua alla gola: pagare un impegno usa il fondo, il saldo disponibile non 
 test('acqua alla gola: la proiezione toglie le quote mese per mese e conta solo la parte non coperta', () => {
   const d = aggiungiImpegno(conConto(100000, { sogliaCents: 0 }), impegno({ importoCents: 40000, inizio: '2027-01-20', ogniMesi: 0 }), oggi);
   const { eventi } = simulaImpegno(d, d.ricorrenze[0], oggi, '2027-02-18');
-  // Nov (oggi), dic e gen (giorno 1): tre quote (133,34 + 133,34 + 133,32); il 20/1 la spesa è tutta coperta dal fondo.
-  assert.deepEqual(eventi.map(e => [e.data, e.cents]), [[oggi, -13334], ['2026-12-01', -13334], ['2027-01-01', -13332], ['2027-01-20', 0]]);
+  // Nov (oggi), dic e gen (giorno 1): tre quote (133,34 + 133,33 + 133,33: ogni mese si ricalcola da quanto manca);
+  // il 20/1 la spesa è tutta coperta dal fondo.
+  assert.deepEqual(eventi.map(e => [e.data, e.cents]), [[oggi, -13334], ['2026-12-01', -13333], ['2027-01-01', -13333], ['2027-01-20', 0]]);
   const q = quadro(d, oggi, 3);
   assert.equal(q.quoteCents, 40000);
   assert.equal(q.saldoFineCents, 60000); assert.equal(q.minimoCents, 60000);
@@ -482,9 +484,10 @@ test('fattibilità: le entrate non cambiano il versamento necessario, solo il ve
     assert.equal(f.totaleCents, ricco.totaleCents); assert.equal(f.speseCents, ricco.speseCents); assert.equal(f.accantonamentoCents, ricco.accantonamentoCents);
   }
   assert.equal(ricco.totaleCents, 90000);
-  assert.deepEqual(ricco.fattibilita, { stato: 'fattibile', entrateCents: 200000, scartoCents: 110000 });
-  assert.deepEqual(povero.fattibilita, { stato: 'non-fattibile', entrateCents: 50000, scartoCents: -40000 });
-  assert.deepEqual(senza.fattibilita, { stato: 'senza-entrate', entrateCents: null, scartoCents: null });
+  const senzaStorico = { speseCorrentiCents: null, mesiSpeseCorrenti: null };
+  assert.deepEqual(ricco.fattibilita, { stato: 'fattibile', entrateCents: 200000, ...senzaStorico, scartoCents: 110000 });
+  assert.deepEqual(povero.fattibilita, { stato: 'non-fattibile', entrateCents: 50000, ...senzaStorico, scartoCents: -40000 });
+  assert.deepEqual(senza.fattibilita, { stato: 'senza-entrate', entrateCents: null, ...senzaStorico, scartoCents: null });
   // Esattamente uguale: fattibile.
   assert.equal(fabbisognoMese(scenarioVersamento({ stipendioCents: 90000 }), oggi, '2026-12').fattibilita.stato, 'fattibile');
 });
@@ -646,4 +649,169 @@ test('limiti chiusi: una tantum con data passata rifiutata; togliere dal piano p
   assert.deepEqual(fondi(libero.movimenti), []);
   assert.equal(saldoAttuale(libero), 100000);
   assert.equal(libero.ricorrenze[0].fondo, undefined); assert.equal(libero.ricorrenze[0].pianoDal, undefined);
+});
+
+// Fix audit 1: i fondi possono restare sullo stesso conto della banca.
+test('fondi sullo stesso conto: il confronto con la banca e il nuovo saldo li comprendono', () => {
+  let d = aggiungiMovimento(conConto(100000), mov({ id: 'q', tipo: 'risparmio', importoCents: 8000, categoria: 'Auto', data: '2026-11-16' }), oggi);
+  assert.equal(saldoAttuale(d), 92000);
+  assert.equal(d.conto.fondiSulConto, undefined, 'dati esistenti: scelta non ancora fatta');
+  assert.equal(confrontaConBanca(d, 100000, oggi).differenzaCents, 8000, 'senza scelta: comportamento precedente (fondi altrove)');
+  d = impostaFondiSulConto(d, true, oggi);
+  const c = confrontaConBanca(d, 100000, oggi);
+  assert.deepEqual([c.appCents, c.differenzaCents, c.fondiCents, c.fondiSulConto], [100000, 0, 8000, true], 'la banca mostra saldo + fondi: coincide');
+  assert.equal(saldoInBanca(d), 100000);
+  assert.equal(allineaConBanca(d, 100000, 'conferma', oggi).conto.verificato, oggi);
+  const nuovo = allineaConBanca(d, 90000, 'saldo', oggi);
+  assert.deepEqual([nuovo.conto.saldoCents, saldoAttuale(nuovo), nuovo.conto.fondiSulConto], [82000, 82000, true], 'nuovo saldo = banca − fondi; la scelta resta');
+  const corretto = impostaConto(d, { saldoCents: 95000, data: oggi, sogliaCents: 0, daBanca: true }, oggi);
+  assert.equal(saldoAttuale(corretto), 87000, 'Correggi il saldo: la cifra della banca comprende i fondi');
+  assert.equal(saldoAttuale(impostaConto(d, { saldoCents: 95000, data: oggi, sogliaCents: 0 }, oggi)), 95000, 'senza daBanca: saldo disponibile così com’è');
+  const altrove = impostaFondiSulConto(d, false, oggi);
+  assert.equal(confrontaConBanca(altrove, 92000, oggi).differenzaCents, 0, 'fondi su un altro conto: la banca mostra solo il disponibile');
+  assert.equal(totaleFondi(d.movimenti), 8000);
+  assert.throws(() => impostaFondiSulConto(datiVuoti(), true, oggi), /Imposta prima/);
+  assert.throws(() => validaDati({ ...d, conto: { ...d.conto, fondiSulConto: 'si' } }, oggi), /fondi non valida/);
+  assert.throws(() => validaDati({ ...d, conto: { ...d.conto, altro: 1 } }, oggi), /Saldo del conto non valido/);
+});
+
+// Fix audit 2: una scadenza di un impegno compresa nel saldo inserito deve usare il fondo.
+test('impegno pagato fuori dall’app e compreso nel nuovo saldo: il fondo viene usato e il ciclo dopo riparte', () => {
+  let d = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-10-01', sogliaCents: 0 }, '2026-10-01');
+  d = aggiungiImpegno(d, { id: 'rata', titolo: 'Rata', importoCents: 12000, categoria: 'Altro', inizio: '2026-11-10', ogniMesi: 12, giaAccantonatoCents: 6000, idAccantonato: 'g' }, '2026-10-01');
+  d = aggiungiMovimento(d, mov({ id: 'q2', tipo: 'risparmio', importoCents: 6000, categoria: 'Rata', data: '2026-11-01' }), oggi);
+  assert.deepEqual(scadenzeNelSaldo(d, '2026-11-15').map(s => [s.serieId, s.chiave, s.importoCents]), [['rata', '2026-11-10', 12000]]);
+  assert.deepEqual(scadenzeNelSaldo(d, '2026-11-09'), [], 'prima della scadenza: niente');
+  const nuovo = impostaConto(d, { saldoCents: 70000, data: '2026-11-15', sogliaCents: 0 }, oggi);
+  const id = idNelSaldo('rata', '2026-11-10');
+  const pagamento = nuovo.movimenti.find(m => m.id === id), prelievo = nuovo.movimenti.find(m => m.id === `${id}:fondo`);
+  assert.deepEqual([pagamento.tipo, pagamento.importoCents, pagamento.data, pagamento.serieId, pagamento.chiave], ['spesa', 12000, '2026-11-10', 'rata', '2026-11-10']);
+  assert.deepEqual([prelievo.tipo, prelievo.importoCents, prelievo.categoria], ['prelievo', 12000, 'Rata']);
+  assert.equal(saldoAttuale(nuovo), 70000, 'pagamento e prelievo sono prima del saldo: lo lasciano com’è');
+  assert.equal(fondoDi(nuovo, 'rata'), 0);
+  const v = pianoAccantonamenti(nuovo, oggi).impegni[0];
+  assert.equal(v.prossima, '2027-11-10');
+  assert.notEqual(v.stato, 'coperto', 'il ciclo dopo non risulta più coperto');
+  assert.ok(v.quotaCents > 0);
+  assert.deepEqual(pianoAccantonamenti(nuovo, oggi).nelSaldo, []);
+  // Una seconda impostazione del saldo non chiude due volte.
+  assert.equal(impostaConto(nuovo, { saldoCents: 70000, data: oggi, sogliaCents: 0 }, oggi).movimenti.length, nuovo.movimenti.length);
+});
+
+test('scadenze già nel saldo da versioni precedenti: segnalate, chiuse con il fondo, confronto con la banca coerente', () => {
+  let d = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-10-01', sogliaCents: 0 }, '2026-10-01');
+  d = aggiungiImpegno(d, { id: 'rata', titolo: 'Rata', importoCents: 12000, categoria: 'Altro', inizio: '2026-11-15', ogniMesi: 12, giaAccantonatoCents: 12000, idAccantonato: 'g' }, '2026-10-01');
+  // Stato prodotto dalla versione precedente: saldo spostato oltre la scadenza senza chiuderla.
+  const vecchio = { ...d, conto: { ...d.conto, saldoCents: 70000, data: '2026-11-15', verificato: '2026-11-15', inclusi: [], fondiSulConto: true } };
+  validaDati(vecchio, oggi);
+  const piano = pianoAccantonamenti(vecchio, oggi);
+  assert.deepEqual(piano.nelSaldo.map(s => s.chiave), ['2026-11-15']);
+  assert.equal(piano.impegni[0].stato, 'coperto', 'prima della correzione: coperto senza esserlo');
+  const c = confrontaConBanca(vecchio, 70000, oggi);
+  assert.equal(c.differenzaCents, 0, 'il confronto considera già il fondo usato');
+  assert.equal(c.nelSaldo.length, 1);
+  const chiuso = chiudiScadenzeNelSaldo(vecchio, oggi);
+  assert.equal(fondoDi(chiuso, 'rata'), 0);
+  assert.equal(saldoAttuale(chiuso), 70000);
+  const id = idNelSaldo('rata', '2026-11-15');
+  assert.ok(chiuso.conto.inclusi.includes(id) && chiuso.conto.inclusi.includes(`${id}:fondo`), 'movimenti del giorno del saldo: già compresi');
+  assert.throws(() => chiudiScadenzeNelSaldo(chiuso, oggi), /Nessuna scadenza/);
+  const allineato = allineaConBanca(vecchio, 70000, 'conferma', oggi);
+  assert.equal(fondoDi(allineato, 'rata'), 0, 'anche confermando il confronto la scadenza viene chiusa');
+  // Scadenze prima dell'ingresso nel piano non toccano il fondo.
+  let r = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-09-01', sogliaCents: 0 }, '2026-09-01');
+  r = aggiungiImpegno(r, { id: 'ass', titolo: 'Assicurazione', importoCents: 50000, categoria: 'Altro', inizio: '2025-11-05', ogniMesi: 12 }, '2026-11-10');
+  assert.deepEqual(scadenzeNelSaldo(r, oggi), [], 'la rata del 5 novembre precede pianoDal');
+});
+
+// Fix audit 5: le spese di tutti i giorni pesano sul verdetto (mai sulla quota).
+test('fattibilità: la media delle spese di tutti i giorni riduce le entrate solo nel verdetto', () => {
+  const base = scenarioVersamento({ stipendioCents: 120000 });
+  assert.equal(fabbisognoMese(base, oggi, '2026-12').fattibilita.stato, 'fattibile', 'senza storico: come prima');
+  let d = base;
+  // Agosto (primo mese, parziale: escluso), settembre 400 €, ottobre 300 + 100 «Non registrato», novembre (in corso: escluso).
+  const spese = [['ago', '2026-08-28', 90000], ['set', '2026-09-10', 40000], ['ott', '2026-10-05', 30000], ['nr', '2026-10-20', 10000], ['nov', '2026-11-02', 99900]];
+  for (const [id, data, importoCents] of spese) d = aggiungiMovimento(d, mov({ id, data, importoCents, categoria: id === 'nr' ? 'Non registrato' : 'Spesa' }), oggi);
+  d = pagaScadenza(d, 'affitto', '2026-11-05', oggi, 'pag-escluso');
+  assert.deepEqual(speseCorrentiMedie(d, oggi), { mediaCents: 40000, mesi: 2 }, 'settembre e ottobre: agosto parziale e novembre in corso esclusi');
+  const f = fabbisognoMese(d, oggi, '2026-12');
+  assert.equal(f.totaleCents, fabbisognoMese(base, oggi, '2026-12').totaleCents, 'la cifra da versare non cambia');
+  assert.deepEqual(f.fattibilita, { stato: 'solo-spese', entrateCents: 120000, speseCorrentiCents: 40000, mesiSpeseCorrenti: 2, scartoCents: -10000 });
+  // Un solo mese di movimenti (in corso): nessuna media.
+  assert.equal(speseCorrentiMedie(aggiungiMovimento(datiVuoti(), mov({ data: '2026-11-02' }), oggi), oggi), null);
+  // Solo il primo mese completo: si usa quello.
+  assert.deepEqual(speseCorrentiMedie(aggiungiMovimento(datiVuoti(), mov({ data: '2026-10-02', importoCents: 5000 }), oggi), oggi), { mediaCents: 5000, mesi: 1 });
+});
+
+// Fix audit 3: un versamento oltre la quota abbassa le rate seguenti invece di accorciare il piano.
+test('versamento in più: le quote dei mesi successivi scendono in modo uniforme', () => {
+  let d = aggiungiImpegno(conConto(300000, { sogliaCents: 0 }), impegno({ importoCents: 60000, inizio: '2027-05-10', ogniMesi: 12 }), oggi);
+  const prima = pianoAccantonamenti(d, oggi).impegni[0];
+  assert.equal(prima.quotaCents, 8572, '600 € in 7 quote');
+  d = accantonaQuote(d, oggi, 'q');
+  d = aggiungiMovimento(d, mov({ id: 'extra', tipo: 'risparmio', importoCents: 20000, categoria: d.ricorrenze[0].fondo, data: oggi }), oggi);
+  const dopo = pianoAccantonamenti(d, oggi).impegni[0];
+  assert.equal(dopo.quotaCents, 5238, 'restano 314,28 € in 6 quote');
+  const mesi = ['2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05'].map(m => fabbisognoMese(d, oggi, m).accantonamentoCents);
+  assert.ok(mesi.every(q => q >= 5237 && q <= 5238), `quote uniformi: ${mesi}`);
+  assert.equal(mesi.reduce((t, q) => t + q, 0), 60000 - 8572 - 20000);
+});
+
+// Fix audit 4: cifra costante per tutti gli impegni.
+function scenarioTreImpegni() {
+  let d = conConto(500000, { sogliaCents: 0 });
+  d = aggiungiImpegno(d, impegno({ id: 'bollo', titolo: 'Bollo', importoCents: 30000, inizio: '2027-02-05', ogniMesi: 12 }), oggi);
+  d = aggiungiImpegno(d, impegno({ id: 'ass', titolo: 'Assicurazione', importoCents: 60000, inizio: '2027-06-10', ogniMesi: 12 }), oggi);
+  return aggiungiImpegno(d, impegno({ id: 'tari', titolo: 'TARI', importoCents: 40000, inizio: '2027-11-30', ogniMesi: 12 }), oggi);
+}
+test('cifra costante: totale mensile stabile, ogni scadenza coperta in tempo, mai sotto la media a regime', () => {
+  const perScadenza = scenarioTreImpegni();
+  const d = impostaQuoteCostanti(perScadenza, true, oggi);
+  assert.equal(d.quoteCostanti, true);
+  const mesi = Array.from({ length: 12 }, (_, i) => spostaMese('2026-11', i));
+  const variabile = mesi.map(m => fabbisognoMese(perScadenza, oggi, m).accantonamentoCents);
+  const costante = mesi.map(m => fabbisognoMese(d, oggi, m).accantonamentoCents);
+  const escursione = a => Math.max(...a) - Math.min(...a);
+  assert.ok(escursione(costante) < escursione(variabile) / 3, `più stabile: ${costante} contro ${variabile}`);
+  const regime = pianoAccantonamenti(d, oggi).regimeCents;
+  assert.ok(costante.every(q => q >= regime - 12), 'mai sotto la media a regime (salvo arrotondamenti)');
+  // Prima della scadenza che decide la cifra (giugno) la cifra non cambia, salvo un centesimo.
+  assert.ok(escursione(costante.slice(0, 8)) <= 1, `${costante.slice(0, 8)}`);
+  // Nessuna scadenza dei prossimi 3 anni resta scoperta.
+  const { perImpegno, cifre } = simulaCostante(d, oggi, '2029-12-31');
+  for (const { cicli, eventi } of perImpegno.values()) {
+    assert.ok(cicli.length >= 3);
+    assert.ok(cicli.every(c => c.copertoCents === c.importoCents), 'tutte coperte dal fondo');
+    assert.ok(eventi.filter(e => !e.quota).every(e => e.cents === 0));
+  }
+  assert.equal(cifre.get('2026-11'), costante[0]);
+  // Piano e Home: stessa cifra, va prima alla scadenza più vicina, niente ritardo «a quote costanti».
+  const p = pianoAccantonamenti(d, oggi);
+  assert.deepEqual([p.quoteCostanti, p.cifraMeseCents, p.quotaMeseCents, p.daVersareCents], [true, costante[0], costante[0], costante[0]]);
+  const bollo = p.impegni.find(v => v.ricorrenza.id === 'bollo');
+  assert.ok(bollo.daVersareCents > 0 && bollo.ritardoCents === null);
+  assert.equal(p.impegni.reduce((t, v) => t + v.daVersareCents, 0), costante[0]);
+  // Accantona: la cifra del mese è fatta, quella del mese prossimo non sale.
+  const fatto = accantonaQuote(d, oggi, 'q');
+  const dopo = pianoAccantonamenti(fatto, oggi);
+  assert.deepEqual([dopo.daVersareCents, dopo.versatoMeseCents, dopo.cifraProssimaCents], [0, costante[0], p.cifraProssimaCents]);
+  // La proiezione della Home usa le stesse quote.
+  assert.equal(quadro(d, oggi, 3).quoteCents, costante.slice(0, 4).reduce((t, q) => t + q, 0));
+  // Si torna al modo per scadenza.
+  assert.equal(impostaQuoteCostanti(d, false, oggi).quoteCostanti, undefined);
+  assert.throws(() => validaDati({ ...d, quoteCostanti: false }, oggi), /Modo delle quote/);
+});
+test('cifra costante: mese «solo spese fisse» e scadenza passata non pagata', () => {
+  const d = impostaQuoteCostanti(scenarioTreImpegni(), true, oggi);
+  const saltato = scegliSoloSpese(d, oggi, true);
+  const p = pianoAccantonamenti(saltato, oggi);
+  assert.deepEqual([p.cifraMeseCents, p.daVersareCents], [0, 0]);
+  assert.ok(p.cifraProssimaCents > pianoAccantonamenti(d, oggi).cifraProssimaCents, 'saltare un mese alza la cifra dopo');
+  // Scadenza già passata e non pagata: niente quota, la parte non coperta è spesa del mese.
+  let r = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-11-01', sogliaCents: 0 }, '2026-11-01');
+  r = aggiungiImpegno(r, impegno({ id: 'rata', titolo: 'Rata', importoCents: 12000, inizio: '2026-11-10', ogniMesi: 12, giaAccantonatoCents: 2000, idAccantonato: 'g' }), '2026-11-01');
+  r = impostaQuoteCostanti(r, true, oggi);
+  const f = fabbisognoMese(r, oggi);
+  assert.deepEqual(f.spese.filter(v => v.scoperto).map(v => [v.chiave, v.importoCents]), [['2026-11-10', 10000]]);
+  assert.equal(pianoAccantonamenti(r, oggi).impegni[0].stato, 'urgente');
 });

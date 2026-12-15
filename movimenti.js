@@ -105,7 +105,10 @@ export function validaCategorie(c) {
 }
 function validaConto(c, oggi) {
   if (c === null) return;
-  verifica(oggetto(c) && Object.keys(c).length === 5 && ['saldoCents', 'data', 'sogliaCents', 'inclusi', 'verificato'].every(k => Object.hasOwn(c, k)), 'Saldo del conto non valido.');
+  const chiavi = ['saldoCents', 'data', 'sogliaCents', 'inclusi', 'verificato'];
+  verifica(oggetto(c) && chiavi.every(k => Object.hasOwn(c, k)) && Object.keys(c).every(k => chiavi.includes(k) || k === 'fondiSulConto'), 'Saldo del conto non valido.');
+  // Facoltativo: true se i soldi accantonati restano sullo stesso conto (la banca mostra saldo + fondi).
+  verifica(c.fondiSulConto === undefined || typeof c.fondiSulConto === 'boolean', 'Indicazione sul conto dei fondi non valida.');
   verifica(centsConSegno(c.saldoCents), 'Saldo non valido o oltre il limite.');
   verifica(validDate(c.data) && c.data <= oggi, 'Data del saldo non valida: non può essere futura.');
   verifica(Number.isSafeInteger(c.sogliaCents) && c.sogliaCents >= 0 && c.sogliaCents <= LIMITE_CENTS, 'Soglia minima non valida.');
@@ -114,7 +117,9 @@ function validaConto(c, oggi) {
 }
 export function validaDati(d, oggi) {
   verifica(oggetto(d) && d.schemaVersion === SCHEMA_MOVIMENTI, 'Versione dati non supportata.');
-  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese', 'esempio'].includes(k)), 'Campo dati non supportato.');
+  verifica(Object.keys(d).every(k => ['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', 'soloSpese', 'esempio', 'quoteCostanti'].includes(k)), 'Campo dati non supportato.');
+  // Facoltativo: true se il piano usa una sola cifra mensile costante per tutti gli impegni.
+  verifica(d.quoteCostanti === undefined || d.quoteCostanti === true, 'Modo delle quote non valido.');
   verifica(d.esempio === undefined || d.esempio === true, 'Indicatore dei dati di esempio non valido.');
   // Facoltativo: mesi (AAAA-MM) in cui si è scelto di pagare solo le spese fisse, senza accantonare.
   verifica(d.soloSpese === undefined || Array.isArray(d.soloSpese) && d.soloSpese.length <= MAX_ELEMENTI && new Set(d.soloSpese).size === d.soloSpese.length
@@ -394,27 +399,87 @@ export function pagamentoDaScadenza(d, id, chiave, oggi, idMovimento) {
   return { id: idMovimento, tipo: r.tipo, importoCents: importoOccorrenza(r, chiave), categoria: r.categoria, data: chiave <= oggi ? chiave : oggi, nota: r.titolo, serieId: r.id, chiave };
 }
 // Il saldo del conto vale a fine giornata: i movimenti già registrati con quella data sono considerati inclusi.
-export function impostaConto(d, { saldoCents, data, sogliaCents }, oggi) {
+// Le scadenze degli impegni comprese nel nuovo saldo diventano pagate (con il fondo), vedi chiudiNelSaldo.
+// daBanca: saldoCents è la cifra della banca; se i fondi stanno sullo stesso conto, il disponibile è banca − fondi.
+export function impostaConto(d, { saldoCents, data, sogliaCents, daBanca = false }, oggi) {
   return conValidazione(d, oggi, next => {
-    next.conto = { saldoCents, data, sogliaCents, inclusi: next.movimenti.filter(m => m.data === data).map(m => m.id), verificato: data };
+    chiudiNelSaldo(next, data);
+    const fondiSulConto = next.conto?.fondiSulConto;
+    const saldo = daBanca && fondiSulConto ? saldoCents - totaleFondi(next.movimenti) : saldoCents;
+    next.conto = { saldoCents: saldo, data, sogliaCents, inclusi: next.movimenti.filter(m => m.data === data).map(m => m.id), verificato: data,
+      ...(fondiSulConto === undefined ? {} : { fondiSulConto }) };
   });
+}
+// Dove stanno i soldi accantonati: true = sullo stesso conto (la banca li mostra nel saldo), false = altrove.
+export function impostaFondiSulConto(d, valore, oggi) {
+  verifica(typeof valore === 'boolean', 'Scelta non valida.');
+  return conValidazione(d, oggi, next => {
+    verifica(next.conto, 'Imposta prima il saldo del conto.');
+    next.conto.fondiSulConto = valore;
+  });
+}
+export function totaleFondi(movimenti) { return fondi(movimenti).reduce((t, f) => somma(t, f.cents), 0); }
+// Saldo che la banca dovrebbe mostrare: il disponibile, più i fondi se restano sullo stesso conto.
+export function saldoInBanca(d) {
+  const saldo = saldoAttuale(d);
+  return saldo === null || !d.conto.fondiSulConto ? saldo : somma(saldo, totaleFondi(d.movimenti));
+}
+// Scadenze di impegni che cadono entro `data` (dal giorno in cui sono entrate nel piano), non pagate né saltate.
+// Un saldo inserito dopo la scadenza la comprende già: va chiusa usando il fondo, altrimenti il fondo resta
+// pieno e il ciclo successivo risulta coperto senza esserlo.
+export function scadenzeNelSaldo(d, data) {
+  const pagate = new Set(d.movimenti.filter(m => m.serieId !== undefined).map(m => `${m.serieId}@${m.chiave}`));
+  const risultato = [];
+  for (const r of d.ricorrenze) {
+    if (!r.fondo || !r.pianoDal || r.pianoDal > data) continue;
+    for (const chiave of dateRicorrenza(r, r.pianoDal, data)) {
+      if (!r.saltate.includes(chiave) && !pagate.has(`${r.id}@${chiave}`)) risultato.push({ serieId: r.id, chiave, titolo: r.titolo, importoCents: importoOccorrenza(r, chiave) });
+    }
+  }
+  return risultato.sort((a, b) => a.chiave.localeCompare(b.chiave) || a.titolo.localeCompare(b.titolo, 'it'));
+}
+export function idNelSaldo(serieId, chiave) { return `nelsaldo:${chiave}:${serieId}`.slice(0, 190); }
+// Registra come pagate (alla loro data, quindi già comprese nel saldo) le scadenze di scadenzeNelSaldo,
+// prelevando dal fondo come «Pagata». Restituisce quanto è uscito da ogni fondo.
+function chiudiNelSaldo(next, data) {
+  const chiuse = [];
+  for (const s of scadenzeNelSaldo(next, data)) {
+    const r = trovaRicorrenza(next, s.serieId), id = idNelSaldo(s.serieId, s.chiave);
+    next.movimenti.push({ ...pagamentoDaScadenza(next, s.serieId, s.chiave, s.chiave, id), nota: `${r.titolo} (compresa nel saldo)`.slice(0, 200) });
+    const usa = Math.min(saldoFondo(next.movimenti, r.fondo), s.importoCents);
+    if (usa > 0) next.movimenti.push({ id: `${id}${SUFFISSO_FONDO}`, tipo: 'prelievo', importoCents: usa, categoria: r.fondo, data: s.chiave, nota: `Usato per ${r.titolo}`.slice(0, 200) });
+    // Movimenti del giorno del saldo: già compresi.
+    if (next.conto && s.chiave === next.conto.data) next.conto.inclusi.push(id, ...(usa > 0 ? [`${id}${SUFFISSO_FONDO}`] : []));
+    chiuse.push({ ...s, dalFondoCents: usa });
+  }
+  return chiuse;
+}
+// Per i dati in cui una scadenza è finita nel saldo senza usare il fondo (versioni precedenti).
+export function chiudiScadenzeNelSaldo(d, oggi) {
+  verifica(d.conto, 'Imposta prima il saldo del conto.');
+  return conValidazione(d, oggi, next => { verifica(chiudiNelSaldo(next, next.conto.data).length > 0, 'Nessuna scadenza da chiudere.'); });
 }
 // Confronto con il saldo che si vede in banca (meglio il "disponibile").
 // differenzaCents > 0: in banca c'è di più; < 0: in banca c'è di meno (di solito spese non registrate).
+// Se i fondi stanno sullo stesso conto, il saldo nell'app comprende i fondi.
 export const CATEGORIA_DIFFERENZA = 'Non registrato';
 export function confrontaConBanca(d, bancaCents, oggi) {
   verifica(d.conto, 'Imposta prima il saldo del conto.');
   verifica(centsConSegno(bancaCents), 'Saldo della banca non valido.');
-  const appCents = saldoAttuale(d);
-  return { appCents, bancaCents, differenzaCents: bancaCents - appCents, daConfermare: scadenzeAperte(d, oggi, oggi) };
+  const nelSaldo = scadenzeNelSaldo(d, d.conto.data);
+  const chiuso = nelSaldo.length ? conValidazione(d, oggi, next => { chiudiNelSaldo(next, next.conto.data); }) : d;
+  const appCents = saldoInBanca(chiuso);
+  return { appCents, bancaCents, differenzaCents: bancaCents - appCents, daConfermare: scadenzeAperte(d, oggi, oggi),
+    fondiSulConto: d.conto.fondiSulConto ?? null, fondiCents: totaleFondi(chiuso.movimenti), nelSaldo };
 }
 // modo: 'conferma' (coincide), 'differenza' (registra un movimento "Non registrato" pari alla differenza),
 // 'saldo' (riparte dal saldo della banca, senza movimento). In tutti i casi aggiorna la data del controllo.
 export function allineaConBanca(d, bancaCents, modo, oggi, idMovimento) {
   const { differenzaCents } = confrontaConBanca(d, bancaCents, oggi);
-  if (modo === 'saldo') return impostaConto(d, { saldoCents: bancaCents, data: oggi, sogliaCents: d.conto.sogliaCents }, oggi);
+  if (modo === 'saldo') return impostaConto(d, { saldoCents: bancaCents, data: oggi, sogliaCents: d.conto.sogliaCents, daBanca: true }, oggi);
   verifica(modo === 'conferma' ? differenzaCents === 0 : modo === 'differenza' && differenzaCents !== 0, 'Allineamento non valido.');
   return conValidazione(d, oggi, next => {
+    chiudiNelSaldo(next, next.conto.data);
     if (modo === 'differenza') {
       next.movimenti.push({ id: idMovimento, tipo: differenzaCents < 0 ? 'spesa' : 'entrata', importoCents: Math.abs(differenzaCents),
         categoria: CATEGORIA_DIFFERENZA, data: oggi, nota: 'Differenza con il saldo della banca' });
@@ -551,8 +616,9 @@ function quadroFino(d, oggi, fine, mesi) {
   const impegni = new Set(d.ricorrenze.filter(r => r.fondo).map(r => r.id));
   const eventi = scadenze.filter(s => !impegni.has(s.serieId)).map(s => ({ data: s.scaduta ? oggi : s.data, cents: s.tipo === 'spesa' ? -s.importoCents : s.importoCents }));
   let quoteCents = 0;
+  const sim = simulatore(d, oggi, fine);
   for (const r of d.ricorrenze.filter(x => x.fondo)) {
-    for (const e of simulaImpegno(d, r, oggi, fine).eventi) {
+    for (const e of sim.di(r).eventi) {
       eventi.push(e);
       if (e.quota) quoteCents = somma(quoteCents, -e.cents);
     }
@@ -636,8 +702,14 @@ export function simulaImpegno(d, r, oggi, fine) {
       const corrente = primo && i === 0 && !salta;
       const data = corrente ? oggi : `${spostaMese(mese, i)}-01`;
       if (data > fine || data > chiave && !corrente) break;
-      const versa = Math.min(corrente ? Math.max(0, quota - versatoOra) : quota, mancano);
-      if (corrente) ciclo.daVersareOraCents = versa;
+      // Mesi successivi: la quota si ricalcola da quanto c'è davvero nel fondo, così un versamento in più
+      // abbassa le rate seguenti invece di accorciare il piano (in linea col piano non cambia nulla).
+      const versa = corrente ? Math.min(Math.max(0, quota - versatoOra), mancano) : Math.ceil(mancano / (mesi - i));
+      if (corrente) {
+        ciclo.daVersareOraCents = versa;
+        // Quota dei mesi a venire, dopo il versamento di questo mese.
+        if (mesi > 1) ciclo.quotaCents = Math.ceil(Math.max(0, importo - fondo - versa) / (mesi - 1));
+      }
       if (versa > 0) { eventi.push({ data, cents: -versa, quota: true, serieId: r.id }); fondo += versa; }
     }
     const coperto = Math.min(Math.max(fondo, 0), importo);
@@ -649,6 +721,103 @@ export function simulaImpegno(d, r, oggi, fine) {
     primo = false;
   }
   return { eventi, cicli };
+}
+// ---- Quote costanti: una sola cifra mensile per tutti gli impegni ------------------------
+// Ogni mese la cifra è la più bassa che copre in tempo tutte le scadenze dei prossimi anni:
+// max, su ogni mese di scadenza t, di (quanto manca ai fondi per le scadenze fino a t) ÷ (mesi da qui a t, inclusi).
+// La cifra va prima alla scadenza più vicina. Si ricalcola ogni mese, come le quote per scadenza.
+// Scadenze già passate e non pagate: nessuna quota, si pagano con quel che c'è nel fondo.
+export const MESI_LIVELLAMENTO = 36;
+export function quoteCostanti(d) { return d.quoteCostanti === true; }
+function mancanzeFondo(fondo, scadenze) {
+  // Per ogni scadenza (in ordine) quanto il fondo non copre.
+  let resta = Math.max(0, fondo);
+  return scadenze.map(sc => { const manca = Math.max(0, sc.importo - resta); resta = Math.max(0, resta - sc.importo); return manca; });
+}
+function cifraCostante(stato, mese, fondoDi) {
+  const perMese = new Map();
+  for (const s of stato) {
+    mancanzeFondo(fondoDi(s), s.scadenze).forEach((manca, i) => {
+      const m = meseDi(s.scadenze[i].chiave);
+      perMese.set(m, somma(perMese.get(m) ?? 0, manca));
+    });
+  }
+  let cumulato = 0, cifra = 0;
+  for (const m of [...perMese.keys()].sort()) {
+    cumulato = somma(cumulato, perMese.get(m));
+    cifra = Math.max(cifra, Math.ceil(cumulato / (mesiTra(mese, m) + 1)));
+  }
+  return cifra;
+}
+function ripartisci(stato, cifra) {
+  // Alla scadenza più vicina prima; restituisce quanto va a ciascun impegno.
+  const voci = stato.flatMap((s, j) => mancanzeFondo(s.fondo, s.scadenze).map((manca, i) => ({ j, chiave: s.scadenze[i].chiave, manca })));
+  voci.sort((a, b) => a.chiave.localeCompare(b.chiave) || a.j - b.j);
+  const quote = stato.map(() => 0);
+  let resta = cifra;
+  for (const v of voci) {
+    if (resta <= 0) break;
+    const q = Math.min(resta, v.manca);
+    quote[v.j] += q; resta -= q;
+  }
+  return quote;
+}
+// Stessa forma di simulaImpegno per ogni impegno ({ eventi, cicli } per id), più la cifra di ogni mese.
+export function simulaCostante(d, oggi, fine) {
+  const meseOggi = meseDi(oggi);
+  const impegni = d.ricorrenze.filter(r => r.fondo);
+  const orizzonte = [shiftMonth(oggi, MESI_LIVELLAMENTO), fine, ...impegni.map(r => r.inizio)].sort().at(-1);
+  const stato = impegni.map(r => ({ r, fondo: saldoFondo(d.movimenti, r.fondo), versatoOra: versatoNelMese(d.movimenti, r.fondo, meseOggi), eventi: [], cicli: [],
+    scadenze: aperteDi(d, r, oggi, orizzonte).map(chiave => ({ chiave, importo: importoOccorrenza(r, chiave) })), inizioCiclo: null, quotaOra: 0, daVersareOra: 0, quotaDopo: null }));
+  const paga = (s, data) => {
+    const { chiave, importo } = s.scadenze.shift();
+    const coperto = Math.min(Math.max(s.fondo, 0), importo);
+    if (data <= fine) s.eventi.push({ data, cents: 0 - (importo - coperto), serieId: s.r.id });
+    s.cicli.push({ chiave, importoCents: importo, mesi: Math.max(1, mesiTra(s.inizioCiclo ?? meseDi(chiave), meseDi(chiave)) + 1), quotaCents: 0, fondoInizialeCents: s.fondo,
+      daVersareOraCents: s.cicli.length ? 0 : s.daVersareOra, quotaOraCents: s.cicli.length ? 0 : s.quotaOra, copertoCents: coperto });
+    s.fondo -= coperto;
+    s.inizioCiclo = null;
+  };
+  for (const s of stato) while (s.scadenze.length && s.scadenze[0].chiave < oggi) paga(s, oggi);
+  const cifre = new Map();
+  const soloSpese = meseSoloSpese(d, meseOggi);
+  for (let mese = meseOggi; mese <= meseDi(orizzonte) && stato.some(s => s.scadenze.length); mese = spostaMese(mese, 1)) {
+    const corrente = mese === meseOggi;
+    if (!(corrente && soloSpese)) {
+      // Nel mese corrente la cifra si calcola dai fondi di inizio mese; si versa quanto manca.
+      const cifra = cifraCostante(stato, mese, s => corrente ? Math.max(0, s.fondo - s.versatoOra) : s.fondo);
+      cifre.set(mese, cifra);
+      const versato = corrente ? stato.reduce((t, s) => somma(t, s.versatoOra), 0) : 0;
+      const quote = ripartisci(stato, Math.max(0, cifra - versato));
+      stato.forEach((s, j) => {
+        if (s.scadenze.length && s.inizioCiclo === null) s.inizioCiclo = mese;
+        if (corrente) { s.daVersareOra = quote[j]; s.quotaOra = s.versatoOra + quote[j]; }
+        else if (s.quotaDopo === null && s.scadenze.length) s.quotaDopo = quote[j];
+        if (quote[j] > 0) {
+          const data = corrente ? oggi : `${mese}-01`;
+          if (data <= fine) s.eventi.push({ data, cents: -quote[j], quota: true, serieId: s.r.id });
+          s.fondo += quote[j];
+        }
+      });
+    } else {
+      cifre.set(mese, 0);
+      for (const s of stato) s.quotaOra = s.versatoOra;
+    }
+    for (const s of stato) while (s.scadenze.length && meseDi(s.scadenze[0].chiave) === mese) paga(s, s.scadenze[0].chiave);
+  }
+  // Quota mostrata per il primo ciclo: quella del mese corrente, o del primo mese utile se questo si salta.
+  for (const s of stato) if (s.cicli[0] && s.cicli[0].chiave >= oggi) s.cicli[0].quotaCents = soloSpese ? (s.quotaDopo ?? 0) : s.quotaOra;
+  return { perImpegno: new Map(stato.map(s => [s.r.id, { eventi: s.eventi, cicli: s.cicli }])), cifre };
+}
+// Simulazione di un impegno secondo il modo scelto (per scadenza o cifra costante).
+function simulatore(d, oggi, fine) {
+  if (!quoteCostanti(d)) return { di: (r, fineImpegno = fine) => simulaImpegno(d, r, oggi, fineImpegno), cifre: null };
+  const piano = simulaCostante(d, oggi, fine);
+  return { di: r => piano.perImpegno.get(r.id), cifre: piano.cifre };
+}
+export function impostaQuoteCostanti(d, attiva, oggi) {
+  verifica(typeof attiva === 'boolean', 'Scelta non valida.');
+  return conValidazione(d, oggi, next => { if (attiva) next.quoteCostanti = true; else delete next.quoteCostanti; });
 }
 // Primo mese di quota del ciclo che termina con `chiave`: il mese dopo la scadenza precedente
 // (ricorrenti) oppure il mese in cui la spesa è entrata nel piano. null se non si può sapere.
@@ -668,9 +837,10 @@ export function pianoAccantonamenti(d, oggi) {
   const meseOggi = meseDi(oggi);
   const impegni = [];
   let quotaMeseCents = 0, versatoMeseCents = 0, daVersareCents = 0, regimeCents = 0;
-  const soloSpese = meseSoloSpese(d, meseOggi);
+  const soloSpese = meseSoloSpese(d, meseOggi), costanti = quoteCostanti(d);
+  const sim = simulatore(d, oggi, shiftMonth(oggi, MESI_LIVELLAMENTO));
   for (const r of d.ricorrenze.filter(x => x.fondo)) {
-    const { cicli } = simulaImpegno(d, r, oggi, orizzonteDi(r, oggi));
+    const { cicli } = sim.di(r, orizzonteDi(r, oggi));
     const fondoCents = saldoFondo(d.movimenti, r.fondo);
     const versato = versatoNelMese(d.movimenti, r.fondo, meseOggi);
     const ciclo = cicli[0] ?? null;
@@ -681,8 +851,10 @@ export function pianoAccantonamenti(d, oggi) {
     voce.mancanoCents = ciclo ? Math.max(0, voce.importoCents - fondoCents) : 0;
     voce.coperturaPercento = ciclo ? Math.min(100, Math.floor(fondoCents / Math.max(1, voce.importoCents) * 100)) : null;
     // Ritardo rispetto a un piano a quote costanti iniziato con il ciclo: atteso = importo × mesi passati / mesi del ciclo.
-    const inizioCiclo = ciclo ? meseInizioCiclo(d, r, ciclo.chiave) : null;
-    if (inizioCiclo && ciclo.chiave >= oggi) {
+    // Con la cifra costante le quote dei singoli impegni non sono costanti: il ritardo non si misura così.
+    const inizioCiclo = ciclo && !costanti ? meseInizioCiclo(d, r, ciclo.chiave) : null;
+    if (costanti && ciclo && ciclo.chiave >= oggi) { voce.attesoCents = null; voce.ritardoCents = null; }
+    else if (inizioCiclo && ciclo.chiave >= oggi) {
       const totali = mesiTra(inizioCiclo, meseDi(ciclo.chiave)) + 1, passati = Math.min(totali, Math.max(0, mesiTra(inizioCiclo, meseOggi)));
       voce.attesoCents = Math.floor(voce.importoCents * passati / totali);
       voce.ritardoCents = Math.max(0, voce.attesoCents - fondoCents);
@@ -721,7 +893,12 @@ export function pianoAccantonamenti(d, oggi) {
   }
   // Candidati: scadenze di spesa grosse o poco frequenti non ancora preparate.
   const candidati = d.ricorrenze.filter(r => r.tipo === 'spesa' && !r.fondo && r.importoCents >= SOGLIA_SPESA_GROSSA && (r.ogniMesi === 0 || r.ogniMesi >= 3) && prossimaData(d, r, oggi) !== null);
-  return { impegni, quotaMeseCents, versatoMeseCents, daVersareCents, regimeCents, margineCents, mesiPesanti, candidati, soloSpese };
+  // Scadenze comprese nel saldo senza aver usato il fondo (dati di versioni precedenti): da chiudere.
+  const nelSaldo = d.conto ? scadenzeNelSaldo(d, d.conto.data) : [];
+  // Cifra costante: quella di questo mese e del prossimo (null se il piano è per scadenza).
+  const cifre = sim.cifre;
+  return { impegni, quotaMeseCents, versatoMeseCents, daVersareCents, regimeCents, margineCents, mesiPesanti, candidati, soloSpese, nelSaldo,
+    quoteCostanti: costanti, cifraMeseCents: cifre ? cifre.get(meseOggi) ?? 0 : null, cifraProssimaCents: cifre ? cifre.get(spostaMese(meseOggi, 1)) ?? 0 : null };
 }
 // ---- Quanto versare nel mese: spese del mese + quote per le scadenze future ----
 // Mese selezionabile: dal mese corrente fino a 11 mesi dopo. Il calcolo dipende solo da scadenze,
@@ -754,9 +931,10 @@ export function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
   //    Mesi successivi: dalla simulazione che presuppone il piano rispettato nei mesi precedenti.
   const piano = corrente ? pianoAccantonamenti(d, oggi) : null;
   const accantonamenti = [];
+  const sim = simulatore(d, oggi, fine);
   for (const r of d.ricorrenze.filter(x => x.fondo)) {
     // Orizzonte lungo: la scadenza che la quota del mese prepara può cadere molto dopo il mese scelto.
-    const { eventi, cicli } = simulaImpegno(d, r, oggi, orizzonteDi(r, fine));
+    const { eventi, cicli } = sim.di(r, orizzonteDi(r, fine));
     // Parte di un impegno in scadenza nel mese che il fondo non copre: è una spesa del mese.
     for (const e of eventi) {
       if (e.quota || e.cents >= 0 || meseDi(e.data) !== mese) continue;
@@ -784,7 +962,8 @@ export function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
   const accantonamentoCents = accantonamenti.reduce((t, v) => somma(t, v.quotaCents), 0);
   const accantonatoCents = accantonamenti.reduce((t, v) => somma(t, v.versatoCents), 0);
   const totaleCents = somma(speseCents, accantonamentoCents);
-  // 3. Fattibilità: entrate ricorrenti previste nel mese (incassate o no) contro il totale da versare.
+  // 3. Fattibilità: entrate ricorrenti previste nel mese (incassate o no), meno la media delle spese di tutti
+  //    i giorni, contro il totale da versare. Le spese di tutti i giorni pesano solo sul verdetto, mai sulla quota.
   const conEntrate = d.ricorrenze.some(r => r.tipo === 'entrata');
   let entrateCents = 0;
   for (const r of d.ricorrenze.filter(x => x.tipo === 'entrata')) {
@@ -793,13 +972,33 @@ export function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
       entrateCents = somma(entrateCents, pagamenti.get(`${r.id}@${chiave}`)?.importoCents ?? importoOccorrenza(r, chiave));
     }
   }
+  const correnti = speseCorrentiMedie(d, oggi);
+  const disponibili = entrateCents - (correnti?.mediaCents ?? 0);
   const fattibilita = !conEntrate
-    ? { stato: 'senza-entrate', entrateCents: null, scartoCents: null }
-    : { stato: entrateCents >= totaleCents ? 'fattibile' : entrateCents >= speseCents ? 'solo-spese' : 'non-fattibile', entrateCents, scartoCents: entrateCents - totaleCents };
+    ? { stato: 'senza-entrate', entrateCents: null, speseCorrentiCents: null, mesiSpeseCorrenti: null, scartoCents: null }
+    : { stato: disponibili >= totaleCents ? 'fattibile' : disponibili >= speseCents ? 'solo-spese' : 'non-fattibile', entrateCents,
+      speseCorrentiCents: correnti?.mediaCents ?? null, mesiSpeseCorrenti: correnti?.mesi ?? null, scartoCents: disponibili - totaleCents };
   return {
     mese, corrente, soloSpese: corrente && meseSoloSpese(d, mese), spese, accantonamenti, speseCents, spesePagateCents, accantonamentoCents, accantonatoCents, totaleCents,
     restaCents: Math.max(0, totaleCents - spesePagateCents - accantonatoCents), fattibilita,
   };
+}
+// Media mensile delle spese di tutti i giorni: spese registrate senza scadenza (compreso «Non registrato»)
+// negli ultimi mesi completi. Il primo mese con movimenti, di solito parziale, si usa solo se è l'unico.
+// null senza almeno un mese completo di movimenti.
+export const MESI_SPESE_CORRENTI = 3;
+export function speseCorrentiMedie(d, oggi) {
+  const meseOggi = meseDi(oggi);
+  const primo = d.movimenti.map(m => meseDi(m.data)).sort()[0];
+  if (!primo || primo >= meseOggi) return null;
+  const dopoIlPrimo = spostaMese(primo, 1);
+  const da = [spostaMese(meseOggi, -MESI_SPESE_CORRENTI), dopoIlPrimo < meseOggi ? dopoIlPrimo : primo].sort().at(-1);
+  let totale = 0;
+  for (const m of d.movimenti) {
+    if (m.tipo === 'spesa' && m.serieId === undefined && meseDi(m.data) >= da && meseDi(m.data) < meseOggi) totale = somma(totale, m.importoCents);
+  }
+  const mesi = mesiTra(da, meseOggi);
+  return { mediaCents: Math.round(totale / mesi), mesi };
 }
 function nomeFondoLibero(d, titolo) {
   const base = titolo.trim().slice(0, 34);

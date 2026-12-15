@@ -303,6 +303,82 @@ test('confronta con la banca: coincide, oppure nuovo saldo da oggi', () => {
   assert.equal(h.api.dati.movimenti.length, 0, 'nuovo saldo senza movimenti');
 });
 
+test('fondi sullo stesso conto: scelta obbligatoria nel confronto, saldo della banca compresi i fondi', () => {
+  const dati = modello.aggiungiMovimento(modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-11-01', sogliaCents: 0 }, OGGI),
+    { id: 'q', tipo: 'risparmio', importoCents: 8000, categoria: 'Fondo emergenze', data: '2026-11-10' }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  h.click('confronta-banca');
+  assert.match(h.testo(), /I soldi accantonati nei fondi \(80,00 €\) stanno Sullo stesso conto Su un altro conto/);
+  h.node('#banca').value = '1000'; h.invia('form-banca');
+  assert.match(h.node('#errore-banca').textContent, /dove stanno i soldi accantonati/);
+  h.click('fondi-sul-conto', { valore: 'si' });
+  assert.equal(h.api.dati.conto.fondiSulConto, true);
+  assert.equal(h.node('#banca').value, '1000', 'la cifra scritta resta');
+  assert.match(h.testo(), /si aggiungono i 80,00 € accantonati/);
+  h.invia('form-banca');
+  assert.match(h.testo(), /Il saldo coincide con la banca/);
+  assert.match(h.testo(), /compresi 80,00 € nei fondi/);
+  h.click('allinea', { modo: 'conferma' });
+  // Correggi il saldo: precompilato con la cifra della banca, salvato come disponibile.
+  h.click('correggi-saldo');
+  assert.match(h.testo(), /Saldo in banca oggi, fondi compresi/);
+  assert.match(h.html(), /id="saldo"[^>]*value="1000,00"/);
+  h.node('#saldo').value = '950'; h.invia('form-conto');
+  assert.equal(modello.saldoAttuale(h.api.dati), 87000);
+  h.click('vista', { vista: 'impostazioni' });
+  assert.match(h.testo(), /Serve al confronto con la banca/);
+  h.click('fondi-sul-conto', { valore: 'no' });
+  assert.equal(h.api.dati.conto.fondiSulConto, false);
+});
+
+test('scadenza di un impegno già nel saldo: avviso in Acqua alla gola, chiusura con il fondo e annulla', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: '2026-10-01', sogliaCents: 0 }, '2026-10-01');
+  d = modello.aggiungiImpegno(d, { id: 'rata', titolo: 'Rata', importoCents: 12000, categoria: 'Altro', inizio: '2026-11-10', ogniMesi: 12, giaAccantonatoCents: 12000, idAccantonato: 'g' }, '2026-10-01');
+  const vecchio = { ...d, conto: { ...d.conto, saldoCents: 70000, data: '2026-11-15', verificato: '2026-11-15', inclusi: [] } };
+  const h = harness({ [KEY]: v5(vecchio) });
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Già pagate secondo il saldo/);
+  assert.match(h.testo(), /10 nov Rata 120,00 €/);
+  h.click('chiudi-nel-saldo');
+  assert.equal(modello.fondoDi(h.api.dati, 'rata'), 0);
+  assert.equal(modello.saldoAttuale(h.api.dati), 70000);
+  assert.doesNotMatch(h.testo(), /Già pagate secondo il saldo/);
+  h.click('annulla');
+  assert.equal(modello.fondoDi(h.api.dati, 'rata'), 12000, 'annulla ripristina il fondo');
+  // Nuovo saldo dalla Home: chiude la scadenza e lo dice.
+  h.click('correggi-saldo');
+  h.node('#saldo').value = '700'; h.invia('form-conto');
+  assert.match(h.node('#errore-conto').textContent, /dove stanno i soldi accantonati/, 'con fondi pieni la scelta è obbligatoria');
+  h.click('fondi-sul-conto', { valore: 'no' });
+  h.invia('form-conto');
+  assert.equal(modello.fondoDi(h.api.dati, 'rata'), 0);
+  assert.match(h.toast(), /Già comprese nel saldo e pagate con il fondo: Rata del 10 nov/);
+});
+
+test('cifra costante e spese di tutti i giorni nel verdetto: scelta in Acqua alla gola, Home coerente', () => {
+  let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 500000, data: '2026-11-01', sogliaCents: 0 }, OGGI);
+  d = modello.aggiungiRicorrenza(d, { id: 'stip', tipo: 'entrata', titolo: 'Stipendio', importoCents: 100000, categoria: 'Stipendio', inizio: '2026-11-27', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  d = modello.aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Altro', inizio: '2027-01-05', ogniMesi: 12 }, OGGI);
+  d = modello.aggiungiImpegno(d, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Altro', inizio: '2027-10-10', ogniMesi: 12 }, OGGI);
+  for (const [id, data, importoCents] of [['a', '2026-08-20', 1000], ['b', '2026-09-10', 80000], ['c', '2026-10-10', 80000]]) d = modello.aggiungiMovimento(d, { id, tipo: 'spesa', importoCents, categoria: 'Spesa', data }, OGGI);
+  const h = harness({ [KEY]: v5(d) });
+  h.click('vista', { vista: 'acqua' });
+  assert.match(h.testo(), /Come mettere da parte Modo delle quote Per scadenza Cifra costante/);
+  assert.match(h.testo(), /meno le spese di tutti i giorni \(media degli ultimi 2 mesi\) 800,00 €/);
+  assert.match(h.testo(), /Fattibile : entrate previste 1000,00 € meno le spese di tutti i giorni .* ti restano 50,00 €/, '1000 − 800 € di spese correnti − 150 € del piano');
+  const variabile = modello.pianoAccantonamenti(h.api.dati, OGGI).daVersareCents;
+  h.click('quote-costanti', { valore: 'si' });
+  assert.equal(h.api.dati.quoteCostanti, true);
+  const p = modello.pianoAccantonamenti(h.api.dati, OGGI);
+  assert.ok(p.daVersareCents < variabile, 'la cifra costante distribuisce il bollo vicino');
+  assert.match(h.testo(), new RegExp(`questo mese ${testoPiano(modello.euro(p.cifraMeseCents)).replace('.', '\\.')}`));
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Cifra costante del mese/);
+  h.click('vista', { vista: 'acqua' });
+  h.click('quote-costanti', { valore: 'no' });
+  assert.equal(h.api.dati.quoteCostanti, undefined);
+});
+
 test('accantonare: dalla Home al fondo, saldo disponibile ridotto e prelievo oltre il fondo rifiutato', () => {
   const h = harness();
   h.saldo('1000', '200');

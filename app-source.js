@@ -1,4 +1,4 @@
-import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi, scadenzaConStessoPagamento } from './movimenti.js';
+import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, saldoAttuale, confrontaConBanca, allineaConBanca, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi, scadenzaConStessoPagamento, impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, impostaQuoteCostanti } from './movimenti.js';
 import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
 import { datiEsempio } from './esempio.js';
 import { leggiQr, ErroreQr, codiceAvvisoValido, codiceFiscaleEnteValido } from './qr.js';
@@ -438,12 +438,28 @@ function vistaRegistra() {
 }
 
 // ---- Home -----------------------------------------------------------------
+// Dove stanno i soldi accantonati: decide se la banca li mostra nel saldo. Serve solo se ci sono fondi.
+function serveSceltaFondi() { return dati.conto !== null && totaleFondi(dati.movimenti) > 0; }
+function sceltaFondi() {
+  const v = dati.conto?.fondiSulConto;
+  return `<fieldset class="chips"><legend>I soldi accantonati nei fondi (${escapeHtml(euro(totaleFondi(dati.movimenti)))}) stanno</legend>
+    <button type="button" class="chip" data-action="fondi-sul-conto" data-valore="si" aria-pressed="${v === true}">Sullo stesso conto</button>
+    <button type="button" class="chip" data-action="fondi-sul-conto" data-valore="no" aria-pressed="${v === false}">Su un altro conto</button></fieldset>`;
+}
+function impostaSceltaFondi(valore) {
+  // I campi già scritti restano dopo il ridisegno (il saldo solo se l'utente l'ha cambiato).
+  const campi = ['#banca', '#soglia', '#saldo'].map(sel => [sel, document.querySelector(sel)]).filter(([, n]) => n && (n.id !== 'saldo' || n.value !== n.dataset.iniziale)).map(([sel, n]) => [sel, n.value]);
+  const ripristina = () => { for (const [sel, v] of campi) { const n = document.querySelector(sel); if (n) n.value = v; } };
+  const esito = commit(d => impostaFondiSulConto(d, valore, todayIso()));
+  if (esito?.then) esito.then(ripristina); else ripristina();
+}
 function formConto(oggi) {
-  const attuale = saldoAttuale(dati);
+  const attuale = saldoInBanca(dati), sulConto = dati.conto?.fondiSulConto === true;
   const valore = attuale === null ? '' : importoPerCampo(Math.abs(attuale));
   return `<form id="form-conto" class="form-conto" novalidate autocomplete="off">
+    ${serveSceltaFondi() ? sceltaFondi() : ''}
     <div class="riga-campi">
-      <label class="campo" for="saldo"><span>Saldo del conto oggi (€)</span><input id="saldo" inputmode="decimal" placeholder="es. 1.250,00" value="${escapeHtml(valore)}" aria-describedby="errore-conto" required></label>
+      <label class="campo" for="saldo"><span>${sulConto ? 'Saldo in banca oggi, fondi compresi (€)' : 'Saldo del conto oggi (€)'}</span><input id="saldo" inputmode="decimal" placeholder="es. 1.250,00" value="${escapeHtml(valore)}" data-iniziale="${escapeHtml(valore)}" aria-describedby="errore-conto" required></label>
       <label class="campo" for="soglia"><span>Soglia minima da non superare (€)</span><input id="soglia" inputmode="decimal" placeholder="0" value="${dati.conto?.sogliaCents ? escapeHtml(importoPerCampo(dati.conto.sogliaCents)) : ''}"></label>
     </div>
     <button type="button" class="chip" data-action="saldo-negativo" aria-pressed="${contoNegativo}">Conto in rosso (saldo negativo)</button>
@@ -460,12 +476,18 @@ function salvaConto() {
   const testoSoglia = valoreCampo('#soglia').trim();
   const soglia = testoSoglia === '' || leggiImportoConSegno(testoSoglia) === 0 ? 0 : leggiImporto(testoSoglia);
   if (soglia === null) { erroreForm('Soglia minima non valida: lascia vuoto o inserisci un importo.', '#errore-conto', '#soglia'); return; }
-  commit(d => impostaConto(d, { saldoCents: saldo, data: oggi, sogliaCents: soglia }, oggi), {
-    messaggio: `Saldo impostato: ${euro(saldo)} al ${dataBreve(oggi)}.`,
+  if (serveSceltaFondi() && dati.conto.fondiSulConto === undefined) { erroreForm('Indica dove stanno i soldi accantonati: sullo stesso conto o su un altro.', '#errore-conto', '#saldo'); return; }
+  commit(d => impostaConto(d, { saldoCents: saldo, data: oggi, sogliaCents: soglia, daBanca: true }, oggi), {
+    messaggio: `Saldo impostato: ${euro(saldo)} al ${dataBreve(oggi)}.${testoNelSaldo(scadenzeNelSaldo(dati, oggi))}`,
     dopo: () => { modificaConto = false; contoNegativo = false; },
     errore: m => erroreForm(m, '#errore-conto', '#saldo'),
   });
 }
+// Scadenze di impegni che il nuovo saldo comprende già: diventano pagate usando il fondo.
+function testoNelSaldo(elenco) {
+  return elenco.length ? ` Già comprese nel saldo e pagate con il fondo: ${elenco.map(s => `${s.titolo} del ${dataBreve(s.chiave)}`).join(', ')}.` : '';
+}
+function idsNelSaldo(elenco) { return new Set(elenco.flatMap(s => [idNelSaldo(s.serieId, s.chiave), `${idNelSaldo(s.serieId, s.chiave)}:fondo`])); }
 function righeScadenze(elenco) {
   return `<ul class="righe">${elenco.map(s => `<li class="riga riga-scadenza${s.scaduta ? ' scaduta' : ''}">
     <span class="riga-data">${escapeHtml(dataBreve(s.data))}</span>
@@ -568,8 +590,9 @@ function rigaControlloBanca(oggi) {
 function pannelloConfronto(oggi) {
   if (confronto.fase === 'inserisci') {
     return `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">Confronta con la banca</h1>
-      <p class="nota-piccola">Apri l’app della banca e copia il <strong>saldo disponibile</strong> (non quello contabile). L’app ti dirà se coincide.</p>
+      <p class="nota-piccola">Apri l’app della banca e copia il <strong>saldo disponibile</strong> (non quello contabile). L’app ti dirà se coincide.${dati.conto.fondiSulConto && serveSceltaFondi() ? ` Al saldo dell’app si aggiungono i ${escapeHtml(euro(totaleFondi(dati.movimenti)))} accantonati, perché stanno sullo stesso conto.` : ''}</p>
       <form id="form-banca" class="form-conto" novalidate autocomplete="off">
+        ${serveSceltaFondi() ? sceltaFondi() : ''}
         <label class="campo" for="banca"><span>Saldo disponibile in banca oggi (€)</span><input id="banca" inputmode="decimal" placeholder="es. 1.250,00" aria-describedby="errore-banca" required></label>
         <button type="button" class="chip" data-action="saldo-negativo" aria-pressed="${contoNegativo}">Conto in rosso (saldo negativo)</button>
         <p class="errore" id="errore-banca" role="alert"></p>
@@ -577,14 +600,15 @@ function pannelloConfronto(oggi) {
       </form></section>`;
   }
   const c = confrontaConBanca(dati, confronto.bancaCents, oggi);
-  const intestazione = `<div class="cifre"><div><span>Saldo nell’app</span><strong>${escapeHtml(euro(c.appCents))}</strong></div><div><span>Saldo in banca</span><strong>${escapeHtml(euro(c.bancaCents))}</strong></div><div><span>Differenza</span><strong class="${c.differenzaCents < 0 ? 'negativo' : c.differenzaCents > 0 ? 'importo-entrata' : ''}">${c.differenzaCents > 0 ? '+' : ''}${escapeHtml(euro(c.differenzaCents))}</strong></div></div>`;
+  const intestazione = `<div class="cifre"><div><span>Saldo nell’app</span><strong>${escapeHtml(euro(c.appCents))}</strong>${c.fondiSulConto && c.fondiCents > 0 ? `<small>compresi ${escapeHtml(euro(c.fondiCents))} nei fondi</small>` : ''}</div><div><span>Saldo in banca</span><strong>${escapeHtml(euro(c.bancaCents))}</strong></div><div><span>Differenza</span><strong class="${c.differenzaCents < 0 ? 'negativo' : c.differenzaCents > 0 ? 'importo-entrata' : ''}">${c.differenzaCents > 0 ? '+' : ''}${escapeHtml(euro(c.differenzaCents))}</strong></div></div>`;
   if (c.differenzaCents === 0) {
     return `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">Il saldo coincide con la banca</h1>${intestazione}
-      <div class="azioni"><button class="button primario" type="button" data-action="allinea" data-modo="conferma">Fatto</button></div></section>`;
+      ${notaNelSaldo(c.nelSaldo)}<div class="azioni"><button class="button primario" type="button" data-action="allinea" data-modo="conferma">Fatto</button></div></section>`;
   }
   const verso = c.differenzaCents < 0 ? `In banca ci sono ${euro(-c.differenzaCents)} in meno: di solito sono spese non registrate.` : `In banca ci sono ${euro(c.differenzaCents)} in più: di solito è un’entrata non registrata.`;
   return `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">Il saldo non coincide</h1>${intestazione}
     <p>${escapeHtml(verso)}</p>
+    ${notaNelSaldo(c.nelSaldo)}
     ${c.daConfermare.length ? `<h3 class="titolo-scadute">Prima controlla: scadenze non ancora confermate (${c.daConfermare.length})</h3>${righeScadenze(c.daConfermare)}` : ''}
     <p class="nota-piccola">Se manca un movimento che ricordi, registralo da Registra e torna qui: la differenza si aggiorna.</p>
     <div class="azioni">
@@ -595,9 +619,13 @@ function pannelloConfronto(oggi) {
     <p class="nota-piccola">«Non registrato» resta nel Report tra le spese (o le entrate), così vedi quanto ti sfugge ogni mese. «Nuovo saldo» riparte da oggi senza aggiungere movimenti.</p>
   </section>`;
 }
+function notaNelSaldo(elenco) {
+  return elenco.length ? `<p class="nota-piccola">Già comprese nel saldo, quindi pagate con il loro fondo: ${elenco.map(s => `${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.chiave))}`).join(', ')}.</p>` : '';
+}
 function salvaBanca() {
   let cents = leggiImportoConSegno(valoreCampo('#banca'));
   if (cents === null) { erroreForm('Inserisci il saldo che vedi in banca, ad esempio 1.250,00.', '#errore-banca', '#banca'); return; }
+  if (serveSceltaFondi() && dati.conto.fondiSulConto === undefined) { erroreForm('Indica dove stanno i soldi accantonati: sullo stesso conto o su un altro.', '#errore-banca', '#banca'); return; }
   if (contoNegativo && cents !== 0) cents = -Math.abs(cents);
   confronto = { bancaCents: cents };
   contoNegativo = false;
@@ -607,8 +635,9 @@ function allinea(modo) {
   if (typeof confronto?.bancaCents !== 'number') return;
   const oggi = todayIso(), banca = confronto.bancaCents, id = nuovoId();
   const contoPrima = JSON.parse(JSON.stringify(dati.conto));
-  // Annulla: ripristina solo il conto e toglie l'eventuale movimento di differenza, senza toccare il resto.
-  const annulla = d => ({ ...d, conto: contoPrima, movimenti: d.movimenti.filter(m => m.id !== id) });
+  // Annulla: ripristina solo il conto e toglie il movimento di differenza e le scadenze chiuse perché comprese nel saldo.
+  const chiuse = idsNelSaldo(scadenzeNelSaldo(dati, modo === 'saldo' ? oggi : dati.conto.data));
+  const annulla = d => ({ ...d, conto: contoPrima, movimenti: d.movimenti.filter(m => m.id !== id && !chiuse.has(m.id)) });
   const messaggi = { conferma: 'Saldo verificato con la banca.', differenza: 'Differenza registrata: il saldo ora coincide con la banca.', saldo: `Nuovo saldo: ${euro(banca)} al ${dataBreve(oggi)}.` };
   const fatto = () => { confronto = null; };
   if (modo === 'conferma') commit(d => allineaConBanca(d, banca, 'conferma', oggi), { messaggio: messaggi.conferma, dopo: fatto });
@@ -657,7 +686,7 @@ function cardAccantonaHome(oggi) {
       </div>
       <div class="anello" style="--p:${fatto}" role="img" aria-label="Quota del mese messa da parte al ${fatto}%"><span aria-hidden="true">${fatto}%<small>del mese</small></span></div>
     </div>
-    <p class="nota-piccola">Quota del mese ${escapeHtml(euro(p.quotaMeseCents))}, già messi da parte ${escapeHtml(euro(p.versatoMeseCents))}. Le spese di tutti i giorni non cambiano questa cifra.</p>
+    <p class="nota-piccola">${p.quoteCostanti ? 'Cifra costante del mese' : 'Quota del mese'} ${escapeHtml(euro(p.quotaMeseCents))}, già messi da parte ${escapeHtml(euro(p.versatoMeseCents))}. Le spese di tutti i giorni non cambiano questa cifra.</p>
     ${ritardo > 0 ? `<p class="avviso-riga" role="note"><strong>In ritardo di ${escapeHtml(euro(ritardo))}</strong> rispetto a quote costanti: le prossime quote sono un po’ più alte per recuperare.</p>` : ''}
     ${p.daVersareCents > 0 && !p.soloSpese ? `<div class="azioni"><button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button></div>` : ''}
     <h3>Prossime spese certe</h3>
@@ -671,9 +700,34 @@ function statoCopertura(v) {
   if (v.stato === 'coperto') return badge('ok', '✓ Coperta: i soldi sono pronti.');
   if (v.ritardoCents > 0) return badge('ritardo', `! In ritardo di ${escapeHtml(euro(v.ritardoCents))} · coperta al ${v.coperturaPercento}%`);
   if (v.ritardoCents === 0) return badge('linea', `In linea · coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`);
+  if (dati.quoteCostanti) return badge('linea', `Coperta al ${v.coperturaPercento}% · ${v.quotaCents ? `questo mese ${escapeHtml(euro(v.quotaCents))}` : 'prima le scadenze più vicine'}`);
   return badge('linea', `Coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`);
 }
 const STATI_IMPEGNO = { rimandato: 'Rimandato: questo mese solo spese fisse', coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
+// Dati di versioni precedenti: scadenze comprese nel saldo senza usare il fondo.
+function giaNelSaldo(p) {
+  if (!p.nelSaldo.length) return '';
+  return `<section class="card" aria-labelledby="titolo-nel-saldo"><h2 id="titolo-nel-saldo">Già pagate secondo il saldo</h2>
+    <p class="avviso-riga" role="note">Queste scadenze cadono entro il saldo del ${escapeHtml(dataBreve(dati.conto.data))}, che le comprende già, ma il loro fondo non è stato usato: il ciclo successivo risulterebbe coperto senza esserlo.</p>
+    <ul class="righe">${p.nelSaldo.map(s => `<li class="riga"><span class="riga-data">${escapeHtml(dataBreve(s.chiave))}</span><span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span></span><strong class="importo-spesa">${escapeHtml(euro(s.importoCents))}</strong></li>`).join('')}</ul>
+    <div class="azioni"><button class="button primario" type="button" data-action="chiudi-nel-saldo">Segna pagate con il fondo</button></div></section>`;
+}
+// Come calcolare le quote: per scadenza (ogni impegno la sua) o una cifra costante per tutti.
+function sceltaQuote(p) {
+  return `<section class="card" aria-labelledby="titolo-modo-quote"><h2 id="titolo-modo-quote">Come mettere da parte</h2>
+    <fieldset class="chips"><legend class="visually-hidden">Modo delle quote</legend>
+      <button type="button" class="chip" data-action="quote-costanti" data-valore="no" aria-pressed="${!p.quoteCostanti}">Per scadenza</button>
+      <button type="button" class="chip" data-action="quote-costanti" data-valore="si" aria-pressed="${p.quoteCostanti}">Cifra costante</button></fieldset>
+    <p class="nota-piccola">${p.quoteCostanti
+      ? `Una sola cifra al mese per tutti gli impegni, la più bassa che li copre tutti in tempo: questo mese ${escapeHtml(euro(p.cifraMeseCents))}, il prossimo ${escapeHtml(euro(p.cifraProssimaCents))}. Va prima alla scadenza più vicina. Comoda per un bonifico automatico.`
+      : 'Ogni impegno ha la sua quota fino alla scadenza: il totale cambia da un mese all’altro. Con «Cifra costante» versi sempre circa la stessa cifra.'}</p></section>`;
+}
+function confermaGiaNelSaldo() {
+  const oggi = todayIso(), ids = idsNelSaldo(scadenzeNelSaldo(dati, dati.conto.data));
+  commitAnnullabile(d => chiudiScadenzeNelSaldo(d, oggi),
+    d => ({ ...d, movimenti: d.movimenti.filter(m => !ids.has(m.id)), conto: { ...d.conto, inclusi: d.conto.inclusi.filter(x => !ids.has(x)) } }),
+    'Scadenze segnate pagate: il fondo è stato usato.');
+}
 function vistaAcqua() {
   const oggi = todayIso(), p = pianoAccantonamenti(dati, oggi), meseOggi = meseDi(oggi);
   const attivi = p.impegni.filter(v => v.stato !== 'concluso');
@@ -718,6 +772,8 @@ function vistaAcqua() {
     </form></section>`;
   return `<h1>Acqua alla gola</h1>
   <p class="nota-piccola">Le spese grosse che sai che arriveranno. Metti da parte un po’ ogni mese: quando arrivano le paghi dal fondo e il saldo non ne risente.</p>
+  ${giaNelSaldo(p)}
+  ${attivi.length > 1 ? sceltaQuote(p) : ''}
   ${mese}
   ${avanzi(p)}
   ${attivi.length ? `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">I tuoi impegni (${attivi.length})</h2><ul class="impegni">${righeImpegni}</ul></section>` : '<section class="card"><p class="vuoto">Nessun impegno ancora. Aggiungi le spese grosse dell’anno: assicurazioni, tasse, bollo, manutenzioni, regali di Natale.</p></section>'}
@@ -751,13 +807,15 @@ function cardVersamento(oggi, p) {
     return `<li><span>${escapeHtml(v.titolo)} <span class="riga-dettaglio">${escapeHtml(quando)}${f.corrente && v.versatoCents ? ` · già versati ${escapeHtml(euro(v.versatoCents))}` : ''}</span></span><strong>${escapeHtml(euro(v.quotaCents))}</strong></li>`;
   };
   const fa = f.fattibilita;
+  // Le spese di tutti i giorni riducono le entrate solo nel verdetto: la cifra da versare non cambia.
+  const entrate = fa.speseCorrentiCents ? `Entrate previste ${escapeHtml(euro(fa.entrateCents))} meno le spese di tutti i giorni (media ${fa.mesiSpeseCorrenti === 1 ? 'dell’ultimo mese' : `degli ultimi ${fa.mesiSpeseCorrenti} mesi`}) ${escapeHtml(euro(fa.speseCorrentiCents))}` : `Entrate previste ${escapeHtml(euro(fa.entrateCents))}`;
   const verdetto = fa.stato === 'senza-entrate'
     ? '<p class="nota-piccola">Aggiungi le entrate ricorrenti (es. lo stipendio) per sapere se è fattibile. <button class="text-button" type="button" data-action="nuova-entrata">+ Entrata ricorrente</button></p>'
     : fa.stato === 'fattibile'
-      ? `<p class="esito esito-ok" role="status"><strong>Fattibile</strong>: entrate previste ${escapeHtml(euro(fa.entrateCents))}, ti restano ${escapeHtml(euro(fa.scartoCents))}.</p>`
+      ? `<p class="esito esito-ok" role="status"><strong>Fattibile</strong>: ${entrate.charAt(0).toLowerCase()}${entrate.slice(1)}, ti restano ${escapeHtml(euro(fa.scartoCents))}.</p>`
       : fa.stato === 'solo-spese'
-        ? `<p class="esito esito-ko" role="status"><strong>Attenzione: le entrate coprono solo le spese fisse</strong>. Entrate previste ${escapeHtml(euro(fa.entrateCents))}, per accantonare tutto mancano ${escapeHtml(euro(-fa.scartoCents))}. Puoi scegliere «Solo spese fisse» e recuperare nei mesi successivi.</p>`
-        : `<p class="esito esito-ko" role="status"><strong>Attenzione: non fattibile con le entrate attuali</strong>. Entrate previste ${escapeHtml(euro(fa.entrateCents))}, mancano ${escapeHtml(euro(-fa.scartoCents))}. Rivedi gli importi, sposta una scadenza o usa i risparmi.</p>`;
+        ? `<p class="esito esito-ko" role="status"><strong>Attenzione: le entrate coprono solo le spese fisse</strong>. ${entrate}, per accantonare tutto mancano ${escapeHtml(euro(-fa.scartoCents))}. Puoi scegliere «Solo spese fisse» e recuperare nei mesi successivi.</p>`
+        : `<p class="esito esito-ko" role="status"><strong>Attenzione: non fattibile con le entrate attuali</strong>. ${entrate}, mancano ${escapeHtml(euro(-fa.scartoCents))}. Rivedi gli importi, sposta una scadenza o usa i risparmi.</p>`;
   const avanzamento = f.corrente
     ? `<p class="nota-piccola">Già fatto: pagati ${escapeHtml(euro(f.spesePagateCents))}, accantonati ${escapeHtml(euro(f.accantonatoCents))}. <strong>Resta ${escapeHtml(euro(f.restaCents))}</strong>.</p>`
     : '<p class="nota-piccola">Previsione: presuppone che nei mesi precedenti tu segua il piano.</p>';
@@ -1064,6 +1122,7 @@ function vistaImpostazioni() {
   return `<h1>Impostazioni</h1>
   <section class="card" aria-labelledby="titolo-conto"><h2 id="titolo-conto">Saldo del conto</h2>
     ${dati.conto ? `<p>Saldo di riferimento ${escapeHtml(euro(dati.conto.saldoCents))} al ${escapeHtml(dataBreve(dati.conto.data))}, soglia minima ${escapeHtml(euro(dati.conto.sogliaCents))}.</p>` : '<p>Saldo non ancora impostato.</p>'}
+    ${dati.conto ? `${sceltaFondi()}<p class="nota-piccola">Serve al confronto con la banca: se i fondi stanno sullo stesso conto, la banca mostra saldo e fondi insieme.</p>` : ''}
     <div class="azioni"><button class="button" type="button" data-action="correggi-saldo">${dati.conto ? 'Correggi saldo o soglia' : 'Imposta il saldo'}</button></div>
   </section>
   <section class="card" aria-labelledby="titolo-profilo"><h2 id="titolo-profilo">Profilo</h2>
@@ -1182,9 +1241,12 @@ function handleClick(event) {
       break;
     }
     case 'salta': salta(id, chiave); break;
-    case 'correggi-saldo': confronto = null; modificaConto = true; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#saldo')?.focus(); break;
+    case 'correggi-saldo': confronto = null; modificaConto = true; contoNegativo = (saldoInBanca(dati) ?? 0) < 0; vai('home'); document.querySelector('#saldo')?.focus(); break;
     case 'annulla-conto': modificaConto = false; contoNegativo = false; render(); break;
     case 'saldo-negativo': contoNegativo = !contoNegativo; render(); break;
+    case 'fondi-sul-conto': if (['si', 'no'].includes(button.dataset.valore)) impostaSceltaFondi(button.dataset.valore === 'si'); break;
+    case 'chiudi-nel-saldo': confermaGiaNelSaldo(); break;
+    case 'quote-costanti': if (['si', 'no'].includes(button.dataset.valore)) commit(d => impostaQuoteCostanti(d, button.dataset.valore === 'si', todayIso()), { messaggio: button.dataset.valore === 'si' ? 'Cifra costante: una sola quota al mese per tutti gli impegni.' : 'Quote per scadenza.' }); break;
     case 'accantona':
       resetBozza({ tieniTipo: false }); bozza.tipo = 'risparmio'; vai('registra');
       break;
