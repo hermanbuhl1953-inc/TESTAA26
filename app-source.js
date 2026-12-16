@@ -4,7 +4,8 @@ import { datiEsempio } from './esempio.js';
 import { leggiQr, ErroreQr, codiceAvvisoValido, codiceFiscaleEnteValido } from './qr.js';
 import { pagaConDaQr, istruzioniPagamento } from './pagamenti.js';
 
-// Interfaccia: Home (saldo e scadenze), Registra, Scadenze, Report, Impostazioni.
+// Interfaccia: Home (saldo e scadenze), Scadenze, Risparmio (Acqua alla gola), Movimenti (Report), Impostazioni;
+// il «+» apre il foglio per registrare o modificare un movimento.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
 
 // Il bootstrap della shell sostituisce il body, non i metadati in head.
@@ -24,37 +25,39 @@ syncThemeColorMetadata();
 // Archivio locale (archivio.js): Web Lock esclusivo, controllo tra schede, chiavi precedenti intatte.
 const archivio = creaArchivio({ storage: localStorage, locks: navigator.locks, schema: SCHEMA_MOVIMENTI });
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
-const SCHEDE = [['home', 'Home'], ['registra', 'Registra'], ['acqua', 'Acqua alla gola'], ['scadenze', 'Scadenze'], ['report', 'Report']];
-const VISTE = [...SCHEDE.map(([v]) => v), 'impostazioni'];
+// Pagine. «registra» non è una pagina: apre il foglio «Nuovo movimento» sopra la pagina corrente
+// (resta accettato in ?vista= e in data-vista per le scorciatoie e i link già esistenti).
+const VISTE = ['home', 'acqua', 'scadenze', 'report', 'impostazioni'];
 // Barra di navigazione: 4 macro aree. «Home» apre subito il quadro con i dati chiave; le altre aprono un
 // sottomenu con le voci dell'area (pensato come foglio dal basso su telefono, come nelle app native).
 // Una voce porta a una scheda, a una sua sezione (data-sezione) o avvia un'azione (es. registra una spesa).
+// Al centro il «+»: apre il foglio per registrare da qualsiasi pagina, sempre sotto il pollice.
 const AREE = [
   { id: 'home', etichetta: 'Home', icona: 'home', viste: ['home'] },
-  { id: 'movimenti', etichetta: 'Movimenti', icona: 'registra', viste: ['registra', 'report'], voci: [
-    { testo: 'Registra una spesa', azione: 'registra-tipo', dati: { tipo: 'spesa' } },
-    { testo: 'Registra un’entrata', azione: 'registra-tipo', dati: { tipo: 'entrata' } },
-    { testo: 'Accantona in un fondo', azione: 'accantona' },
-    { testo: 'Report del mese', azione: 'sezione', dati: { vista: 'report', sezione: 'titolo-categorie' } },
-    { testo: 'Tutti i movimenti del mese', azione: 'sezione', dati: { vista: 'report', sezione: 'titolo-elenco' } },
-  ] },
-  { id: 'risparmio', etichetta: 'Risparmio', icona: 'acqua', viste: ['acqua'], voci: [
-    { testo: 'Quanto mettere da parte questo mese', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-versare' } },
-    { testo: 'Le spese certe nel piano', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-impegni' } },
-    { testo: 'Fondo imprevisti', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-imprevisti' } },
-    { testo: '+ Nuova spesa futura', azione: 'nuova-spesa-futura' },
-  ] },
   { id: 'scadenze', etichetta: 'Scadenze', icona: 'scadenze', viste: ['scadenze'], voci: [
     { testo: 'Prossimi pagamenti', azione: 'sezione', dati: { vista: 'scadenze', sezione: 'titolo-calendario' } },
     { testo: 'Abbonamenti e ricorrenze', azione: 'sezione', dati: { vista: 'scadenze', sezione: 'titolo-attive' } },
     { testo: '+ Nuova scadenza o abbonamento', azione: 'nuova-scadenza' },
     { testo: '+ Nuova entrata ricorrente', azione: 'nuova-entrata' },
   ] },
+  { id: 'nuovo', etichetta: 'Nuovo', icona: 'piu', viste: [] },
+  { id: 'risparmio', etichetta: 'Risparmio', icona: 'acqua', viste: ['acqua'], voci: [
+    { testo: 'Quanto mettere da parte questo mese', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-versare' } },
+    { testo: 'Le spese certe nel piano', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-impegni' } },
+    { testo: 'Fondo imprevisti', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-imprevisti' } },
+    { testo: '+ Nuova spesa futura', azione: 'nuova-spesa-futura' },
+  ] },
+  { id: 'movimenti', etichetta: 'Movimenti', icona: 'report', viste: ['report'], voci: [
+    { testo: 'Report del mese', azione: 'sezione', dati: { vista: 'report', sezione: 'titolo-categorie' } },
+    { testo: 'Tutti i movimenti del mese', azione: 'sezione', dati: { vista: 'report', sezione: 'titolo-elenco' } },
+    { testo: 'Accantona in un fondo', azione: 'accantona' },
+  ] },
 ];
 // Icone delle schede: SVG in linea (nessuna risorsa esterna), decorative: l'etichetta resta testo.
 const ICONE = {
   home: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
   registra: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',
+  piu: '<path d="M12 5v14M5 12h14"/>',
   acqua: '<path d="M12 3.5c3.2 4 6 7.2 6 10.3a6 6 0 0 1-12 0c0-3.1 2.8-6.3 6-10.3z"/><path d="M8.5 14.5a3.5 3.5 0 0 0 3.5 3"/>',
   scadenze: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
   report: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
@@ -74,6 +77,11 @@ let vista = 'home';
 // Area con il sottomenu aperto (id di AREE) oppure null; dettagli del saldo aperti in Home.
 let areaAperta = null;
 let dettagliSaldoAperti = false;
+// Foglio «Nuovo movimento / Modifica»: si apre dal basso sopra la pagina corrente, che resta sotto.
+let foglio = false;
+let piuOpzioni = false;
+let fuocoPrimaFoglio = null;   // controllo da cui si è aperto il foglio: ci torna il focus alla chiusura
+let fuocoForzato = null;       // selettore da mettere a fuoco al prossimo render (oppure '' = contenuto)
 let periodo = 3;
 let meseReport = meseDi(todayIso());
 let filtroCategoria = null;
@@ -375,7 +383,7 @@ function categoriaScelta(tipo) {
   const gruppo = gruppoCategoria(tipo), elenco = dati.categorie[gruppo];
   const scelta = bozza.categoria[gruppo];
   if (scelta && (elenco.includes(scelta) || bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null)) return scelta;
-  return elenco[0];
+  return categorieOrdinate(gruppo)[0];
 }
 function valoreCampo(selector) { return String(document.querySelector(selector)?.value ?? ''); }
 function erroreForm(message, selector = '#errore-movimento', fuoco = '#importo') {
@@ -383,8 +391,9 @@ function erroreForm(message, selector = '#errore-movimento', fuoco = '#importo')
   if (node) node.textContent = message;
   document.querySelector(fuoco)?.focus();
 }
+// Dopo il salvataggio il foglio si chiude e si torna dove si era; tipo e categoria restano per la prossima volta.
 function dopoSalvataggio(tipo, categoria) {
-  return () => { resetBozza(); bozza.tipo = tipo; bozza.categoria[gruppoCategoria(tipo)] = categoria; vista = 'registra'; focusImporto = true; };
+  return () => { resetBozza(); bozza.tipo = tipo; bozza.categoria[gruppoCategoria(tipo)] = categoria; chiudiFoglioStato(); };
 }
 function salvaMovimento() {
   if (salvataggioInCorso) return;
@@ -503,9 +512,7 @@ function apriModifica(id) {
   resetBozza({ tieniTipo: false });
   Object.assign(bozza, { tipo: m.tipo, importo: importoPerCampo(m.importoCents), data: m.data, nota: m.nota ?? '', modificaId: m.id });
   bozza.categoria[gruppoCategoria(m.tipo)] = m.categoria;
-  vista = 'registra'; focusImporto = true;
-  render();
-  window.scrollTo?.(0, 0);
+  apriFoglio();
 }
 function apriModificaRicorrenza(id) {
   const r = dati.ricorrenze.find(x => x.id === id);
@@ -515,16 +522,14 @@ function apriModificaRicorrenza(id) {
   const importo = r.aumentoAnnuo ? importoOccorrenza(r, prossimaData(dati, r, todayIso()) ?? r.inizio) : r.importoCents;
   Object.assign(bozza, { tipo: r.tipo, importo: importoPerCampo(importo), data: r.inizio, nota: r.titolo, fine: r.fine ?? '', ripete: r.ogniMesi, modificaRicorrenzaId: r.id, aumento: r.aumentoAnnuo ? String(r.aumentoAnnuo) : '' });
   bozza.categoria[r.tipo] = r.categoria;
-  vista = 'registra'; focusImporto = true;
-  render();
-  window.scrollTo?.(0, 0);
+  apriFoglio();
 }
 function elimina(id) {
   const m = dati.movimenti.find(x => x.id === id);
   if (!m) return;
   const prima = dati;
   commitAnnullabile(d => eliminaMovimento(d, id, todayIso()), d => ripristinaEliminato(d, prima, id, todayIso()),
-    `Eliminato: ${ETICHETTE_TIPO[m.tipo]} ${euro(m.importoCents)}`, () => { if (bozza.modificaId === id) resetBozza(); });
+    `Eliminato: ${ETICHETTE_TIPO[m.tipo]} ${euro(m.importoCents)}`, () => { if (bozza.modificaId === id) { resetBozza(); chiudiFoglioStato(); } });
 }
 function nuovaCategoria(gruppo) {
   const etichette = { spesa: 'spese', entrata: 'entrate', risparmio: 'fondi di accantonamento' };
@@ -542,22 +547,55 @@ function listaMovimenti(elenco, vuoto) {
   return `<ul class="righe">${elenco.map(m => `<li class="riga">
     <button type="button" class="riga-apri" data-action="modifica" data-id="${escapeHtml(m.id)}" aria-label="Modifica: ${escapeHtml(ETICHETTE_TIPO[m.tipo])} ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">
       <span class="riga-testo"><span class="riga-titolo">${escapeHtml(m.categoria)}</span><span class="riga-dettaglio">${escapeHtml(dataBreve(m.data))}${m.tipo !== 'spesa' ? ` · ${escapeHtml(ETICHETTE_TIPO[m.tipo])}` : ''}${m.nota ? ` · ${escapeHtml(m.nota)}` : ''}</span></span>
-      <strong class="importo-${escapeHtml(m.tipo)}">${segnoTipo[m.tipo]}${escapeHtml(euro(m.importoCents))}</strong>
+      <strong class="importo-${escapeHtml(m.tipo)}">${segnoTipo[m.tipo]}${escapeHtml(euro(m.importoCents))}</strong><span class="riga-freccia" aria-hidden="true">›</span>
     </button>
-    <button type="button" class="icon-button riga-elimina" data-action="elimina" data-id="${escapeHtml(m.id)}" aria-label="Elimina ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">×</button>
   </li>`).join('')}</ul>`;
 }
+// Categorie in ordine d'uso (ultimi 90 giorni), a parità nell'ordine scelto dall'utente: le più usate
+// sono le prime della riga, già sotto il pollice. La categoria proposta è la più usata, o l'ultima scelta.
+const GIORNI_USO_CATEGORIE = 90;
+function categorieOrdinate(gruppo) {
+  const oggi = todayIso(), uso = new Map();
+  for (const m of dati.movimenti) {
+    if (gruppoCategoria(m.tipo) !== gruppo || m.data > oggi || giorniTra(m.data, oggi) > GIORNI_USO_CATEGORIE) continue;
+    uso.set(m.categoria, (uso.get(m.categoria) ?? 0) + 1);
+  }
+  return dati.categorie[gruppo].map((c, i) => [c, uso.get(c) ?? 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([c]) => c);
+}
 function chips(gruppo, scelta) {
-  const elenco = dati.categorie[gruppo].includes(scelta) ? dati.categorie[gruppo] : [...dati.categorie[gruppo], scelta];
+  const ordinate = categorieOrdinate(gruppo);
+  const elenco = ordinate.includes(scelta) ? ordinate : [...ordinate, scelta];
   return `${elenco.map(c => `<button type="button" class="chip" data-action="categoria" data-categoria="${escapeHtml(c)}" aria-pressed="${c === scelta}">${escapeHtml(c)}</button>`).join('')}<button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-gruppo="${gruppo}">+ Nuova</button>`;
 }
-function vistaRegistra() {
-  const oggi = todayIso(), mese = meseDi(oggi);
+function ieri(oggi) { return new Date(utc(oggi).getTime() - 864e5).toISOString().slice(0, 10); }
+function apriFoglio() {
+  if (!foglio) { fuocoPrimaFoglio = focusDaRicordare()?.selettore ?? null; storiaAggiungi({ foglio: true }); }
+  foglio = true; areaAperta = null; piuOpzioni = false; focusImporto = true;
+  render();
+}
+// Chiude il foglio senza ridisegnare (lo fa chi chiama, es. commit): il focus torna al controllo di partenza.
+function chiudiFoglioStato() {
+  if (!foglio) return;
+  foglio = false; piuOpzioni = false;
+  fuocoForzato = fuocoPrimaFoglio ?? '';
+  fuocoPrimaFoglio = null;
+  storiaTogli('foglio');
+}
+function chiudiFoglio() {
+  if (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null) resetBozza();
+  else bozza.importo = '';
+  chiudiFoglioStato();
+  render();
+}
+// Foglio del movimento: in vista l'essenziale (tipo, importo, categoria, data, Salva);
+// nota, ripetizione e piano in «Più opzioni». In modifica di una scadenza è tutto aperto.
+function foglioMovimento() {
+  const oggi = todayIso();
   const { tipo } = bozza, gruppo = gruppoCategoria(tipo), scelta = categoriaScelta(tipo);
   const inModifica = bozza.modificaId !== null, inModificaRicorrenza = bozza.modificaRicorrenzaId !== null;
   const ricorrente = TIPI_RICORRENZA.includes(tipo) && !inModifica && (bozza.ripete > 0 || inModificaRicorrenza);
   const fondo = tipo === 'risparmio' || tipo === 'prelievo';
-  const titolo = inModificaRicorrenza ? 'Modifica scadenza' : inModifica ? 'Modifica movimento' : 'Registra';
+  const titolo = inModificaRicorrenza ? 'Modifica scadenza' : inModifica ? 'Modifica movimento' : ricorrente ? (tipo === 'entrata' ? 'Nuova entrata ricorrente' : 'Nuova scadenza') : 'Nuovo movimento';
   const toggle = inModifica || inModificaRicorrenza ? `<p class="tipo-fisso">${escapeHtml(ETICHETTE_TIPO[tipo])}</p>`
     : `<div class="tipo-toggle" role="group" aria-label="Tipo di movimento">${[['spesa', 'Spesa'], ['entrata', 'Entrata'], ['risparmio', 'Accantona']].map(([t, etichetta]) => `<button type="button" class="tipo tipo-${t}" data-action="tipo" data-tipo="${t}" aria-pressed="${t === tipo || t === 'risparmio' && fondo}">${etichetta}</button>`).join('')}</div>
       ${fondo ? `<div class="chips" role="group" aria-label="Verso del fondo"><button type="button" class="chip" data-action="tipo" data-tipo="risparmio" aria-pressed="${tipo === 'risparmio'}">Versa nel fondo</button><button type="button" class="chip" data-action="tipo" data-tipo="prelievo" aria-pressed="${tipo === 'prelievo'}">Preleva dal fondo</button></div>` : ''}`;
@@ -568,31 +606,40 @@ function vistaRegistra() {
     : inModificaRicorrenza ? `<p class="nota-piccola">${escapeHtml(etichettaCadenza(bozza.ripete))}. ${dataModificabile ? 'Puoi spostare la data finché non ci sono pagamenti.' : 'Per cambiare data o cadenza, termina questa scadenza e creane una nuova.'}</p>` : '';
   const pianoChip = tipo === 'spesa' && !inModifica && !inModificaRicorrenza && bozza.ripete !== 1
     ? `<button type="button" class="chip chip-larga" data-action="nel-piano" aria-pressed="${bozza.nelPiano}">${bozza.ripete > 1 ? 'Metti da parte una quota ogni mese per questa spesa' : 'Se la data è futura: metti da parte una quota ogni mese'}</button>` : '';
-  return `<h1 class="${inModifica || inModificaRicorrenza ? '' : 'visually-hidden'}">${titolo}</h1>
-  <form id="form-movimento" class="card registra" novalidate autocomplete="off">
-    ${toggle}
-    <label class="campo-importo" for="importo"><span>Importo in €</span>
-      <input id="importo" name="importo" inputmode="decimal" enterkeyhint="done" placeholder="0,00" value="${escapeHtml(bozza.importo)}" aria-describedby="errore-movimento" required></label>
-    <fieldset class="chips"><legend>${fondo ? 'Fondo' : 'Categoria'}</legend>${chips(gruppo, scelta)}</fieldset>
-    ${ripetizione}
-    <div class="riga-campi">
-      ${inModificaRicorrenza && !dataModificabile ? '' : `<label class="campo" for="data"><span>${ricorrente ? 'Prima scadenza' : 'Data'}</span><input id="data" name="data" type="date" value="${escapeHtml(bozza.data ?? oggi)}" required></label>`}
+  // Data: Oggi / Ieri con un tocco, oppure il calendario del sistema.
+  const data = bozza.data ?? oggi, dataIeri = ieri(oggi);
+  const campoData = inModificaRicorrenza && !dataModificabile ? ''
+    : `<fieldset class="chips date-rapide"><legend>${ricorrente ? 'Prima scadenza' : 'Data'}</legend>
+      <button type="button" class="chip" data-action="data-rapida" data-giorni="0" aria-pressed="${data === oggi}">Oggi</button>
+      <button type="button" class="chip" data-action="data-rapida" data-giorni="1" aria-pressed="${data === dataIeri}">Ieri</button>
+      <label class="chip chip-data${data !== oggi && data !== dataIeri ? ' scelta' : ''}" for="data"><span class="visually-hidden">Altra data</span><input id="data" name="data" type="date" value="${escapeHtml(data)}" required></label></fieldset>`;
+  const altroAperto = piuOpzioni || ricorrente || inModificaRicorrenza || (inModifica && bozza.nota !== '');
+  const altro = `
       <label class="campo" for="nota"><span>${ricorrente ? 'Nome (es. Netflix, affitto)' : 'Nota (facoltativa)'}</span><input id="nota" name="nota" maxlength="${ricorrente ? 100 : 200}" enterkeyhint="done" value="${escapeHtml(bozza.nota)}"></label>
+      ${ripetizione}
       ${ricorrente ? `<label class="campo" for="fine"><span>Ultima scadenza (facoltativa)</span><input id="fine" name="fine" type="date" value="${escapeHtml(bozza.fine)}"></label>` : ''}
       ${ricorrenzaInModifica && conAumento(ricorrenzaInModifica) ? `<label class="campo" for="aumento"><span>Aumento annuo previsto (%, facoltativo)</span><input id="aumento" name="aumento" inputmode="numeric" maxlength="3" placeholder="es. 5" value="${escapeHtml(bozza.aumento)}"></label>` : ''}
+      ${ricorrenzaInModifica ? listaProssime(ricorrenzaInModifica, oggi) : ''}
+      ${ricorrenzaInModifica && conAumento(ricorrenzaInModifica) ? '<p class="nota-piccola">Con un aumento annuo l’importo sopra vale per la prossima scadenza; le successive crescono di quella percentuale ogni anno (es. assicurazione, abbonamenti). Le quote del piano ne tengono conto.</p>' : ''}
+      ${ricorrente && !inModificaRicorrenza ? `<button type="button" class="chip chip-larga" data-action="prima-pagata" aria-pressed="${bozza.primaPagata}">${tipo === 'entrata' ? 'Prima entrata già incassata' : 'Prima scadenza già pagata'} (se la data è oggi o passata)</button>` : ''}
+      ${pianoChip}
+      ${!ricorrente && TIPI_RICORRENZA.includes(tipo) && !inModifica ? '<p class="nota-piccola">Con una data futura diventa una scadenza programmata.</p>' : ''}
+      ${ricorrenzaInModifica?.pagaCon ? `<div class="dati-pagamento"><div class="card-testa"><strong>Dati per pagare: ${escapeHtml(istruzioniPagamento(ricorrenzaInModifica.pagaCon, '').titolo)}</strong>${bottonePaga(ricorrenzaInModifica)}</div>
+        <p class="riga-dettaglio">${istruzioniPagamento(ricorrenzaInModifica.pagaCon, '').voci.filter(v => v.copia).map(v => `${escapeHtml(v.etichetta)} ${escapeHtml(v.mostra)}`).join(' · ')}</p>
+        <button type="button" class="text-button" data-action="rimuovi-pagacon" data-id="${escapeHtml(ricorrenzaInModifica.id)}">Rimuovi i dati di pagamento</button></div>` : ''}`;
+  return `<form id="form-movimento" class="registra foglio-form" novalidate autocomplete="off">
+    <div class="foglio-testa"><h2 id="titolo-foglio">${titolo}</h2><button type="button" class="icon-button foglio-chiudi" data-action="chiudi-foglio" aria-label="Chiudi">×</button></div>
+    <div class="foglio-corpo">
+      ${toggle}
+      <label class="campo-importo" for="importo"><span>Importo in €</span>
+        <input id="importo" name="importo" inputmode="decimal" enterkeyhint="done" placeholder="0,00" value="${escapeHtml(bozza.importo)}" aria-describedby="errore-movimento" required></label>
+      <fieldset class="chips chips-riga"><legend>${fondo ? 'Fondo' : 'Categoria'}</legend>${chips(gruppo, scelta)}</fieldset>
+      ${campoData}
+      ${altroAperto ? altro : '<button type="button" class="text-button piu-opzioni" data-action="piu-opzioni" aria-expanded="false">Più opzioni: nota, si ripete, piano</button>'}
+      <p class="errore" id="errore-movimento" role="alert"></p>
     </div>
-    ${ricorrenzaInModifica ? listaProssime(ricorrenzaInModifica, oggi) : ''}
-    ${ricorrenzaInModifica && conAumento(ricorrenzaInModifica) ? '<p class="nota-piccola">Con un aumento annuo l’importo sopra vale per la prossima scadenza; le successive crescono di quella percentuale ogni anno (es. assicurazione, abbonamenti). Le quote del piano ne tengono conto.</p>' : ''}
-    ${ricorrente && !inModificaRicorrenza ? `<button type="button" class="chip chip-larga" data-action="prima-pagata" aria-pressed="${bozza.primaPagata}">${tipo === 'entrata' ? 'Prima entrata già incassata' : 'Prima scadenza già pagata'} (se la data è oggi o passata)</button>` : ''}
-    ${pianoChip}
-    ${!ricorrente && TIPI_RICORRENZA.includes(tipo) && !inModifica ? '<p class="nota-piccola">Con una data futura diventa una scadenza programmata.</p>' : ''}
-    ${ricorrenzaInModifica?.pagaCon ? `<div class="dati-pagamento"><div class="card-testa"><strong>Dati per pagare: ${escapeHtml(istruzioniPagamento(ricorrenzaInModifica.pagaCon, '').titolo)}</strong>${bottonePaga(ricorrenzaInModifica)}</div>
-      <p class="riga-dettaglio">${istruzioniPagamento(ricorrenzaInModifica.pagaCon, '').voci.filter(v => v.copia).map(v => `${escapeHtml(v.etichetta)} ${escapeHtml(v.mostra)}`).join(' · ')}</p>
-      <button type="button" class="text-button" data-action="rimuovi-pagacon" data-id="${escapeHtml(ricorrenzaInModifica.id)}">Rimuovi i dati di pagamento</button></div>` : ''}
-    <p class="errore" id="errore-movimento" role="alert"></p>
-    <div class="azioni"><button class="button primario" type="submit">${inModifica || inModificaRicorrenza ? 'Salva modifiche' : 'Salva'}</button>${inModifica || inModificaRicorrenza ? '<button class="button" type="button" data-action="annulla-modifica">Annulla modifica</button>' : ''}</div>
-  </form>
-  <section class="card" aria-labelledby="titolo-recenti"><h2 id="titolo-recenti">Ultimi movimenti · ${escapeHtml(nomeMese(mese))}</h2>${listaMovimenti(movimentiDelMese(dati.movimenti, mese).slice(0, 10), 'Nessun movimento questo mese.')}</section>`;
+    <div class="foglio-piede">${inModifica ? `<button class="button distruttivo" type="button" data-action="elimina" data-id="${escapeHtml(bozza.modificaId)}">Elimina</button>` : ''}<button class="button primario" type="submit">${inModifica || inModificaRicorrenza ? 'Salva modifiche' : 'Salva'}</button></div>
+  </form>`;
 }
 
 // ---- Home -----------------------------------------------------------------
@@ -1518,6 +1565,7 @@ function barraAree() {
   const attiva = AREE.find(a => a.viste.includes(vista))?.id;
   const bottoni = AREE.map(a => {
     const corrente = a.id === attiva ? ' aria-current="page"' : '';
+    if (a.id === 'nuovo') return `<button type="button" class="scheda scheda-nuovo" data-action="nuovo" aria-label="Nuovo movimento" aria-haspopup="dialog"><span class="nuovo-cerchio">${icona(a.icona)}</span></button>`;
     return a.voci
       ? `<button type="button" class="scheda" data-action="area" data-area="${a.id}" aria-expanded="${areaAperta === a.id}" aria-controls="sottomenu"${corrente}>${icona(a.icona)}<span>${a.etichetta}</span></button>`
       : `<button type="button" class="scheda" data-action="vista" data-vista="${a.viste[0]}"${corrente}>${icona(a.icona)}<span>${a.etichetta}</span></button>`;
@@ -1533,22 +1581,30 @@ let focusSottomenu = false;
 function chiudiArea({ fuoco = true } = {}) {
   const id = areaAperta;
   areaAperta = null;
+  storiaTogli('area');
   render();
   if (fuoco && id) document.querySelector(`[data-action="area"][data-area="${id}"]`)?.focus();
 }
 function render() {
   const fuoco = focusDaRicordare(), cambioVista = vistaMostrata !== null && vistaMostrata !== vista;
   vistaMostrata = vista;
-  const contenuto = { home: vistaHome, registra: vistaRegistra, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
-  app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
-  ${barraAree()}
+  const contenuto = { home: vistaHome, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
+  // Col foglio aperto il resto della pagina è inerte: tastiera e lettore di schermo restano nel foglio.
+  const inerte = foglio ? ' inert' : '';
+  app.innerHTML = `<header class="testata"${inerte}><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
+  <div class="barra-aree"${inerte}>${barraAree()}</div>
   ${dati.esempio ? '<p class="banner-esempio" role="note"><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>' : ''}
-  <main class="contenuto vista-${vista}">${pagamentoAperto ? pannelloPagamento() : ''}${contenuto}</main>`;
-  if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();
+  <main class="contenuto vista-${vista}"${inerte}>${pagamentoAperto ? pannelloPagamento() : ''}${contenuto}</main>
+  ${foglio ? `<div class="foglio-sfondo" data-action="chiudi-foglio" aria-hidden="true"></div><div class="foglio" role="dialog" aria-modal="true" aria-labelledby="titolo-foglio">${foglioMovimento()}</div>` : ''}`;
+  document.documentElement?.classList?.toggle('con-foglio', foglio);
+  if (foglio) document.querySelector('.chips-riga [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  if (foglio && focusImporto) document.querySelector('#importo')?.focus();
+  else if (fuocoForzato !== null) metti((fuocoForzato && document.querySelector(fuocoForzato)) || document.querySelector('main.contenuto'));
+  else if (foglio && fuoco && !fuoco.selettore) metti(document.querySelector('#titolo-foglio'));
   else if (cambioVista) metti(document.querySelector('main.contenuto h1') ?? document.querySelector('main.contenuto'));
   else if (fuoco) metti((fuoco.selettore && document.querySelector(fuoco.selettore)) || document.querySelector('main.contenuto'));
   if (focusSottomenu) document.querySelector('.sottomenu-voce')?.focus();
-  focusImporto = false; focusSottomenu = false;
+  focusImporto = false; focusSottomenu = false; fuocoForzato = null;
 }
 class ErroreOrologio extends Error {
   constructor(ultima) { super('Orologio del dispositivo indietro'); this.ultima = ultima; }
@@ -1576,8 +1632,38 @@ function esportaGrezzi() {
 }
 const oggettoSemplice = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 function vai(destinazione) {
+  if (destinazione === 'registra') { apriFoglio(); return; }
+  if (destinazione !== vista) storiaAggiungi({ vista: destinazione });
   vista = destinazione;
-  focusImporto = destinazione === 'registra';
+  render();
+  window.scrollTo?.(0, 0);
+}
+// ---- Tasto Indietro (Android) e gesto di ritorno ---------------------------
+// Ogni pagina, sottomenu o foglio aperto è un passo nella cronologia: Indietro chiude prima il foglio
+// o il sottomenu, poi torna alla pagina precedente; dalla prima pagina esce dall'app come di consueto.
+// Un sottomenu o un foglio sostituisce il proprio passo quando porta altrove, così non restano passi vuoti.
+let popDaIgnorare = 0;
+function storiaAggiungi(passo) {
+  const h = window.history;
+  if (!h?.pushState) return;
+  try {
+    const stato = { scadenzario: true, ...passo, vista: passo.vista ?? vista };
+    if (h.state?.area || (h.state?.foglio && !passo.foglio)) h.replaceState(stato, ''); else h.pushState(stato, '');
+  } catch { /* cronologia non disponibile: Indietro esce dall'app */ }
+}
+function storiaTogli(tipo) {
+  const h = window.history;
+  if (!h?.state?.[tipo]) return;
+  try { popDaIgnorare++; h.back(); } catch { popDaIgnorare--; }
+}
+function suIndietro(event) {
+  if (popDaIgnorare > 0) { popDaIgnorare--; return; }
+  if (foglio) { chiudiFoglio(); return; }
+  if (areaAperta) { chiudiArea(); return; }
+  const destinazione = VISTE.includes(event.state?.vista) ? event.state.vista : 'home';
+  if (destinazione === vista) return;
+  if (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null) resetBozza();
+  vista = destinazione;
   render();
   window.scrollTo?.(0, 0);
 }
@@ -1589,6 +1675,7 @@ function handleClick(event) {
   if (action === 'area') {
     const area = AREE.find(a => a.id === button.dataset.area && a.voci);
     if (!area || areaAperta === area.id) { chiudiArea(); return; }
+    if (!areaAperta) storiaAggiungi({ area: true });
     areaAperta = area.id; focusSottomenu = true; render();
     return;
   }
@@ -1596,6 +1683,13 @@ function handleClick(event) {
   // Qualsiasi voce o altra azione chiude il sottomenu (il render dell'azione lo toglie).
   areaAperta = null;
   switch (action) {
+    case 'nuovo':
+      // Nuovo movimento: sempre una spesa di oggi (il caso più frequente); l'ultima categoria resta proposta.
+      resetBozza({ tieniTipo: false }); apriFoglio();
+      break;
+    case 'chiudi-foglio': chiudiFoglio(); break;
+    case 'data-rapida': bozza.data = button.dataset.giorni === '1' ? ieri(todayIso()) : todayIso(); render(); break;
+    case 'piu-opzioni': piuOpzioni = true; fuocoForzato = '[id="nota"]'; render(); break;
     case 'sezione':
       if (VISTE.includes(destinazione)) {
         if (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null) resetBozza();
@@ -1605,8 +1699,9 @@ function handleClick(event) {
       }
       break;
     case 'vista':
-      if (VISTE.includes(destinazione)) {
-        if (destinazione !== 'registra' && (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null)) resetBozza();
+      if (destinazione === 'registra') apriFoglio();
+      else if (VISTE.includes(destinazione)) {
+        if (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null) resetBozza();
         vai(destinazione);
       }
       break;
@@ -1631,7 +1726,7 @@ function handleClick(event) {
     case 'rimuovi-categoria':
       if (GRUPPI_CATEGORIE.includes(gruppo)) commit(d => rimuoviCategoria(d, gruppo, categoria, todayIso()), { messaggio: 'Categoria rimossa.' });
       break;
-    case 'annulla-modifica': resetBozza(); focusImporto = true; render(); break;
+    case 'annulla-modifica': chiudiFoglio(); break;
     case 'modifica': apriModifica(id); break;
     case 'elimina': elimina(id); break;
     case 'annulla':
@@ -1810,7 +1905,21 @@ function registerServiceWorker() {
 }
 
 document.addEventListener('click', handleClick);
-document.addEventListener('keydown', event => { if (event.key === 'Escape' && areaAperta) { event.preventDefault?.(); chiudiArea(); } });
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  if (foglio) { event.preventDefault?.(); chiudiFoglio(); } else if (areaAperta) { event.preventDefault?.(); chiudiArea(); }
+});
+window.addEventListener('popstate', suIndietro);
+// Tastiera virtuale su iPhone: la pagina non si accorcia, quindi il foglio si alza di quanto la tastiera copre
+// (su Android lo fa il browser, con interactive-widget=resizes-content nel viewport).
+function aggiornaTastiera() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const coperto = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+  document.documentElement?.style?.setProperty('--tastiera', `${coperto}px`);
+}
+window.visualViewport?.addEventListener('resize', aggiornaTastiera);
+window.visualViewport?.addEventListener('scroll', aggiornaTastiera);
 // <details> non fa bubbling di «toggle»: si ascolta in cattura, così l'apertura resta dopo un ridisegno.
 document.addEventListener('toggle', event => { if (event.target?.id === 'dettagli-saldo') dettagliSaldoAperti = event.target.open; }, true);
 document.addEventListener('submit', handleSubmit);
@@ -1835,11 +1944,13 @@ function vistaIniziale() {
   try {
     const richiesta = new URLSearchParams(window.location?.search ?? '').get('vista');
     if (VISTE.includes(richiesta)) vista = richiesta;
+    else if (richiesta === 'registra') { foglio = true; focusImporto = true; }
   } catch { /* indirizzo non leggibile: si resta sulla Home */ }
 }
 try {
   vistaIniziale();
   loadSavedState();
+  try { window.history?.replaceState?.({ scadenzario: true, vista }, ''); if (foglio) window.history?.pushState?.({ scadenzario: true, vista, foglio: true }, ''); } catch { /* senza cronologia */ }
   render();
   if (avvisoOrologio) showToast(`La data di questo dispositivo è indietro rispetto ai dati: l’app usa il ${dataBreve(todayIso())} finché il calendario non lo raggiunge.`);
 } catch (error) {
