@@ -41,7 +41,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
     window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {}, search: opzioni.search ?? '' },
-      ...(opzioni.BarcodeDetector ? { BarcodeDetector: opzioni.BarcodeDetector } : {}), ...(opzioni.showSaveFilePicker ? { showSaveFilePicker: opzioni.showSaveFilePicker } : {}) },
+      ...(opzioni.BarcodeDetector ? { BarcodeDetector: opzioni.BarcodeDetector } : {}), ...(opzioni.showSaveFilePicker ? { showSaveFilePicker: opzioni.showSaveFilePicker } : {}), ...(opzioni.Capacitor ? { Capacitor: opzioni.Capacitor } : {}) },
     createImageBitmap: opzioni.createImageBitmap,
     navigator: { ...(opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } }),
       ...(opzioni.storage ? { storage: opzioni.storage } : {}), ...(opzioni.clipboard ? { clipboard: opzioni.clipboard } : {}), ...(opzioni.userAgent ? { userAgent: opzioni.userAgent, standalone: opzioni.standalone } : {}) },
@@ -1486,4 +1486,74 @@ test('Acqua alla gola compatta: prima il mese, nuova spesa futura nel foglio, ap
   assert.match(h.html(), /data-action="togli-impegno"/);
   h.click('togli-impegno', { id: bollo.id });
   assert.equal(h.api.foglio, null); assert.equal(h.api.dati.ricorrenze.find(r => r.id === bollo.id).fondo, undefined);
+});
+
+// Finto Capacitor: plugin nativi in window.Capacitor.Plugins, con risposte asincrone come sul telefono.
+function finteApp({ permesso = 'granted' } = {}) {
+  const stato = { programmate: [], permesso: 'prompt', ascolta: {}, vibrazioni: 0, scritti: [], condivisi: [] };
+  const Plugins = {
+    LocalNotifications: {
+      getPending: async () => ({ notifications: stato.programmate.map(n => ({ id: n.id })) }),
+      cancel: async ({ notifications }) => { const via = new Set(notifications.map(n => n.id)); stato.programmate = stato.programmate.filter(n => !via.has(n.id)); },
+      checkPermissions: async () => ({ display: stato.permesso }),
+      requestPermissions: async () => { stato.permesso = permesso; return { display: permesso }; },
+      schedule: async ({ notifications }) => { stato.programmate.push(...notifications); },
+      addListener(evento, fn) { stato.ascolta[evento] = fn; },
+    },
+    Haptics: { impact: async () => { stato.vibrazioni++; } },
+    Filesystem: { writeFile: async v => { stato.scritti.push(v); return { uri: `file:///cache/${v.path}` }; } },
+    Share: { share: async v => { stato.condivisi.push(v); } },
+  };
+  return { stato, Capacitor: { isNativePlatform: () => true, Plugins } };
+}
+const attendiApp = async () => { for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r)); };
+const eseguiTimer = h => { for (const t of h.timer) if (t.attivo && t.ms === 400) { t.attivo = false; t.fn(); } };
+
+test('app nativa: promemoria con permesso, programmati dal piano, tolti se spenti; tocco sulla notifica apre Scadenze', async () => {
+  let dati = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: OGGI, sogliaCents: 0 }, OGGI);
+  dati = modello.aggiungiRicorrenza(dati, { id: 'luce', tipo: 'spesa', titolo: 'Luce', importoCents: 8000, categoria: 'Bollette', inizio: '2026-11-25', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  const app = finteApp();
+  const h = harness({ [KEY]: v5(dati) }, { Capacitor: app.Capacitor });
+  // Nel browser la sezione non c'è; nell'app sì, e niente istruzioni per «installare».
+  h.click('vista', { vista: 'impostazioni' });
+  assert.match(h.testo(), /Promemoria Avvisami il giorno prima di ogni pagamento \(alle 09:00\)/);
+  assert.match(h.testo(), /I dati restano solo su questo telefono/);
+  assert.doesNotMatch(h.testo(), /Installa/);
+  h.click('promemoria');
+  await attendiApp();
+  assert.equal(h.api.dati.promemoria, true); assert.equal(app.stato.permesso, 'granted');
+  assert.match(h.toast(), /Promemoria attivi: ti avviso il giorno prima di ogni pagamento, alle 09:00/);
+  eseguiTimer(h); await attendiApp();
+  const [primo] = app.stato.programmate;
+  assert.equal(primo.title, 'Domani: Luce'); assert.equal(primo.id, 20261125); assert.equal(JSON.stringify(primo.extra), '{"vista":"scadenze"}');
+  assert.equal(app.stato.programmate.length, 2, 'novembre e dicembre nei 60 giorni');
+  // Pagata: si riprogramma senza quella di novembre; vibrazione leggera.
+  h.click('pagata', { id: 'luce', chiave: '2026-11-25' });
+  eseguiTimer(h); await attendiApp();
+  assert.deepEqual(app.stato.programmate.map(n => n.id), [20261225]);
+  assert.ok(app.stato.vibrazioni >= 1);
+  // Tocco sulla notifica: si apre Scadenze.
+  app.stato.ascolta.localNotificationActionPerformed({ notification: { extra: { vista: 'scadenze' } } });
+  assert.equal(h.api.vista, 'scadenze');
+  // Spenti: nessuna notifica resta in attesa.
+  h.click('vista', { vista: 'impostazioni' });
+  h.click('promemoria'); await attendiApp();
+  eseguiTimer(h); await attendiApp();
+  assert.equal(h.api.dati.promemoria, undefined); assert.deepEqual(app.stato.programmate, []);
+});
+
+test('app nativa: permesso negato spiega cosa fare; backup con il pannello Condividi del telefono', async () => {
+  const dati = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: OGGI, sogliaCents: 0 }, OGGI);
+  const app = finteApp({ permesso: 'denied' });
+  const h = harness({ [KEY]: v5(dati) }, { Capacitor: app.Capacitor });
+  h.click('vista', { vista: 'impostazioni' });
+  h.click('promemoria'); await attendiApp();
+  assert.equal(h.api.dati.promemoria, undefined);
+  assert.match(h.toast(), /notifiche sono bloccate: attivale per Scadenzario nelle impostazioni del telefono/);
+  await h.api.exportBackup();
+  assert.equal(app.stato.scritti[0].path, 'scadenzario-backup-2026-11-18.json'); assert.equal(app.stato.scritti[0].directory, 'CACHE');
+  assert.equal(JSON.parse(app.stato.scritti[0].data).app, 'Scadenzario');
+  assert.equal(JSON.stringify(app.stato.condivisi[0].files), '["file:///cache/scadenzario-backup-2026-11-18.json"]');
+  assert.match(h.toast(), /Backup esportato/);
+  assert.equal(h.blob(), null, 'nessun download del browser nell’app');
 });

@@ -1,5 +1,5 @@
-// Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, app-source.js, index.template.html e styles.css.
-const SHELL_ID = "b83eaf43d509ec21463d";
+// Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, promemoria.js, app-source.js, index.template.html e styles.css.
+const SHELL_ID = "01eca1919eaab49d9c8f";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
@@ -464,7 +464,7 @@ const MAX_ELEMENTI = 100000;
 const MAX_CATEGORIE = 50;
 // Campi dei dati v5 oltre a quelli sempre presenti. Unica fonte per validaDati e migraDati: un campo
 // aggiunto qui viene sia accettato sia conservato alla riapertura e al ripristino di un backup.
-const CAMPI_FACOLTATIVI = Object.freeze(['soloSpese', 'esempio', 'quoteCostanti', 'imprevisti', 'rimandati', 'ignorati']);
+const CAMPI_FACOLTATIVI = Object.freeze(['soloSpese', 'esempio', 'quoteCostanti', 'imprevisti', 'rimandati', 'ignorati', 'promemoria']);
 const CAMPI_DATI = Object.freeze(['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', ...CAMPI_FACOLTATIVI]);
 // Categorie del vecchio Scadenzario (chiavi v1–v3) verso le etichette nuove.
 const CATEGORIE_V3 = {
@@ -608,6 +608,7 @@ function validaDati(d, oggi) {
   // Facoltativo: true se il piano usa una sola cifra mensile costante per tutti gli impegni.
   // Assente: scelta non ancora fatta (per scadenza); false: «per scadenza» scelto esplicitamente.
   verifica(d.quoteCostanti === undefined || typeof d.quoteCostanti === 'boolean', 'Modo delle quote non valido.');
+  verifica(d.promemoria === undefined || d.promemoria === true, 'Scelta dei promemoria non valida.');
   verifica(d.esempio === undefined || d.esempio === true, 'Indicatore dei dati di esempio non valido.');
   // Facoltativo: mesi (AAAA-MM) in cui si è scelto di pagare solo le spese fisse, senza accantonare.
   verifica(d.soloSpese === undefined || Array.isArray(d.soloSpese) && d.soloSpese.length <= MAX_ELEMENTI && new Set(d.soloSpese).size === d.soloSpese.length
@@ -1419,6 +1420,11 @@ function simulatore(d, oggi, fine) {
   const piano = simulaCostante(d, oggi, fine);
   return { di: r => piano.perImpegno.get(r.id), cifre: piano.cifre };
 }
+// Promemoria delle scadenze nell'app per telefono: true se attivi, campo assente se spenti.
+function impostaPromemoria(d, attivi, oggi) {
+  verifica(typeof attivi === 'boolean', 'Scelta non valida.');
+  return conValidazione(d, oggi, next => { if (attivi) next.promemoria = true; else delete next.promemoria; });
+}
 function impostaQuoteCostanti(d, attiva, oggi) {
   verifica(typeof attiva === 'boolean', 'Scelta non valida.');
   return conValidazione(d, oggi, next => { next.quoteCostanti = attiva; });
@@ -2057,6 +2063,55 @@ function datiEsempio(oggi) {
   return { ...d, esempio: true };
 }
 
+// Promemoria (notifiche locali dell'app per iPhone e Android): calcolo puro, nessun accesso al dispositivo.
+// L'interfaccia li programma con il plugin nativo; qui si decide solo cosa avvisare e quando.
+
+// Quanti giorni avanti si programmano: l'elenco si ricalcola a ogni apertura dell'app e a ogni modifica.
+const GIORNI_PROMEMORIA = 60;
+// iPhone tiene al massimo 64 notifiche in attesa per app: ne restano libere per sicurezza.
+const MASSIMO_PROMEMORIA = 60;
+const ORA_PROMEMORIA_SCADENZE = '09:00';
+const ORA_PROMEMORIA_ACCANTONA = '18:00';
+
+const isoUtc = iso => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+function spostaGiorniIso(iso, giorni) { return new Date(isoUtc(iso) + giorni * 864e5).toISOString().slice(0, 10); }
+
+// Un avviso per giorno di pagamento, la mattina prima: «Domani: Luce 80,00 €» oppure «Domani 3 pagamenti».
+// Più l'accantonamento del mese, la sera dell'incasso dello stipendio, se non è ancora fatto.
+// adesso: 'YYYY-MM-DDTHH:MM' locale; si programmano solo avvisi futuri.
+// Risultato: [{ id, titolo, testo, quando: 'YYYY-MM-DDTHH:MM', vista }], in ordine di tempo.
+function promemoriaDaProgrammare(d, oggi, adesso) {
+  if (!d.conto) return [];
+  const elenco = [];
+  const perGiorno = new Map();
+  for (const s of scadenzeAperte(d, oggi, spostaGiorniIso(oggi, GIORNI_PROMEMORIA))) {
+    if (s.tipo !== 'spesa' || s.scaduta) continue;
+    perGiorno.set(s.data, [...(perGiorno.get(s.data) ?? []), s]);
+  }
+  for (const [data, voci] of perGiorno) {
+    const totale = voci.reduce((t, v) => t + v.importoCents, 0);
+    const uno = voci.length === 1;
+    elenco.push({
+      id: Number(data.replaceAll('-', '')),
+      titolo: uno ? `Domani: ${voci[0].titolo}` : `Domani ${voci.length} pagamenti`,
+      testo: uno ? `${euro(totale)} · quando l’hai pagata, segna «Pagata» nell’app.` : `${euro(totale)} in tutto: ${voci.map(v => v.titolo).join(', ')}.`,
+      quando: `${spostaGiorniIso(data, -1)}T${ORA_PROMEMORIA_SCADENZE}`,
+      vista: 'scadenze',
+    });
+  }
+  const p = pianoAccantonamenti(d, oggi);
+  if (p.daVersareCents > 0 && !p.soloSpese && p.stipendio && !p.stipendio.arrivato) {
+    elenco.push({
+      id: Number(`9${oggi.slice(0, 7).replace('-', '')}`),
+      titolo: 'Da mettere da parte questo mese',
+      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi accantonare. Nell’app trovi «Accantona ora».`,
+      quando: `${p.stipendio.data}T${ORA_PROMEMORIA_ACCANTONA}`,
+      vista: 'acqua',
+    });
+  }
+  return elenco.filter(v => v.quando > adesso).sort((a, b) => a.quando.localeCompare(b.quando)).slice(0, MASSIMO_PROMEMORIA);
+}
+
 
 // Interfaccia: Home (saldo e scadenze), Scadenze, Risparmio (Acqua alla gola), Movimenti (Report), Impostazioni;
 // il «+» apre il foglio per registrare o modificare un movimento.
@@ -2320,6 +2375,7 @@ function commit(cambia, { messaggio = null, azione = null, dopo = () => {}, erro
     dopo();
     render();
     if (messaggio) showToast(messaggio, false, azione);
+    programmaPromemoria();
   });
 }
 // Operazione annullabile dal toast: annulla(dati) riporta i dati come prima.
@@ -2351,7 +2407,22 @@ function loadSavedState() {
 }
 
 // ---- Backup ---------------------------------------------------------------
+// Nell'app nativa il download del browser non esiste: il file si scrive nella cache dell'app e si apre
+// il pannello «Condividi» del telefono (Salva su File, Drive, email…). true se condiviso, false se annullato.
+async function salvaNelTelefono(nome, contenuto) {
+  const file = pluginNativo('Filesystem'), condividi = pluginNativo('Share');
+  if (!file || !condividi) { showToast('Esportazione non disponibile in questa versione dell’app.', true); return false; }
+  try {
+    const { uri } = await file.writeFile({ path: nome, data: JSON.stringify(contenuto, null, 2), directory: 'CACHE', encoding: 'utf8' });
+    await condividi.share({ title: nome, files: [uri] });
+    return true;
+  } catch (error) {
+    if (!/cancel/i.test(String(error?.message ?? error))) showToast(`File non salvato: ${error?.message ?? error}`, true);
+    return false;
+  }
+}
 function scarica(nome, contenuto) {
+  if (nativa()) { salvaNelTelefono(nome, contenuto); return; }
   const url = URL.createObjectURL(new Blob([JSON.stringify(contenuto, null, 2)], { type: 'application/json' }));
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -2372,6 +2443,10 @@ async function exportBackup() {
     showToast('Backup esportato: conservalo fuori dal telefono (email, cloud o computer).');
     if (vista === 'home' || vista === 'impostazioni') render();
   };
+  if (nativa()) {
+    if (await salvaNelTelefono(nome, contenuto)) fatto(); else showToast('Backup non salvato: nessuna destinazione scelta.');
+    return;
+  }
   if (typeof window.showSaveFilePicker === 'function') {
     let file = null;
     try { file = await window.showSaveFilePicker({ suggestedName: nome, types: [{ description: 'Backup Scadenzario', accept: { 'application/json': ['.json'] } }] }); }
@@ -2448,7 +2523,7 @@ function erroreForm(message, selector = '#errore-movimento', fuoco = '#importo')
 }
 // Dopo il salvataggio il foglio si chiude e si torna dove si era; tipo e categoria restano per la prossima volta.
 function dopoSalvataggio(tipo, categoria) {
-  return () => { resetBozza(); bozza.tipo = tipo; bozza.categoria[gruppoCategoria(tipo)] = categoria; chiudiFoglioStato(); };
+  return () => { resetBozza(); bozza.tipo = tipo; bozza.categoria[gruppoCategoria(tipo)] = categoria; chiudiFoglioStato(); vibra(); };
 }
 function salvaMovimento() {
   if (salvataggioInCorso) return;
@@ -2935,7 +3010,7 @@ function rigaBackup(oggi) {
   const p = promemoriaBackup(archivio.ultimoBackup(), archivio.revisione, oggi);
   if (!p) return '';
   const testo = p.mai ? 'Non hai ancora un backup dei tuoi dati.' : `Ultimo backup ${p.giorni} giorni fa, e da allora hai fatto modifiche.`;
-  return `<p class="avviso-riga promemoria-backup" role="note"><strong>Backup:</strong> ${testo} I dati stanno solo in questo browser. <button class="text-button" type="button" data-action="esporta">Esporta ora</button></p>`;
+  return `<p class="avviso-riga promemoria-backup" role="note"><strong>Backup:</strong> ${testo} I dati stanno solo ${doveStannoIDati()}. <button class="text-button" type="button" data-action="esporta">Esporta ora</button></p>`;
 }
 function testoUltimoBackup() {
   const u = archivio.ultimoBackup();
@@ -3614,14 +3689,15 @@ function vistaImpostazioni() {
     <ul class="chips">${dati.categorie[g].map(c => `<li class="chip chip-statica">${escapeHtml(c)}${dati.categorie[g].length > 1 ? `<button type="button" class="chip-x" data-action="rimuovi-categoria" data-gruppo="${g}" data-categoria="${escapeHtml(c)}" aria-label="Rimuovi ${escapeHtml(c)}">×</button>` : ''}</li>`).join('')}<li><button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-gruppo="${g}">+ Aggiungi</button></li></ul>`).join('')}
     <p class="nota-piccola">Togliere una categoria non modifica movimenti e scadenze già registrati.</p>
   </section>
+  ${sezionePromemoria()}
   <section class="card" aria-labelledby="titolo-backup"><h2 id="titolo-backup">Backup</h2>
-    <p>I dati restano solo in questo browser: esporta un backup di tanto in tanto e conservalo fuori dal telefono.</p>
+    <p>I dati restano solo ${doveStannoIDati()}: esporta un backup di tanto in tanto e conservalo fuori dal telefono.</p>
     <p class="nota-piccola">${escapeHtml(testoUltimoBackup())}${archiviazione === 'permanente' ? ' Archiviazione permanente attiva: il browser non cancellerà i dati per fare spazio.' : archiviazione === 'normale' ? ' Il browser non ha concesso l’archiviazione permanente: installa l’app e fai backup regolari.' : ''}</p>
     <div class="azioni"><button class="button primario" type="button" data-action="esporta">Esporta backup JSON</button><button class="button" type="button" data-action="scegli-backup">Ripristina da backup</button></div>
     ${archivio ? `<p class="nota-piccola">Il backup comprende anche l’archivio originale del vecchio Scadenzario (${archivio.scadenze} scadenze, ${archivio.entratePreviste} entrate previste).</p>` : ''}
   </section>
-  ${!deferredInstallPrompt && suIosNonInstallato() ? '<section class="card"><h2>Installa su iPhone o iPad</h2><p>In Safari tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>: l’app si apre a tutto schermo, funziona offline e i dati sono meglio protetti.</p></section>' : ''}
-  ${deferredInstallPrompt ? '<section class="card"><h2>Installa</h2><p>Aggiungi Scadenzario alla schermata iniziale per usarlo anche offline.</p><button class="button" type="button" data-action="installa">Installa l’app</button></section>' : ''}
+  ${!nativa() && !deferredInstallPrompt && suIosNonInstallato() ? '<section class="card"><h2>Installa su iPhone o iPad</h2><p>In Safari tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>: l’app si apre a tutto schermo, funziona offline e i dati sono meglio protetti.</p></section>' : ''}
+  ${!nativa() && deferredInstallPrompt ? '<section class="card"><h2>Installa</h2><p>Aggiungi Scadenzario alla schermata iniziale per usarlo anche offline.</p><button class="button" type="button" data-action="installa">Installa l’app</button></section>' : ''}
   <section class="card pericolo" aria-labelledby="titolo-reset"><h2 id="titolo-reset">Cancella tutti i dati</h2>
     <p>Elimina movimenti, scadenze, saldo e archivio da questo browser. Ti verrà chiesta una doppia conferma.</p>
     <button class="button distruttivo" type="button" data-action="cancella-tutto">Cancella tutti i dati</button>
@@ -3736,6 +3812,65 @@ function vai(destinazione) {
   render();
   window.scrollTo?.(0, 0);
 }
+// ---- App per iPhone e Android (Capacitor) -----------------------------------
+// Lo stesso codice gira come PWA e dentro l'app nativa. Nell'app Capacitor espone i plugin nativi in
+// window.Capacitor.Plugins: nessun import, nessun bundler. Nel browser queste funzioni non fanno nulla.
+function nativa() { return window.Capacitor?.isNativePlatform?.() === true; }
+function pluginNativo(nome) { return nativa() ? window.Capacitor?.Plugins?.[nome] ?? null : null; }
+function doveStannoIDati() { return nativa() ? 'su questo telefono' : 'in questo browser'; }
+// Vibrazione leggera quando un movimento o un pagamento è salvato (solo app nativa).
+function vibra() { pluginNativo('Haptics')?.impact?.({ style: 'LIGHT' })?.catch?.(() => {}); }
+// Promemoria: si ricalcolano dopo ogni modifica e a ogni apertura; quelli vecchi si tolgono sempre.
+let timerPromemoria = null, promemoriaInCorso = Promise.resolve();
+function programmaPromemoria() {
+  if (!pluginNativo('LocalNotifications')) return;
+  clearTimeout(timerPromemoria);
+  timerPromemoria = setTimeout(() => { promemoriaInCorso = promemoriaInCorso.then(aggiornaPromemoria); }, 400);
+}
+function adessoLocale() {
+  const t = new Date(), due = n => String(n).padStart(2, '0');
+  return `${t.getFullYear()}-${due(t.getMonth() + 1)}-${due(t.getDate())}T${due(t.getHours())}:${due(t.getMinutes())}`;
+}
+async function aggiornaPromemoria() {
+  const notifiche = pluginNativo('LocalNotifications');
+  if (!notifiche) return;
+  try {
+    const { notifications: inAttesa = [] } = await notifiche.getPending();
+    if (inAttesa.length) await notifiche.cancel({ notifications: inAttesa.map(n => ({ id: n.id })) });
+    if (!dati.promemoria || (await notifiche.checkPermissions()).display !== 'granted') return;
+    const elenco = promemoriaDaProgrammare(dati, todayIso(), adessoLocale());
+    if (elenco.length) await notifiche.schedule({ notifications: elenco.map(v => ({ id: v.id, title: v.titolo, body: v.testo, schedule: { at: new Date(v.quando) }, extra: { vista: v.vista } })) });
+  } catch (error) {
+    console.warn('Promemoria non aggiornati:', error?.message ?? error);
+  }
+}
+async function attivaPromemoria(attivi) {
+  const notifiche = pluginNativo('LocalNotifications');
+  if (!notifiche) return;
+  if (attivi) {
+    let permesso = 'denied';
+    try { permesso = (await notifiche.requestPermissions()).display; } catch { /* permesso non chiesto */ }
+    if (permesso !== 'granted') { showToast('Le notifiche sono bloccate: attivale per Scadenzario nelle impostazioni del telefono.', true); return; }
+  }
+  commit(d => impostaPromemoria(d, attivi, todayIso()), { messaggio: attivi ? `Promemoria attivi: ti avviso il giorno prima di ogni pagamento, alle ${ORA_PROMEMORIA_SCADENZE}.` : 'Promemoria spenti.' });
+}
+function avviaApp() {
+  const notifiche = pluginNativo('LocalNotifications');
+  // Tocco su un promemoria: si apre la pagina giusta (Scadenze o Acqua alla gola).
+  notifiche?.addListener?.('localNotificationActionPerformed', evento => {
+    const destinazione = evento?.notification?.extra?.vista;
+    if (VISTE.includes(destinazione)) { areaAperta = null; if (foglio) { resetBozza(); chiudiFoglioStato(); } vai(destinazione); }
+  });
+  programmaPromemoria();
+  // Ritorno all'app (anche il giorno dopo): data, quadro e promemoria si aggiornano.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); programmaPromemoria(); } });
+}
+function sezionePromemoria() {
+  if (!pluginNativo('LocalNotifications')) return '';
+  return `<section class="card" aria-labelledby="titolo-promemoria"><h2 id="titolo-promemoria">Promemoria</h2>
+    <button type="button" class="chip chip-larga" data-action="promemoria" aria-pressed="${dati.promemoria === true}">Avvisami il giorno prima di ogni pagamento (alle ${ORA_PROMEMORIA_SCADENZE})</button>
+    <p class="nota-piccola">Un avviso per giorno, con quanto pagare; e la sera dello stipendio, se il mese ha ancora qualcosa da mettere da parte. Le notifiche sono calcolate su questo telefono: nessun dato esce dall'app.</p></section>`;
+}
 // ---- Tasto Indietro (Android) e gesto di ritorno ---------------------------
 // Ogni pagina, sottomenu o foglio aperto è un passo nella cronologia: Indietro chiude prima il foglio
 // o il sottomenu, poi torna alla pagina precedente; dalla prima pagina esce dall'app come di consueto.
@@ -3837,7 +3972,8 @@ function handleClick(event) {
       break;
     case 'periodo': if (PERIODI.includes(Number(mesi))) { periodo = Number(mesi); render(); } break;
     case 'azioni-riga': rigaAperta = rigaAperta === button.dataset.riga ? null : button.dataset.riga; render(); break;
-    case 'pagata': pagamentoAperto = null; pagata(id, chiave); break;
+    case 'pagata': pagamentoAperto = null; pagata(id, chiave); vibra(); break;
+    case 'promemoria': attivaPromemoria(dati.promemoria !== true); break;
     case 'paga': if (dati.ricorrenze.some(r => r.id === id && r.pagaCon)) { if (foglio) { resetBozza(); chiudiFoglioStato(); } pagamentoAperto = id; render(); window.scrollTo?.(0, 0); } break;
     case 'chiudi-pagamento': pagamentoAperto = null; render(); break;
     case 'copia': copiaNegliAppunti(button.dataset.valore ?? '', button.dataset.etichetta ?? 'Il dato'); break;
@@ -3978,7 +4114,7 @@ function showUpdateReady(registration = updateRegistration) {
   updateNotice.innerHTML = '<strong>Nuova versione pronta.</strong> I dati non cambiano. <button class="text-button" type="button" data-action="applica-aggiornamento">Aggiorna ora</button>';
 }
 function registerServiceWorker() {
-  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  if (nativa() || !('serviceWorker' in navigator) || !window.isSecureContext) return;
   // Alla prima installazione il worker prende il controllo senza versione precedente: non è un aggiornamento.
   let hadController = Boolean(navigator.serviceWorker.controller);
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -4057,3 +4193,4 @@ try {
   renderFatalError(error);
 }
 registerServiceWorker();
+avviaApp();

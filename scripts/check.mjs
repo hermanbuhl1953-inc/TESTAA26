@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const escluse = new Set(['_archivio', 'node_modules', 'site', '.git']);
+// android/ e ios/ sono i progetti nativi di Capacitor; www/ è la copia generata della PWA.
+const escluse = new Set(['_archivio', 'node_modules', 'site', 'www', 'android', 'ios', '.git']);
 async function elenca(cartella) {
   const voci = await readdir(cartella, { withFileTypes: true });
   const file = [];

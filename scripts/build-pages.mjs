@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 await import('./build-shell.mjs');
 
 const projectDirectory = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const outputDirectory = path.join(projectDirectory, 'site');
+// --app: cartella www/ per l'app nativa (Capacitor, webDir); senza: site/ per GitHub Pages.
+const perApp = process.argv.includes('--app');
+const outputDirectory = path.join(projectDirectory, perApp ? 'www' : 'site');
 const publicFiles = [
   'app.js',
   'planning.js',
@@ -24,5 +26,8 @@ for (const file of publicFiles) {
 for (const directory of ['assets', 'icons']) {
   await cp(path.join(projectDirectory, directory), path.join(outputDirectory, directory), { recursive: true });
 }
-await writeFile(path.join(outputDirectory, '.nojekyll'), '', 'utf8');
-console.info(`Sito GitHub Pages creato in ${outputDirectory}.`);
+if (perApp) console.info(`File dell'app creati in ${outputDirectory}: ora «npx cap sync».`);
+else {
+  await writeFile(path.join(outputDirectory, '.nojekyll'), '', 'utf8');
+  console.info(`Sito GitHub Pages creato in ${outputDirectory}.`);
+}

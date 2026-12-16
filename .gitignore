@@ -1,6 +1,7 @@
 # Dipendenze e output generati in locale
 node_modules/
 site/
+www/
 *.log
 
 # Sistema operativo ed editor

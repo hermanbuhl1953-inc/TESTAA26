@@ -13,7 +13,7 @@ import {
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
   aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, impostaImportoScadenza, prossimeScadenze, calendarioQuote, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, simulaImprevisti, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, chiaveSuggerimento,
-  impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, CAMPI_FACOLTATIVI, ripristinaEliminato, serieDi, ultimaDataNeiDati,
+  impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, CAMPI_FACOLTATIVI, ripristinaEliminato, impostaPromemoria, serieDi, ultimaDataNeiDati,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -1077,8 +1077,9 @@ test('dati v5: ogni campo facoltativo resta uguale alla riapertura e nel backup'
   d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2027-03-10', ogniMesi: 12 }, oggi);
   d = impostaImprevisti(d, { obiettivoCents: 300000, mensileCents: 10000 }, oggi);
   d = { ...d, soloSpese: ['2026-10'], esempio: true, quoteCostanti: false, rimandati: { '2026-11': ['bollo'] }, ignorati: ['Casa|caldaia'] };
+  d = impostaPromemoria(d, true, oggi);
   d = impostaFondiSulConto(d, true, oggi);
-  assert.deepEqual([...CAMPI_FACOLTATIVI].sort(), ['esempio', 'ignorati', 'imprevisti', 'quoteCostanti', 'rimandati', 'soloSpese'], 'un campo nuovo va aggiunto anche qui sopra');
+  assert.deepEqual([...CAMPI_FACOLTATIVI].sort(), ['esempio', 'ignorati', 'imprevisti', 'promemoria', 'quoteCostanti', 'rimandati', 'soloSpese'], 'un campo nuovo va aggiunto anche qui sopra');
   for (const campo of CAMPI_FACOLTATIVI) assert.notEqual(d[campo], undefined, `fixture senza ${campo}`);
   validaDati(d, oggi);
   const salvato = JSON.parse(JSON.stringify({ ...d, storageRevision: 7 }));

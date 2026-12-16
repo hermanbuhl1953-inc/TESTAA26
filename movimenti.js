@@ -22,7 +22,7 @@ const MAX_ELEMENTI = 100000;
 const MAX_CATEGORIE = 50;
 // Campi dei dati v5 oltre a quelli sempre presenti. Unica fonte per validaDati e migraDati: un campo
 // aggiunto qui viene sia accettato sia conservato alla riapertura e al ripristino di un backup.
-export const CAMPI_FACOLTATIVI = Object.freeze(['soloSpese', 'esempio', 'quoteCostanti', 'imprevisti', 'rimandati', 'ignorati']);
+export const CAMPI_FACOLTATIVI = Object.freeze(['soloSpese', 'esempio', 'quoteCostanti', 'imprevisti', 'rimandati', 'ignorati', 'promemoria']);
 const CAMPI_DATI = Object.freeze(['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', ...CAMPI_FACOLTATIVI]);
 // Categorie del vecchio Scadenzario (chiavi v1–v3) verso le etichette nuove.
 const CATEGORIE_V3 = {
@@ -166,6 +166,7 @@ export function validaDati(d, oggi) {
   // Facoltativo: true se il piano usa una sola cifra mensile costante per tutti gli impegni.
   // Assente: scelta non ancora fatta (per scadenza); false: «per scadenza» scelto esplicitamente.
   verifica(d.quoteCostanti === undefined || typeof d.quoteCostanti === 'boolean', 'Modo delle quote non valido.');
+  verifica(d.promemoria === undefined || d.promemoria === true, 'Scelta dei promemoria non valida.');
   verifica(d.esempio === undefined || d.esempio === true, 'Indicatore dei dati di esempio non valido.');
   // Facoltativo: mesi (AAAA-MM) in cui si è scelto di pagare solo le spese fisse, senza accantonare.
   verifica(d.soloSpese === undefined || Array.isArray(d.soloSpese) && d.soloSpese.length <= MAX_ELEMENTI && new Set(d.soloSpese).size === d.soloSpese.length
@@ -976,6 +977,11 @@ function simulatore(d, oggi, fine) {
   if (!quoteCostanti(d)) return { di: (r, fineImpegno = fine) => simulaImpegno(d, r, oggi, fineImpegno, giorno), cifre: null };
   const piano = simulaCostante(d, oggi, fine);
   return { di: r => piano.perImpegno.get(r.id), cifre: piano.cifre };
+}
+// Promemoria delle scadenze nell'app per telefono: true se attivi, campo assente se spenti.
+export function impostaPromemoria(d, attivi, oggi) {
+  verifica(typeof attivi === 'boolean', 'Scelta non valida.');
+  return conValidazione(d, oggi, next => { if (attivi) next.promemoria = true; else delete next.promemoria; });
 }
 export function impostaQuoteCostanti(d, attiva, oggi) {
   verifica(typeof attiva === 'boolean', 'Scelta non valida.');

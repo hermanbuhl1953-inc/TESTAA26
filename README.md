@@ -4,7 +4,7 @@ App mobile (PWA installabile) che risponde a una domanda: **quanto devo mettere 
 
 **Regola del prodotto:** le spese di tutti i giorni (benzina, spesa, svago) **non entrano mai** nella cifra da accantonare. Pesano solo sul saldo reale.
 
-Funziona offline e tiene i dati solo sul dispositivo. HTML, CSS e JavaScript vanilla: nessuna dipendenza, nessun server applicativo, nessun tracciamento.
+Funziona offline e tiene i dati solo sul dispositivo. HTML, CSS e JavaScript vanilla: nessuna dipendenza nel sito, nessun server applicativo, nessun tracciamento. Le app per iPhone e Android sono lo stesso sito dentro Capacitor (vedi «App per iPhone e Android»).
 
 ## Avvio rapido
 
@@ -27,6 +27,8 @@ Il service worker (offline e installazione) si attiva solo in HTTPS o su localho
 | `npm run verify` | Le tre cose sopra in ordine: è il controllo da fare prima di ogni commit. |
 | `npm start` | Server statico locale: serve solo i file pubblici, mai sorgenti o cartelle nascoste. |
 | `npm run build:pages` | Crea `site/` per GitHub Pages. |
+| `npm run app:sync` | Crea `www/` (il sito pubblico) e lo copia nei progetti nativi `android/` e `ios/` con i plugin. Va eseguito dopo ogni `npm run build`. |
+| `npm run app:android` / `npm run app:ios` | Apre il progetto in Android Studio o in Xcode. |
 
 La CI (`.github/workflows/pages.yml`) esegue controllo e test su ogni pull request e su `main`; pubblica su GitHub Pages solo da `main` e solo se la variabile `PUBLISH_GITHUB_PAGES` vale `true`.
 
@@ -114,15 +116,36 @@ scripts/service-worker.template.js        ─▶ service-worker.js con l'elenco 
 - Formato: `{ schemaVersion: 5, profilo, categorie, conto, movimenti[], ricorrenze[], archivioV3, soloSpese?, quoteCostanti?, imprevisti?, rimandati?, ignorati?, esempio? }`. Importi sempre in centesimi interi. I campi facoltativi sono elencati una sola volta in `CAMPI_FACOLTATIVI` (movimenti.js): la validazione li accetta e la riapertura o il ripristino di un backup li conservano tutti. `conto.fondiSulConto` (facoltativo, booleano) dice se i fondi stanno sullo stesso conto della banca; assente = scelta non ancora fatta (comportamento come «su un altro conto»). Una ricorrenza di spesa che si ripete può avere `aumentoAnnuo` (intero 1–30) con `aumentoDal` (la scadenza a cui vale `importoCents`). Una ricorrenza di spesa può avere il campo facoltativo `pagaCon` (`{canale:'pagopa', codiceAvviso, cfEnte}` oppure `{canale:'bonifico', iban, beneficiario, causale?}`): sono solo dati per pagare, mai credenziali.
 - Protezioni: `escapeHtml` su ogni valore mostrato (anche il testo letto dai QR), Content Security Policy (solo lo script della build, nessuna risorsa esterna, niente form verso l'esterno), blocco dei salvataggi se un'altra scheda modifica i dati, rollback completo se il salvataggio fallisce (es. memoria piena).
 
-## Pubblicazione negli store
+## App per iPhone e Android
 
-L'app è già installabile da browser (Android: «Installa app»; iPhone: Condividi → «Aggiungi alla schermata Home», le istruzioni sono in Impostazioni). Il manifest ha nome, icone, categoria finanza, orientamento verticale e scorciatoie («Accantona», «Registra»). Per vendere negli store senza riscrivere nulla:
+Le app sono il sito dentro un involucro nativo [Capacitor](https://capacitorjs.com) 9: stesso codice, stessi dati locali, nessun server. Il sito nel browser resta identico; le funzioni native si accendono solo se c'è `window.Capacitor` (`nativa()` in `app-source.js`).
 
-- **Google Play**: pacchetto TWA (Trusted Web Activity) generato con Bubblewrap o PWABuilder dall'URL pubblicato in HTTPS; serve un account Google Play Console e il file `.well-known/assetlinks.json` sul dominio.
-- **App Store**: involucro nativo (PWABuilder o Capacitor) con WebView; serve un account Apple Developer. Apple chiede funzioni che giustifichino l'app: offline, dati locali e backup sono già presenti.
-- **Pagamenti e store**: l'app non vende né incassa nulla al suo interno e non esegue pagamenti (apre il sito ufficiale pagoPA o rimanda all'app della banca), quindi non rientra nelle regole sui pagamenti in-app né richiede licenze finanziarie. Nella scheda dello store va descritta come «promemoria e pianificazione», non come app di pagamento. La foto del QR usa il selettore di file del sistema: non serve il permesso della fotocamera.
-- **QR su iPhone dentro l'involucro nativo**: con Capacitor si può aggiungere un plugin di scansione nativo per avere la fotocamera anche su iOS; il formato letto resta quello di `qr.js`.
-- Prima della pubblicazione servono: dominio HTTPS definitivo, informativa privacy (i dati restano sul dispositivo, nessuna raccolta), icone «maskable» e screenshot per le schede degli store.
+**Cosa cambia nell'app nativa**
+
+- **Promemoria delle scadenze** (`promemoria.js`, plugin Local Notifications): in Impostazioni → «Avvisami il giorno prima di ogni pagamento». Una notifica alle 09:00 del giorno prima per ogni giorno con spese non pagate (raggruppate), nei prossimi 60 giorni, più un avviso alle 18:00 del giorno dello stipendio se c'è ancora da accantonare. Le notifiche si riprogrammano a ogni salvataggio e quando l'app torna in primo piano; toccandone una si apre la schermata giusta. La scelta è salvata nel campo facoltativo `promemoria: true`. Se il permesso è negato l'app lo dice e non insiste.
+- **Vibrazione leggera** (Haptics) quando si salva o si segna una spesa pagata.
+- **Backup**: il file viene scritto nella cache dell'app e passato al foglio **Condividi** del sistema (File, Drive, mail…). Il backup risulta fatto solo se si sceglie una destinazione.
+- Niente service worker né istruzioni di installazione; i testi dicono «su questo telefono».
+- Android: il permesso `SCHEDULE_EXACT_ALARM` è tolto di proposito nel manifest (Google Play lo limita alle sveglie e ai calendari); un promemoria può arrivare con qualche minuto di ritardo.
+
+**Requisiti**: Android Studio con Android SDK (per Android), un Mac con Xcode 16 o successivo (per iPhone; le dipendenze iOS usano Swift Package Manager, niente CocoaPods). Questo repository non compila le app da solo.
+
+**Flusso di lavoro**
+
+```bash
+npm run verify     # sito verde
+npm run app:sync   # copia il sito e i plugin nei progetti nativi
+npm run app:android   # oppure app:ios, poi Run o Archive dall'IDE
+```
+
+**Prima della pubblicazione**
+
+- Cambiare `appId` in `capacitor.config.json` (oggi `com.scadenzario.app`, segnaposto) con un identificativo proprio, **prima** del primo caricamento: dopo non si può più cambiare. Va cambiato anche nei progetti nativi (`npx cap sync` non lo riscrive dopo la creazione).
+- Icone e schermata d'avvio: le immagini sorgente sono in `resources/` (generate da `icons/icon.svg`); si applicano ai progetti con `npx @capacitor/assets generate --assetPath resources`.
+- Account: Google Play Console (Android) e Apple Developer Program (iPhone); firma dell'app da Android Studio e Xcode.
+- Scheda dello store: descriverla come «promemoria e pianificazione», non come app di pagamento. L'app non vende né incassa nulla e non esegue pagamenti (apre il sito pagoPA o rimanda all'app della banca), quindi non rientra nelle regole sui pagamenti in-app. La foto del QR usa il selettore di file del sistema: non serve il permesso della fotocamera.
+- Privacy: i dati restano sul dispositivo e non c'è raccolta (App Store: «Data Not Collected»; Google Play: sezione Sicurezza dei dati senza dati raccolti). Serve comunque un'informativa privacy pubblicata a un URL.
+- Screenshot per le schede degli store.
 
 ## Rilascio
 
