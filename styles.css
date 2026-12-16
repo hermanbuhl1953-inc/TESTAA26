@@ -169,9 +169,6 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
 .cifre small { color: var(--testo-2); font-size: .82rem; }
 .cifre .evidenza { color: var(--risparmio); }
 .avviso-riga { padding: .6rem .8rem; border-radius: 10px; background: var(--attenzione-sfondo); color: var(--attenzione); }
-.intestazione { display: grid; gap: .5rem; margin-bottom: .5rem; }
-.intestazione h2 { margin: 0; }
-.periodo .chip { min-height: 44px; padding: 0 .8rem; }
 .totali { color: var(--testo-2); font-size: .92rem; margin-bottom: .25rem; }
 .form-conto { display: grid; gap: .75rem; }
 .form-conto .azioni { margin-top: 0; }
@@ -192,7 +189,8 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
 .impegno-coperto .stato::before { content: "✓ "; }
 .impegno-urgente .stato { font-weight: 700; }
 .impegno-urgente .stato::before { content: "! "; }
-.impegno-testa { display: flex; justify-content: space-between; gap: .5rem; font-variant-numeric: tabular-nums; }
+.impegno-testa { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.impegno-testa .riga-titolo { flex: 1; min-width: 0; }
 /* Il dettaglio lungo di un impegno va a capo: prima allargava la pagina a 480px sul telefono. */
 .impegno .riga-dettaglio { white-space: normal; }
 .impegno .riga-azioni { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
@@ -258,7 +256,6 @@ details.card > summary { min-height: 44px; display: flex; align-items: center; c
   .riga-campi .campo:nth-child(3) { grid-column: 1 / -1; max-width: 240px; }
   .riga-form { grid-template-columns: 1fr auto; align-items: end; }
   .cifre { grid-template-columns: repeat(3, 1fr); }
-  .intestazione { grid-template-columns: 1fr auto; align-items: center; }
   .riga-scadenza, .riga-ricorrenza { flex-wrap: nowrap; }
   .riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: auto; }
 }
@@ -390,7 +387,7 @@ body { -webkit-font-smoothing: antialiased; }
 .mese-home .azioni { margin-top: .2rem; }
 /* Prossimi pagamenti: righe compatte con data a pillola */
 .data-pillola { display: inline-grid; place-items: center; min-width: 3.8rem; padding: .3rem .4rem; border-radius: 10px; background: var(--linea-sfondo); color: var(--linea-testo); font-size: .8rem; text-align: center; }
-.riga-prossima { gap: .6rem; padding: .35rem 0; }
+.riga-prossima { flex-wrap: wrap; gap: .6rem; padding: .35rem 0; }
 .riga-prossima .button.piccolo { flex: none; }
 @media (max-width: 420px) {
   .hero-stat { grid-template-columns: 1fr 1fr; }
@@ -510,3 +507,31 @@ html.con-foglio body { overflow: hidden; }
   .nuovo-cerchio { width: 38px; height: 38px; margin-top: 0; box-shadow: none; }
   .scheda-nuovo .icona { width: 20px; height: 20px; }
 }
+
+/* ---- Consultazione compatta sul telefono: Scadenze e Acqua alla gola ------------------------------- */
+/* Riepilogo: tre cifre in una riga, al posto del riquadro grande. */
+.hero-compatta { padding: .55rem; border-radius: 18px; }
+.hero-compatta .hero-stat { margin-top: 0; gap: .4rem; }
+.hero-compatta .hero-stat > div { padding: .5rem .55rem; }
+@media (max-width: 420px) {
+  .hero-compatta .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hero-compatta .hero-stat > div:first-child { grid-column: auto; }
+  .hero-compatta .hero-stat strong { font-size: .95rem; }
+}
+/* Periodo: un solo selettore a segmenti, sempre su una riga. */
+.segmenti { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 3px; margin: .5rem 0; border-radius: 12px; background: var(--tenue); }
+.segmento { min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--testo-2); font-weight: 600; font-size: .88rem; cursor: pointer; }
+.segmento[aria-pressed="true"] { background: var(--superficie); color: var(--testo); box-shadow: 0 1px 3px rgb(16 32 48 / .15); }
+/* Mese delle scadenze in arrivo: resta in alto mentre scorri il suo elenco. */
+.mese-gruppo { position: sticky; top: env(safe-area-inset-top); z-index: 1; display: flex; justify-content: space-between; gap: .5rem; margin: .6rem -.4rem 0; padding: .45rem .4rem; background: var(--superficie); color: var(--testo); font-size: .92rem; border-bottom: 1px solid var(--linea); }
+.mese-gruppo .importo-spesa { font-variant-numeric: tabular-nums; }
+.righe-prossime .riga-testo { flex: 1; min-width: 0; }
+.riga-prossima .altro { flex: none; border-color: transparent; font-size: 1.2rem; color: var(--testo-2); }
+.riga-extra { flex-basis: 100%; justify-content: flex-end; flex-wrap: wrap; padding-bottom: .3rem; }
+/* Approfondimenti chiusi: il titolo resta un titolo di sezione, la freccia dice che si apre. */
+.piega > summary { list-style: none; justify-content: space-between; gap: .5rem; }
+.piega > summary::-webkit-details-marker { display: none; }
+.piega > summary h2 { margin: 0; font-size: 1rem; }
+.piega > summary::after { content: '›'; font-size: 1.3rem; color: var(--testo-2); transform: rotate(90deg); }
+.piega[open] > summary::after { transform: rotate(-90deg); }
+.piega[open] > summary { margin-bottom: .5rem; }

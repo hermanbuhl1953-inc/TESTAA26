@@ -109,7 +109,7 @@ test('primo avvio: benvenuto in 3 passi, dati di esempio esplorabili e rimovibil
 test('scorciatoie del manifest: ?vista= apre la scheda richiesta, valori sconosciuti ignorati', async () => {
   assert.equal(harness({}, { search: '?vista=acqua' }).api.vista, 'acqua');
   // «registra» non è più una pagina: apre il foglio del nuovo movimento sopra la Home.
-  assert.equal(harness({}, { search: '?vista=registra' }).api.foglio, true);
+  assert.equal(harness({}, { search: '?vista=registra' }).api.foglio, 'movimento');
   assert.equal(harness({}, { search: '?vista=<script>' }).api.vista, 'home');
   const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', radice), 'utf8'));
   for (const s of manifest.shortcuts) assert.match(s.url, /^\.\/\?vista=(acqua|registra)$/);
@@ -169,7 +169,7 @@ test('registra una spesa: importo + invio, form svuotato, focus sull’importo, 
   h.registra('12,50');
   assert.deepEqual({ ...h.api.dati.movimenti[0], id: 'x' }, { id: 'x', tipo: 'spesa', importoCents: 1250, categoria: 'Casa', data: OGGI });
   // Dopo il salvataggio il foglio si chiude e si torna alla pagina di prima.
-  assert.equal(h.api.bozza.importo, ''); assert.equal(h.api.foglio, false); assert.equal(h.api.vista, 'home');
+  assert.equal(h.api.bozza.importo, ''); assert.equal(h.api.foglio, null); assert.equal(h.api.vista, 'home');
   assert.match(h.toast(), /Salvato: Spesa 12,50\s€ · Casa/);
   assert.equal(modello.saldoAttuale(h.api.dati), 100000 - 1250);
 });
@@ -197,7 +197,7 @@ test('Home: saldo con azioni rapide, al massimo 5 pagamenti in arrivo, elenco co
   h.saldo('1000');
   assert.match(h.testo(), /Saldo disponibile 1000,00 € .* Spesa Entrata Accantona Banca/);
   h.click('registra-tipo', { tipo: 'entrata' });
-  assert.equal(h.api.foglio, true); assert.equal(h.api.bozza.tipo, 'entrata'); assert.equal(h.api.bozza.ripete, 0);
+  assert.equal(h.api.foglio, 'movimento'); assert.equal(h.api.bozza.tipo, 'entrata'); assert.equal(h.api.bozza.ripete, 0);
   h.click('registra-tipo', { tipo: 'spesa' });
   assert.equal(h.api.bozza.tipo, 'spesa');
   for (const [nota, data] of [['Netflix', '2026-11-20'], ['Palestra', '2026-11-25']]) {
@@ -210,7 +210,7 @@ test('Home: saldo con azioni rapide, al massimo 5 pagamenti in arrivo, elenco co
   assert.match(home, /Tutte le scadenze \(6\)/);
   assert.doesNotMatch(home, /Uscite programmate|\+ Nuova scadenza/, 'registrare e il calendario stanno nelle schede dedicate');
   h.click('vista', { vista: 'scadenze' });
-  assert.match(h.testo(), /Scadenze e abbonamenti Uscite ricorrenti 20,00 € .* Attive 2 Da confermare 0 tutto in ordine Scadenze fino al 18 feb 2027 .* Uscite programmate 60,00 €/);
+  assert.match(h.testo(), /Scadenze e abbonamenti Uscite ricorrenti 20,00 € .* Da confermare 0 tutto in ordine Scadenze fino al 18 feb 2027 .* Uscite programmate 60,00 €/);
 });
 
 test('focus: resta sul controllo usato dopo il ridisegno, va al titolo cambiando scheda, al contenuto dopo il toast', () => {
@@ -238,7 +238,7 @@ test('abbonamento ricorrente: creato da Registra, compare in Home e Scadenze, Pa
   const h = harness();
   h.saldo('1000', '100');
   h.click('nuova-scadenza');
-  assert.equal(h.api.foglio, true); assert.equal(h.api.bozza.ripete, 1);
+  assert.equal(h.api.foglio, 'movimento'); assert.equal(h.api.bozza.ripete, 1);
   assert.match(h.html(), /Prima scadenza/);
   h.click('categoria', { categoria: 'Abbonamenti' });
   h.registra('13,99', { data: '2026-11-20', nota: 'Netflix' });
@@ -300,7 +300,7 @@ test('entrata ricorrente dal pulsante dedicato: Registra impostato su Entrata, I
   const h = harness();
   h.saldo('100');
   h.click('nuova-entrata');
-  assert.equal(h.api.foglio, true); assert.equal(h.api.bozza.tipo, 'entrata'); assert.equal(h.api.bozza.ripete, 1);
+  assert.equal(h.api.foglio, 'movimento'); assert.equal(h.api.bozza.tipo, 'entrata'); assert.equal(h.api.bozza.ripete, 1);
   h.click('categoria', { categoria: 'Stipendio' });
   h.registra('1800', { data: '2026-11-27', nota: 'Stipendio' });
   assert.deepEqual(h.api.dati.ricorrenze.map(r => [r.tipo, r.titolo, r.ogniMesi]), [['entrata', 'Stipendio', 1]]);
@@ -416,7 +416,7 @@ test('cifra costante e spese di tutti i giorni nel verdetto: scelta in Acqua all
   // Utente che usa il modo «per scadenza».
   const h = harness({ [KEY]: v5({ ...d, quoteCostanti: false }) });
   h.click('vista', { vista: 'acqua' });
-  assert.match(h.testo(), /Come mettere da parte Modo delle quote Per scadenza Cifra costante/);
+  assert.match(h.testo(), /Come mettere da parte: per scadenza Modo delle quote Per scadenza Cifra costante/);
   assert.match(h.testo(), /meno le spese di tutti i giorni \(media degli ultimi 2 mesi\) 800,00 €/);
   assert.match(h.testo(), /Fattibile : entrate previste 1000,00 € meno le spese di tutti i giorni .* ti restano 50,00 €/, '1000 − 800 € di spese correnti − 150 € del piano');
   const variabile = modello.pianoAccantonamenti(h.api.dati, OGGI).daVersareCents;
@@ -467,7 +467,7 @@ test('importo solo per una scadenza: dalla modifica della serie, annullabile e r
   h.risposte.prompt = '650';
   h.click('importo-scadenza', { id: 'ass', chiave: '2028-03-15' });
   assert.equal(modello.importoOccorrenza(h.api.dati.ricorrenze[0], '2028-03-15'), 65000);
-  assert.equal(h.api.foglio, true, 'resta nella modifica');
+  assert.equal(h.api.foglio, 'movimento', 'resta nella modifica');
   assert.match(h.testo(), /15 mar 2028 importo solo per questa scadenza 650,00 € Cambia Ripristina/);
   h.click('annulla');
   assert.equal(modello.importoOccorrenza(h.api.dati.ricorrenze[0], '2028-03-15'), 60000);
@@ -571,7 +571,7 @@ test('accantonare: dalla Home al fondo, saldo disponibile ridotto e prelievo olt
   const h = harness();
   h.saldo('1000', '200');
   h.click('accantona');
-  assert.equal(h.api.foglio, true); assert.equal(h.api.bozza.tipo, 'risparmio');
+  assert.equal(h.api.foglio, 'movimento'); assert.equal(h.api.bozza.tipo, 'risparmio');
   h.click('categoria', { categoria: 'Vacanze' });
   h.registra('300');
   h.click('vista', { vista: 'home' });
@@ -690,7 +690,7 @@ test('quanto versare: spese + quote, mese selezionabile, entrate solo per la fat
   h.click('scelta-mese', { modo: 'accantona' });
   assert.equal(h.api.dati.soloSpese, undefined);
   assert.match(testoPiano(h.toast()), /Accantonati 100,00 €/);
-  assert.match(h.testo(), /Le tue scelte Mese Scelta Versato Nei fondi Novembre 2026 Spese \+ accantonamento 100,00 € 100,00 €/);
+  assert.match(h.testo(), /Le tue scelte, mese per mese Mese Scelta Versato Nei fondi Novembre 2026 Spese \+ accantonamento 100,00 € 100,00 €/);
   h.click('annulla');
   assert.deepEqual([...h.api.dati.soloSpese], ['2026-11'], 'annullare ripristina anche la scelta precedente');
 });
@@ -700,7 +700,8 @@ test('Home mobile: prima «quanto accantonare», spese certe con copertura; crea
   h.saldo('2000');
   assert.match(h.testo(), /Programma le spese certe .* \+ Spesa futura/);
   h.click('nuova-spesa-futura');
-  assert.equal(h.api.vista, 'acqua');
+  assert.equal(h.api.foglio, 'impegno'); assert.equal(h.api.vista, 'home');
+  h.click('chiudi-foglio');
   // Registra: spesa una tantum futura → nel piano per impostazione predefinita.
   h.click('vista', { vista: 'registra' });
   assert.doesNotMatch(h.testo(), /Se la data è futura/, 'nota, ripetizione e piano stanno in «Più opzioni»');
@@ -733,7 +734,7 @@ test('Home mobile: prima «quanto accantonare», spese certe con copertura; crea
   assert.equal(prima, '100,00 €', 'Caldaia 300 € in 3 quote (nov, dic, gen)');
   assert.match(h.testo(), /Prossime spese certe Caldaia 20 gen 2027 0,00 € \/ 300,00 € Coperta al 0% · questo mese 100,00 €/);
   h.click('vista', { vista: 'acqua' });
-  assert.match(h.testo(), /Acqua alla gola Pronti nei fondi per le spese certe 0,00 € .* Ancora da coprire 300,00 € su 300,00 € Da accantonare questo mese 100,00 € .* Impegni attivi 1 prossimo: Caldaia 20 gen 2027/);
+  assert.match(h.testo(), /Acqua alla gola Pronti nei fondi 0,00 € coperto il 0% Ancora da coprire 300,00 € su 300,00 € Impegni attivi 1 prossimo: Caldaia 20 gen 2027 .*Totale da versare: 100,00 €/);
   h.click('vista', { vista: 'home' });
 });
 
@@ -1158,10 +1159,10 @@ const attendi = () => new Promise(r => setImmediate(r));
 test('QR pagoPA: precompila importo e dati di pagamento, la data la mette l’utente; doppione segnalato', () => {
   const h = harness();
   h.saldo('1000');
-  // Dalla Home (nessun impegno): «Da QR code» porta ad Acqua alla gola con il pannello aperto.
+  // Dalla Home (nessun impegno): «Da QR code» apre il foglio «Nuova spesa futura» con il pannello aperto.
   assert.match(h.html(), /data-action="apri-qr"/);
   h.click('apri-qr');
-  assert.equal(h.api.vista, 'acqua');
+  assert.equal(h.api.foglio, 'impegno');
   // Senza BarcodeDetector (iPhone): niente foto, istruzioni per incollare il testo.
   assert.doesNotMatch(h.html(), /id="qr-foto"/);
   assert.match(h.testo(), /non legge il QR da sola/);
@@ -1242,7 +1243,10 @@ test('Paga: dati da copiare, link ufficiale pagoPA, «Ho pagato» registra il pa
   const r = h.api.dati.ricorrenze.find(x => x.titolo === 'Multa');
   assert.match(h.html(), new RegExp(`data-action="paga" data-id="${r.id}"`));
   h.click('vista', { vista: 'scadenze' });
-  assert.match(h.html(), /data-action="paga"/);
+  // In Scadenze «Paga» sta fra le azioni del «⋯» della riga.
+  const riga = h.html().match(new RegExp(`data-action="azioni-riga" data-riga="(${r.id}\\|[^"]+)"`))[1];
+  h.click('azioni-riga', { riga });
+  assert.match(h.html(), new RegExp(`data-action="paga" data-id="${r.id}"`));
   h.click('paga', { id: r.id });
   const html = h.html(), testo = h.testo();
   assert.match(testo, /Paga: Multa Avviso pagoPA · scadenza 20 dic/);
@@ -1357,7 +1361,7 @@ test('barra a macro aree: il sottomenu si apre al tocco, le voci portano a sched
   // Sezione non valida: ignorata senza errori. Voce che è un'azione: apre il foglio per accantonare.
   h.click('sezione', { vista: 'acqua', sezione: 'x"]' });
   h.click('area', { area: 'movimenti' }); h.click('accantona');
-  assert.equal(h.api.foglio, true); assert.equal(h.api.bozza.tipo, 'risparmio');
+  assert.equal(h.api.foglio, 'movimento'); assert.equal(h.api.bozza.tipo, 'risparmio');
   assert.doesNotMatch(h.html(), /class="sottomenu"/);
   h.click('chiudi-foglio');
   h.click('sezione', { vista: 'report', sezione: 'titolo-elenco' });
@@ -1370,7 +1374,7 @@ test('«+»: foglio dal basso da qualsiasi pagina, categoria più usata, Oggi/Ie
   const h = harness({ [KEY]: v5(dati) });
   h.click('vista', { vista: 'scadenze' });
   h.click('nuovo');
-  assert.equal(h.api.foglio, true); assert.equal(h.api.vista, 'scadenze', 'la pagina sotto resta quella di prima');
+  assert.equal(h.api.foglio, 'movimento'); assert.equal(h.api.vista, 'scadenze', 'la pagina sotto resta quella di prima');
   assert.ok(h.node('#importo').focused >= 1);
   const html = h.html();
   assert.match(html, /role="dialog" aria-modal="true" aria-labelledby="titolo-foglio"/);
@@ -1384,13 +1388,13 @@ test('«+»: foglio dal basso da qualsiasi pagina, categoria più usata, Oggi/Ie
   h.click('piu-opzioni');
   assert.match(h.testo(), /Nota \(facoltativa\) Si ripete/);
   h.registra('4,20', { data: '2026-11-17' });
-  assert.equal(h.api.foglio, false); assert.equal(h.api.vista, 'scadenze');
+  assert.equal(h.api.foglio, null); assert.equal(h.api.vista, 'scadenze');
   assert.deepEqual(h.api.dati.movimenti.at(-1), { ...h.api.dati.movimenti.at(-1), categoria: 'Bollette', data: '2026-11-17', importoCents: 420 });
   // Chiudi (×, sfondo, Esc): il foglio sparisce e l'importo scritto non resta.
   h.click('nuovo'); h.api.bozza.importo = '9'; h.click('chiudi-foglio');
-  assert.equal(h.api.foglio, false); assert.equal(h.api.bozza.importo, '');
+  assert.equal(h.api.foglio, null); assert.equal(h.api.bozza.importo, '');
   h.click('nuovo'); h.listeners.document.keydown({ key: 'Escape' });
-  assert.equal(h.api.foglio, false);
+  assert.equal(h.api.foglio, null);
 });
 
 test('modifica dal tocco sulla riga: foglio già compilato, Elimina nel foglio con annulla, niente × sulle righe', () => {
@@ -1400,12 +1404,12 @@ test('modifica dal tocco sulla riga: foglio già compilato, Elimina nel foglio c
   h.click('vista', { vista: 'report' });
   assert.doesNotMatch(h.html(), /riga-elimina/);
   h.click('modifica', { id: 'm1' });
-  assert.equal(h.api.foglio, true);
+  assert.equal(h.api.foglio, 'movimento');
   assert.match(h.testo(), /Modifica movimento × Spesa Importo in €/);
   assert.match(h.html(), /id="nota"[^>]*value="Cinema"/, 'con una nota le opzioni sono già aperte');
   assert.match(h.html(), /data-action="elimina" data-id="m1">Elimina<\/button><button class="button primario" type="submit">Salva modifiche/);
   h.click('elimina', { id: 'm1' });
-  assert.equal(h.api.foglio, false); assert.equal(h.api.dati.movimenti.length, 0); assert.equal(h.api.vista, 'report');
+  assert.equal(h.api.foglio, null); assert.equal(h.api.dati.movimenti.length, 0); assert.equal(h.api.vista, 'report');
   assert.match(h.toast(), /Eliminato: Spesa 25,00/);
   h.click('annulla');
   assert.equal(h.api.dati.movimenti.length, 1);
@@ -1418,11 +1422,68 @@ test('tasto Indietro: chiude prima il foglio o il sottomenu, poi torna alla pagi
   h.click('vista', { vista: 'acqua' });
   h.click('nuovo');
   indietro('acqua');
-  assert.equal(h.api.foglio, false); assert.equal(h.api.vista, 'acqua');
+  assert.equal(h.api.foglio, null); assert.equal(h.api.vista, 'acqua');
   h.click('area', { area: 'scadenze' });
   indietro('acqua');
   assert.doesNotMatch(h.html(), /class="sottomenu"/); assert.equal(h.api.vista, 'acqua');
   indietro(null);
   assert.equal(h.api.vista, 'home');
   assert.ok(h.node('main.contenuto h1').focused || h.node('main.contenuto').focused);
+});
+
+test('Scadenze compatte: riepilogo in una riga, mesi con totale, «⋯» per Pagata/Salta/Modifica, serie da toccare', () => {
+  let dati = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: OGGI, sogliaCents: 0 }, OGGI);
+  dati = modello.aggiungiRicorrenza(dati, { id: 'luce', tipo: 'spesa', titolo: 'Luce', importoCents: 8000, categoria: 'Bollette', inizio: '2026-11-25', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  dati = modello.aggiungiRicorrenza(dati, { id: 'corso', tipo: 'spesa', titolo: 'Corso', importoCents: 5000, categoria: 'Svago', inizio: '2027-01-10', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  h.click('vista', { vista: 'scadenze' });
+  const testo = h.testo();
+  assert.match(testo, /Uscite ricorrenti 130,00 € in media al mese Entrate ricorrenti 0,00 € in media al mese Da confermare 0/);
+  assert.match(testo, /1 mese 3 mesi 6 mesi 1 anno/);
+  assert.match(testo, /Novembre 2026 −80,00 € 25 nov Luce Bollette · ricorrente −80,00 € ⋯ Dicembre 2026 −80,00 €/);
+  assert.match(h.html(), /<h3 class="mese-gruppo">/);
+  assert.doesNotMatch(h.html().split('titolo-attive')[0], /data-action="pagata"/, 'Pagata solo dopo «⋯»');
+  h.click('azioni-riga', { riga: 'luce|2026-11-25' });
+  assert.match(h.html(), /data-riga="luce\|2026-11-25" aria-expanded="true"/);
+  assert.match(h.testo(), /25 nov Luce Bollette · ricorrente −80,00 € ⋯ Pagata Salta Modifica/);
+  h.click('azioni-riga', { riga: 'luce|2026-11-25' });
+  assert.doesNotMatch(h.testo(), /⋯ Pagata/);
+  // Abbonamenti e ricorrenze: la riga apre il foglio della serie, con Termina (iniziata) o Elimina (mai iniziata).
+  assert.match(h.testo(), /Abbonamenti e ricorrenze \(2\) Luce Bollette · Ogni mese · prossima 25 nov −80,00 € ›/);
+  h.click('modifica-ricorrenza', { id: 'corso' });
+  assert.match(h.html(), /data-action="elimina-ricorrenza" data-id="corso">Elimina<\/button>/);
+  h.click('elimina-ricorrenza', { id: 'corso' });
+  assert.equal(h.api.foglio, null); assert.equal(h.api.dati.ricorrenze.length, 1);
+  h.click('annulla');
+  assert.equal(h.api.dati.ricorrenze.length, 2);
+});
+
+test('Acqua alla gola compatta: prima il mese, nuova spesa futura nel foglio, approfondimenti chiusi che restano aperti', () => {
+  const dati = modello.impostaConto(modello.datiVuoti(), { saldoCents: 300000, data: OGGI, sogliaCents: 0 }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  h.click('vista', { vista: 'acqua' });
+  assert.doesNotMatch(h.html(), /id="form-impegno"/, 'il modulo non sta più in fondo alla pagina');
+  h.click('nuova-spesa-futura');
+  assert.equal(h.api.foglio, 'impegno'); assert.ok(h.node('#impegno-nome').focused);
+  assert.match(h.testo(), /Nuova spesa futura × Da QR code Cosa/);
+  for (const [nome, importo, data] of [['Bollo', '300', '2027-01-18'], ['Assicurazione', '600', '2027-06-18']]) {
+    if (!h.api.foglio) h.click('nuova-spesa-futura');
+    h.node('#impegno-nome').value = nome; h.node('#impegno-importo').value = importo; h.node('#impegno-data').value = data; h.node('#impegno-gia').value = '';
+    h.invia('form-impegno');
+    assert.equal(h.api.foglio, null, 'salvato: il foglio si chiude');
+  }
+  const testo = h.testo();
+  assert.match(testo, /Acqua alla gola Pronti nei fondi 0,00 € coperto il 0% Ancora da coprire 900,00 €/);
+  assert.ok(testo.indexOf('Totale da versare') < testo.indexOf('I tuoi impegni'), 'il mese prima degli impegni');
+  assert.ok(testo.indexOf('I tuoi impegni') < testo.indexOf('Come mettere da parte'), 'le scelte di fondo dopo');
+  assert.match(h.html(), /<details class="card piega" id="piega-quote"><summary><h2 id="titolo-modo-quote">/);
+  h.listeners.document.toggle({ target: { id: 'piega-quote', open: true } });
+  h.api.render();
+  assert.match(h.html(), /id="piega-quote" open>/);
+  // Togli dal piano: dal foglio della serie, che poi si chiude.
+  const bollo = h.api.dati.ricorrenze.find(r => r.titolo === 'Bollo');
+  h.click('modifica-ricorrenza', { id: bollo.id });
+  assert.match(h.html(), /data-action="togli-impegno"/);
+  h.click('togli-impegno', { id: bollo.id });
+  assert.equal(h.api.foglio, null); assert.equal(h.api.dati.ricorrenze.find(r => r.id === bollo.id).fondo, undefined);
 });
