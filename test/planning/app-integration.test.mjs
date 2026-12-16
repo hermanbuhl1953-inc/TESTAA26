@@ -869,7 +869,7 @@ test('orologio indietro: entro 2 giorni l’app si apre usando la data dei dati,
   let d = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: domani, sogliaCents: 0 }, domani);
   d = modello.aggiungiMovimento(d, { id: 'caffe', tipo: 'spesa', importoCents: 150, categoria: 'Svago', data: domani }, domani);
   const h = harness({ [KEY]: v5(d) });
-  assert.match(h.testo(), /Saldo disponibile 998,50 € Dal saldo del 19 nov/);
+  assert.match(h.testo(), /Saldo disponibile 998,50 €/); assert.match(h.testo(), /Dettagli del saldo Dal saldo del 19 nov/);
   assert.match(h.toast(), /data di questo dispositivo è indietro .* usa il 19 nov/);
   h.click('vista', { vista: 'registra' });
   h.registra('2', { data: domani, nota: 'Giornale' });
@@ -1079,7 +1079,8 @@ test('report: entrate, spese, SALDO del mese, categorie, 6 mesi in SVG e filtro 
   assert.match(testo, /Novembre 2026/);
   assert.match(testo, /Entrate 2000,00 €/); assert.match(testo, /Spese 1000,00 €/);
   assert.match(testo, /Saldo del mese 600,00 € hai tenuto il 50% delle entrate Entrate 2000,00 € Spese 1000,00 € Accantonati 400,00 €/);
-  assert.doesNotMatch(testo, /Risparmio/);
+  // «Risparmio» è anche il nome di un'area della barra: qui conta che non compaia come categoria nel report.
+  assert.doesNotMatch(testo.replace('Home Movimenti Risparmio Scadenze', ''), /Risparmio/);
   assert.match(h.html(), /<svg class="grafico"/); assert.match(h.html(), /class="barra" style="width:100\.0%"/);
   h.click('filtra', { categoria: 'Svago' });
   assert.doesNotMatch(h.html().split('titolo-elenco')[1], /data-action="modifica"[^>]*Casa/);
@@ -1298,4 +1299,58 @@ test('foto del QR con BarcodeDetector (Android): lettura riuscita, foto senza QR
   assert.match(h.html(), /id="impegno-importo"[^>]*value="123,50"/);
   // Il change di altri input non attiva la lettura.
   h.listeners.document.change({ target: { id: 'altro', files: [{}] } });
+});
+
+test('Home: subito i dati chiave (da mettere da parte, prossima scadenza), dettagli del saldo raccolti', () => {
+  const base = modello.impostaConto(modello.datiVuoti(), { saldoCents: 200000, data: OGGI, sogliaCents: 0 }, OGGI);
+  // Senza piano: invito a programmare le spese certe; nessuna scadenza nei 3 mesi.
+  let h = harness({ [KEY]: v5(base) });
+  assert.match(h.testo(), /Saldo disponibile 2000,00 € Da mettere da parte — Programma le spese certe › Prossima scadenza — nessuna fino al/);
+  assert.match(h.html(), /<details class="dettagli-saldo" id="dettagli-saldo"><summary>Dettagli del saldo<\/summary>/);
+  // Con una spesa ricorrente e una spesa futura nel piano: cifra da versare e prossima scadenza con i giorni.
+  let dati = modello.aggiungiRicorrenza(base, { id: 'luce', tipo: 'spesa', titolo: 'Luce', importoCents: 8000, categoria: 'Bollette', inizio: '2026-11-19', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  dati = modello.aggiungiRicorrenza(dati, { id: 'stip', tipo: 'entrata', titolo: 'Stipendio', importoCents: 150000, categoria: 'Stipendio', inizio: '2026-11-18', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  h = harness({ [KEY]: v5(dati) });
+  assert.match(h.testo(), /Prossima scadenza 80,00 € Luce · domani ›/);
+  h.click('vista', { vista: 'registra' });
+  h.click('categoria', { categoria: 'Casa' });
+  h.registra('600', { data: '2027-05-18', nota: 'Assicurazione' });
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Da mettere da parte questo mese \d+,\d\d € vedi dove ›/);
+  assert.match(h.html(), /class="chiave chiave-attenzione" data-action="sezione" data-vista="acqua" data-sezione="titolo-versare"/);
+});
+
+test('barra a macro aree: il sottomenu si apre al tocco, le voci portano a schede, sezioni e azioni', () => {
+  const dati = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: OGGI, sogliaCents: 0 }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  assert.match(h.testo(), /Home Movimenti Risparmio Scadenze/);
+  assert.doesNotMatch(h.html(), /class="sottomenu"/);
+  assert.match(h.html(), /data-area="risparmio" aria-expanded="false" aria-controls="sottomenu"/);
+  h.click('area', { area: 'risparmio' });
+  assert.match(h.html(), /data-area="risparmio" aria-expanded="true"/);
+  assert.match(h.testo(), /Quanto mettere da parte questo mese › Le spese certe nel piano › Fondo imprevisti › \+ Nuova spesa futura ›/);
+  assert.ok(h.node('.sottomenu-voce').focused, 'il focus va sulla prima voce');
+  // Stessa area: chiude. Esc chiude e rimette il focus sul bottone dell'area.
+  h.click('area', { area: 'risparmio' });
+  assert.doesNotMatch(h.html(), /class="sottomenu"/);
+  h.click('area', { area: 'scadenze' });
+  h.listeners.document.keydown({ key: 'Escape' });
+  assert.doesNotMatch(h.html(), /class="sottomenu"/);
+  assert.ok(h.node('[data-action="area"][data-area="scadenze"]').focused);
+  // Sfondo: chiude senza cambiare scheda.
+  h.click('area', { area: 'movimenti' }); h.click('chiudi-area');
+  assert.equal(h.api.vista, 'home'); assert.doesNotMatch(h.html(), /class="sottomenu"/);
+  // Voce con sezione: apre la scheda, porta il focus sul titolo e chiude il sottomenu; l'area risulta corrente.
+  h.click('area', { area: 'risparmio' });
+  h.click('sezione', { vista: 'acqua', sezione: 'titolo-versare' });
+  assert.equal(h.api.vista, 'acqua');
+  assert.ok(h.node('#titolo-versare').focused);
+  assert.doesNotMatch(h.html(), /class="sottomenu"/);
+  assert.match(h.html(), /data-area="risparmio" aria-expanded="false" aria-controls="sottomenu" aria-current="page"/);
+  // Sezione non valida: ignorata senza errori. Voce che è un'azione: registra una spesa.
+  h.click('sezione', { vista: 'acqua', sezione: 'x"]' });
+  h.click('area', { area: 'movimenti' }); h.click('registra-tipo', { tipo: 'spesa' });
+  assert.equal(h.api.vista, 'registra'); assert.equal(h.api.bozza.tipo, 'spesa');
+  assert.match(h.html(), /data-area="movimenti"[^>]*aria-current="page"/);
+  assert.doesNotMatch(h.html(), /class="sottomenu"/);
 });

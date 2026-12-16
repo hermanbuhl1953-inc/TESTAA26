@@ -26,6 +26,31 @@ const archivio = creaArchivio({ storage: localStorage, locks: navigator.locks, s
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
 const SCHEDE = [['home', 'Home'], ['registra', 'Registra'], ['acqua', 'Acqua alla gola'], ['scadenze', 'Scadenze'], ['report', 'Report']];
 const VISTE = [...SCHEDE.map(([v]) => v), 'impostazioni'];
+// Barra di navigazione: 4 macro aree. «Home» apre subito il quadro con i dati chiave; le altre aprono un
+// sottomenu con le voci dell'area (pensato come foglio dal basso su telefono, come nelle app native).
+// Una voce porta a una scheda, a una sua sezione (data-sezione) o avvia un'azione (es. registra una spesa).
+const AREE = [
+  { id: 'home', etichetta: 'Home', icona: 'home', viste: ['home'] },
+  { id: 'movimenti', etichetta: 'Movimenti', icona: 'registra', viste: ['registra', 'report'], voci: [
+    { testo: 'Registra una spesa', azione: 'registra-tipo', dati: { tipo: 'spesa' } },
+    { testo: 'Registra un’entrata', azione: 'registra-tipo', dati: { tipo: 'entrata' } },
+    { testo: 'Accantona in un fondo', azione: 'accantona' },
+    { testo: 'Report del mese', azione: 'sezione', dati: { vista: 'report', sezione: 'titolo-categorie' } },
+    { testo: 'Tutti i movimenti del mese', azione: 'sezione', dati: { vista: 'report', sezione: 'titolo-elenco' } },
+  ] },
+  { id: 'risparmio', etichetta: 'Risparmio', icona: 'acqua', viste: ['acqua'], voci: [
+    { testo: 'Quanto mettere da parte questo mese', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-versare' } },
+    { testo: 'Le spese certe nel piano', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-impegni' } },
+    { testo: 'Fondo imprevisti', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-imprevisti' } },
+    { testo: '+ Nuova spesa futura', azione: 'nuova-spesa-futura' },
+  ] },
+  { id: 'scadenze', etichetta: 'Scadenze', icona: 'scadenze', viste: ['scadenze'], voci: [
+    { testo: 'Prossimi pagamenti', azione: 'sezione', dati: { vista: 'scadenze', sezione: 'titolo-calendario' } },
+    { testo: 'Abbonamenti e ricorrenze', azione: 'sezione', dati: { vista: 'scadenze', sezione: 'titolo-attive' } },
+    { testo: '+ Nuova scadenza o abbonamento', azione: 'nuova-scadenza' },
+    { testo: '+ Nuova entrata ricorrente', azione: 'nuova-entrata' },
+  ] },
+];
 // Icone delle schede: SVG in linea (nessuna risorsa esterna), decorative: l'etichetta resta testo.
 const ICONE = {
   home: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
@@ -46,6 +71,9 @@ const LIMITE_BACKUP = 5 * 1024 * 1024;
 let oggiMinimo = null;
 let dati = datiVuoti();
 let vista = 'home';
+// Area con il sottomenu aperto (id di AREE) oppure null; dettagli del saldo aperti in Home.
+let areaAperta = null;
+let dettagliSaldoAperti = false;
 let periodo = 3;
 let meseReport = meseDi(todayIso());
 let filtroCategoria = null;
@@ -663,36 +691,66 @@ function vistaHome() {
     saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">${dati.conto ? 'Correggi il saldo' : 'Saldo del conto'}</h1>
       <p class="nota-piccola">${dati.conto ? 'Inserisci il saldo che vedi oggi in banca: i movimenti già registrati oggi sono considerati inclusi.' : 'Inserisci una volta il saldo attuale del conto: da qui l’app lo aggiorna con entrate, uscite e accantonamenti.'}</p>${formConto(oggi)}</section>`;
   } else {
-    saldo = heroSaldo(oggi, q);
+    saldo = null; // il riquadro principale usa anche il piano: si costruisce sotto
   }
   const p = dati.conto && !modificaConto && !confronto ? pianoAccantonamenti(dati, oggi) : null;
+  if (saldo === null) saldo = heroSaldo(oggi, q, p);
   return `${saldo}
   ${rigaBackup(oggi)}
   ${p ? cardAccantonaHome(oggi, p) : ''}
   ${primoAvvio() ? '' : cardProssimiPagamenti(q)}
   ${p ? cardSpeseCerte(p) : ''}`;
 }
-function heroSaldo(oggi, q) {
+// I due dati chiave in cima alla Home, visibili appena si apre l'app: quanto mettere da parte
+// questo mese e la prossima spesa da pagare (prima quelle scadute da confermare).
+function quandoScade(oggi, data) {
+  const g = giorniTra(oggi, data);
+  return g < 0 ? (g === -1 ? 'scaduta ieri' : `scaduta da ${-g} giorni`) : g === 0 ? 'oggi' : g === 1 ? 'domani' : `fra ${g} giorni`;
+}
+function datiChiave(oggi, q, p) {
+  const attivi = p ? p.impegni.filter(v => v.stato !== 'concluso') : [];
+  let risparmio;
+  if (!p || (!attivi.length && !p.imprevisti)) {
+    risparmio = `<button type="button" class="chiave" data-action="nuova-spesa-futura"><span class="chiave-etichetta">Da mettere da parte</span><strong class="chiave-cifra">—</strong><small>Programma le spese certe ›</small></button>`;
+  } else if (p.soloSpese) {
+    risparmio = `<button type="button" class="chiave" data-action="sezione" data-vista="acqua" data-sezione="titolo-versare"><span class="chiave-etichetta">Da mettere da parte</span><strong class="chiave-cifra">0,00 €</strong><small>questo mese solo spese fisse ›</small></button>`;
+  } else if (p.daVersareCents > 0) {
+    risparmio = `<button type="button" class="chiave chiave-attenzione" data-action="sezione" data-vista="acqua" data-sezione="titolo-versare"><span class="chiave-etichetta">Da mettere da parte questo mese</span><strong class="chiave-cifra">${escapeHtml(euro(p.daVersareCents))}</strong><small>${p.versatoMeseCents > 0 ? `già messi ${escapeHtml(euro(p.versatoMeseCents))} ›` : 'vedi dove ›'}</small></button>`;
+  } else {
+    risparmio = `<button type="button" class="chiave chiave-ok" data-action="sezione" data-vista="acqua" data-sezione="titolo-versare"><span class="chiave-etichetta">Da mettere da parte questo mese</span><strong class="chiave-cifra">✓ Fatto</strong><small>messi ${escapeHtml(euro(p.versatoMeseCents))} ›</small></button>`;
+  }
+  const spese = q.scadenze.filter(s => s.tipo === 'spesa');
+  const prossima = spese.find(s => s.scaduta) ?? spese[0];
+  const scadenza = prossima
+    ? `<button type="button" class="chiave${prossima.scaduta ? ' chiave-attenzione' : ''}" data-action="vista" data-vista="scadenze"><span class="chiave-etichetta">${prossima.scaduta ? 'Da confermare' : 'Prossima scadenza'}</span><strong class="chiave-cifra">${escapeHtml(euro(prossima.importoCents))}</strong><small>${escapeHtml(prossima.titolo)} · ${escapeHtml(quandoScade(oggi, prossima.data))} ›</small></button>`
+    : `<button type="button" class="chiave" data-action="vista" data-vista="scadenze"><span class="chiave-etichetta">Prossima scadenza</span><strong class="chiave-cifra">—</strong><small>nessuna fino al ${escapeHtml(dataBreve(q.fine))} ›</small></button>`;
+  return `<div class="dati-chiave">${risparmio}${scadenza}</div>`;
+}
+function heroSaldo(oggi, q, p) {
   const fine = escapeHtml(dataBreve(q.fine));
   const avviso = q.sottoSogliaData ? `<p class="avviso-riga" role="note"><strong>! Attenzione:</strong> il saldo previsto scende sotto la soglia di ${escapeHtml(euro(q.sogliaCents))} il ${escapeHtml(dataBreve(q.sottoSogliaData))}.</p>` : '';
   const rapida = (azione, icon, testo, extra = '') => `<button type="button" class="rapida" data-action="${azione}"${extra}><span class="rapida-cerchio">${icona(icon)}</span><span>${testo}</span></button>`;
   return `<section class="card hero saldo-hero" aria-labelledby="titolo-saldo">
     <h1 id="titolo-saldo" class="hero-etichetta">Saldo disponibile</h1>
     <p class="saldo-grande hero-cifra${q.saldoCents < 0 ? ' negativo' : ''}">${escapeHtml(euro(q.saldoCents))}</p>
-    <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati.</p>
-    ${rigaControlloBanca(oggi)}
-    <div class="hero-stat">
-      <div><span>${dati.ricorrenze.some(r => r.fondo) ? 'Puoi accantonare ancora (oltre al piano)' : 'Puoi accantonare'}</span><strong>${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${fine}</small></div>
-      <div><span>Saldo previsto al ${fine}</span><strong>${escapeHtml(euro(q.saldoFineCents))}</strong><small>punto più basso ${escapeHtml(euro(q.minimoCents))} il ${escapeHtml(dataBreve(q.minimoData))}</small></div>
-      <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
-    </div>
+    ${datiChiave(oggi, q, p)}
     ${avviso}
+    ${giorniTra(dati.conto.verificato, oggi) > GIORNI_PROMEMORIA_BANCA ? rigaControlloBanca(oggi) : ''}
     <nav class="azioni-rapide" aria-label="Azioni rapide">
       ${rapida('registra-tipo', 'uscita', 'Spesa', ' data-tipo="spesa"')}
       ${rapida('registra-tipo', 'entrata', 'Entrata', ' data-tipo="entrata"')}
       ${rapida('accantona', 'accantona', 'Accantona')}
       ${rapida('confronta-banca', 'banca', 'Banca')}
     </nav>
+    <details class="dettagli-saldo" id="dettagli-saldo"${dettagliSaldoAperti ? ' open' : ''}><summary>Dettagli del saldo</summary>
+    <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati.</p>
+    ${giorniTra(dati.conto.verificato, oggi) > GIORNI_PROMEMORIA_BANCA ? '' : rigaControlloBanca(oggi)}
+    <div class="hero-stat">
+      <div><span>${dati.ricorrenze.some(r => r.fondo) ? 'Puoi accantonare ancora (oltre al piano)' : 'Puoi accantonare'}</span><strong>${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${fine}</small></div>
+      <div><span>Saldo previsto al ${fine}</span><strong>${escapeHtml(euro(q.saldoFineCents))}</strong><small>punto più basso ${escapeHtml(euro(q.minimoCents))} il ${escapeHtml(dataBreve(q.minimoData))}</small></div>
+      <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
+    </div>
+    </details>
   </section>`;
 }
 // Prossimi pagamenti: prima quelli da confermare, poi i primi in arrivo. L'elenco completo è in Scadenze.
@@ -1456,18 +1514,41 @@ function metti(elemento) {
   if (!/^(BUTTON|INPUT|SELECT|TEXTAREA|A|SUMMARY)$/.test(elemento.tagName ?? '') && !elemento.hasAttribute?.('tabindex')) elemento.setAttribute('tabindex', '-1');
   elemento.focus({ preventScroll: true });
 }
+function barraAree() {
+  const attiva = AREE.find(a => a.viste.includes(vista))?.id;
+  const bottoni = AREE.map(a => {
+    const corrente = a.id === attiva ? ' aria-current="page"' : '';
+    return a.voci
+      ? `<button type="button" class="scheda" data-action="area" data-area="${a.id}" aria-expanded="${areaAperta === a.id}" aria-controls="sottomenu"${corrente}>${icona(a.icona)}<span>${a.etichetta}</span></button>`
+      : `<button type="button" class="scheda" data-action="vista" data-vista="${a.viste[0]}"${corrente}>${icona(a.icona)}<span>${a.etichetta}</span></button>`;
+  }).join('');
+  const aperta = AREE.find(a => a.id === areaAperta);
+  const attributi = v => Object.entries(v.dati ?? {}).map(([k, valore]) => ` data-${k}="${escapeHtml(valore)}"`).join('');
+  const menu = aperta ? `<button type="button" class="sottomenu-sfondo" data-action="chiudi-area" aria-label="Chiudi il menu ${escapeHtml(aperta.etichetta)}" tabindex="-1"></button>
+    <div class="sottomenu" id="sottomenu" role="group" aria-label="${escapeHtml(aperta.etichetta)}"><p class="sottomenu-titolo" aria-hidden="true">${escapeHtml(aperta.etichetta)}</p>
+      <ul>${aperta.voci.map(v => `<li><button type="button" class="sottomenu-voce" data-action="${v.azione}"${attributi(v)}><span>${escapeHtml(v.testo)}</span><span aria-hidden="true">›</span></button></li>`).join('')}</ul></div>` : '';
+  return `<nav class="schede" aria-label="Aree">${bottoni}</nav>${menu}`;
+}
+let focusSottomenu = false;
+function chiudiArea({ fuoco = true } = {}) {
+  const id = areaAperta;
+  areaAperta = null;
+  render();
+  if (fuoco && id) document.querySelector(`[data-action="area"][data-area="${id}"]`)?.focus();
+}
 function render() {
   const fuoco = focusDaRicordare(), cambioVista = vistaMostrata !== null && vistaMostrata !== vista;
   vistaMostrata = vista;
   const contenuto = { home: vistaHome, registra: vistaRegistra, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
   app.innerHTML = `<header class="testata"><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
-  <nav class="schede" aria-label="Viste">${SCHEDE.map(([id, etichetta]) => `<button type="button" class="scheda" data-action="vista" data-vista="${id}"${id === vista ? ' aria-current="page"' : ''}>${icona(id)}<span>${etichetta}</span></button>`).join('')}</nav>
+  ${barraAree()}
   ${dati.esempio ? '<p class="banner-esempio" role="note"><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>' : ''}
   <main class="contenuto vista-${vista}">${pagamentoAperto ? pannelloPagamento() : ''}${contenuto}</main>`;
   if (focusImporto && vista === 'registra') document.querySelector('#importo')?.focus();
   else if (cambioVista) metti(document.querySelector('main.contenuto h1') ?? document.querySelector('main.contenuto'));
   else if (fuoco) metti((fuoco.selettore && document.querySelector(fuoco.selettore)) || document.querySelector('main.contenuto'));
-  focusImporto = false;
+  if (focusSottomenu) document.querySelector('.sottomenu-voce')?.focus();
+  focusImporto = false; focusSottomenu = false;
 }
 class ErroreOrologio extends Error {
   constructor(ultima) { super('Orologio del dispositivo indietro'); this.ultima = ultima; }
@@ -1505,7 +1586,24 @@ function handleClick(event) {
   const button = event.target.closest?.('[data-action]');
   if (!button) return;
   const { action, id, tipo, categoria, gruppo, chiave, vista: destinazione, delta, mesi } = button.dataset;
+  if (action === 'area') {
+    const area = AREE.find(a => a.id === button.dataset.area && a.voci);
+    if (!area || areaAperta === area.id) { chiudiArea(); return; }
+    areaAperta = area.id; focusSottomenu = true; render();
+    return;
+  }
+  if (action === 'chiudi-area') { chiudiArea(); return; }
+  // Qualsiasi voce o altra azione chiude il sottomenu (il render dell'azione lo toglie).
+  areaAperta = null;
   switch (action) {
+    case 'sezione':
+      if (VISTE.includes(destinazione)) {
+        if (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null) resetBozza();
+        vai(destinazione);
+        const titolo = /^titolo-[a-z-]+$/.test(button.dataset.sezione ?? '') ? document.querySelector(`#${button.dataset.sezione}`) : null;
+        if (titolo) { titolo.scrollIntoView?.({ block: 'start' }); metti(titolo); }
+      }
+      break;
     case 'vista':
       if (VISTE.includes(destinazione)) {
         if (destinazione !== 'registra' && (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null)) resetBozza();
@@ -1712,6 +1810,9 @@ function registerServiceWorker() {
 }
 
 document.addEventListener('click', handleClick);
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && areaAperta) { event.preventDefault?.(); chiudiArea(); } });
+// <details> non fa bubbling di «toggle»: si ascolta in cattura, così l'apertura resta dopo un ridisegno.
+document.addEventListener('toggle', event => { if (event.target?.id === 'dettagli-saldo') dettagliSaldoAperti = event.target.open; }, true);
 document.addEventListener('submit', handleSubmit);
 document.addEventListener('input', handleInput);
 document.addEventListener('change', event => { const file = event.target?.id === 'qr-foto' ? event.target.files?.[0] : null; if (file) leggiFotoQr(file); });

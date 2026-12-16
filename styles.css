@@ -77,14 +77,14 @@ button, input { font: inherit; color: inherit; }
 .testata .impostazioni[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
 /* Barra delle schede: definita solo qui (prima era ridefinita in tre punti e la scheda attiva su desktop
    finiva con testo e sfondo dello stesso colore). Mobile: in basso, icona sopra l'etichetta. Da 900px: pillola in alto. */
-.schede { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--superficie); border-top: 1px solid transparent; box-shadow: 0 -2px 12px rgb(16 32 48 / .06); padding-bottom: env(safe-area-inset-bottom); }
+.schede { position: fixed; z-index: 7; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--superficie); border-top: 1px solid transparent; box-shadow: 0 -2px 12px rgb(16 32 48 / .06); padding-bottom: env(safe-area-inset-bottom); }
 .scheda { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 60px; padding: 0 2px; border: 0; background: none; font-weight: 600; font-size: .72rem; line-height: 1.15; color: var(--testo-2); cursor: pointer; }
 .scheda .icona { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .scheda[aria-current="page"] { color: var(--primario); box-shadow: none; }
 .scheda[aria-current="page"] .icona { background: var(--linea-sfondo); border-radius: 999px; padding: 2px 14px; width: 52px; box-sizing: border-box; height: 28px; }
 @media (min-width: 900px) {
-  .schede { position: static; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }
-  .scheda { flex: 1; display: flex; gap: .4rem; min-height: 44px; border-radius: 9px; font-size: .92rem; }
+  .schede { position: relative; display: flex; gap: .25rem; max-width: 720px; margin: 0 auto 1rem; padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }
+  .scheda { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; border-radius: 9px; font-size: .92rem; }
   .scheda .icona { width: 20px; height: 20px; }
   .scheda[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
   .scheda[aria-current="page"] .icona { background: none; padding: 0; width: 20px; height: 20px; }
@@ -327,7 +327,7 @@ body { -webkit-font-smoothing: antialiased; }
 .banner-esempio { margin: .5rem 1rem; }
 @media (min-width: 752px) { .banner-esempio { margin: .5rem auto; } }
 .anello span { display: grid; gap: 0; line-height: 1.05; text-align: center; }
-.anello small { font-size: .62rem; font-weight: 600; color: var(--su-hero-2); }
+.anello small { font-size: .56rem; font-weight: 600; color: var(--su-hero-2); }
 .dettaglio-voci .riga-dettaglio { white-space: normal; }
 
 /* ---- QR code e pagamento (step 3) ---------------------------------------- */
@@ -379,7 +379,7 @@ body { -webkit-font-smoothing: antialiased; }
 .mese-home .hero-etichetta { color: var(--testo-2); margin: 0; }
 .mese-home .hero-cifra { font-size: 2.2rem; }
 .mese-home .anello { background: conic-gradient(var(--primario) calc(var(--p) * 1%), var(--linea-sfondo) 0); }
-.mese-home .anello span { background: var(--superficie); color: var(--testo); }
+.mese-home .anello span { background: var(--superficie); color: var(--testo); font-size: .82rem; }
 .mese-home .anello small { color: var(--testo-2); }
 .mese-home .azioni { margin-top: .2rem; }
 /* Prossimi pagamenti: righe compatte con data a pillola */
@@ -396,6 +396,36 @@ body { -webkit-font-smoothing: antialiased; }
   .vista-home .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .azioni-rapide { max-width: 420px; }
   .saldo-hero .saldo-grande { font-size: 3.3rem; }
+}
+/* Dati chiave in cima alla Home: quanto mettere da parte e prossima scadenza, toccabili. */
+.dati-chiave { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.chiave { display: grid; align-content: start; gap: .2rem; min-height: 96px; padding: .8rem .85rem; border-radius: 16px; border: 1px solid rgb(255 255 255 / .28); background: rgb(255 255 255 / .14); color: var(--su-hero); text-align: left; font: inherit; cursor: pointer; min-width: 0; }
+.chiave-etichetta { font-size: .78rem; font-weight: 600; line-height: 1.2; color: var(--su-hero-2); }
+.chiave-cifra { font-size: 1.45rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.chiave small { font-size: .75rem; line-height: 1.25; color: var(--su-hero-2); overflow-wrap: anywhere; }
+.chiave-attenzione { background: var(--attenzione-sfondo); border-color: transparent; color: var(--attenzione); }
+.chiave-attenzione .chiave-etichetta, .chiave-attenzione small { color: var(--attenzione); }
+.chiave-attenzione:focus-visible { outline-color: var(--attenzione); }
+.chiave:hover { background: rgb(255 255 255 / .22); }
+.chiave-attenzione:hover { background: var(--attenzione-sfondo); filter: brightness(1.04); }
+.dettagli-saldo { border-top: 1px solid rgb(255 255 255 / .2); padding-top: .2rem; }
+.dettagli-saldo > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; font-size: .9rem; color: var(--su-hero-2); }
+.dettagli-saldo[open] > summary { margin-bottom: .3rem; }
+/* Sottomenu delle macro aree: foglio dal basso sopra la barra (telefono), riquadro sotto la pillola (desktop). */
+.sottomenu-sfondo { position: fixed; inset: 0; z-index: 6; border: 0; padding: 0; background: rgb(8 16 26 / .38); cursor: default; }
+.sottomenu { position: fixed; z-index: 8; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); padding: .6rem .75rem .75rem; background: var(--superficie); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 24px rgb(16 32 48 / .18); }
+.sottomenu-titolo { margin: .1rem .4rem .4rem; font-size: .8rem; font-weight: 700; color: var(--testo-2); text-transform: uppercase; letter-spacing: .04em; }
+.sottomenu ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.sottomenu-voce { display: flex; justify-content: space-between; align-items: center; gap: .75rem; width: 100%; min-height: 52px; padding: 0 .6rem; border: 0; border-radius: 12px; background: none; color: var(--testo); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.sottomenu-voce:hover { background: var(--tenue); }
+.sottomenu li + li .sottomenu-voce { border-top: 1px solid var(--linea); border-radius: 0; }
+.scheda[aria-expanded="true"] { color: var(--primario); }
+@media (min-width: 900px) {
+  .sottomenu-sfondo { background: transparent; }
+  .sottomenu { position: relative; inset: auto; max-width: 720px; margin: -.6rem auto 1rem; border: 1px solid var(--linea); border-radius: 14px; box-shadow: 0 8px 24px rgb(16 32 48 / .12); }
+  .sottomenu ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .5rem; }
+  .sottomenu li + li .sottomenu-voce { border-top: 0; border-radius: 12px; }
+  .scheda[aria-expanded="true"] { background: var(--tenue); }
 }
 
 /* ---- Schede v3: stesso linguaggio della Home in tutte le schede ----------- */
