@@ -43,9 +43,9 @@ if (doppioni.length) process.exit(1);
 console.info(`Nessun nome duplicato tra i ${MODULI.length + 1} moduli del bundle.`);
 
 // CSS: lo stesso selettore ridefinito più volte nello stesso contesto (@media) rende fragile la cascata
-// (così la scheda attiva su desktop era finita con testo e sfondo dello stesso colore). I doppioni esistenti
-// si riducono un po' alla volta: questo numero può solo scendere. Se ne togli, abbassalo.
-const DOPPIONI_CSS_MASSIMI = 31;
+// (così la scheda attiva su desktop era finita con testo e sfondo dello stesso colore). Dal riordino del
+// CSS non ce ne sono più: si aggiorna la regola esistente invece di aggiungerne una in coda.
+const DOPPIONI_CSS_MASSIMI = 0;
 const css = (await readFile(path.join(root, 'styles.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
 const contesti = [], conteggio = new Map();
 for (let pos = 0; pos < css.length;) {
@@ -66,4 +66,4 @@ if (doppioniCss.length > DOPPIONI_CSS_MASSIMI) {
   console.error(`✗ styles.css: ${doppioniCss.length} selettori ridefiniti nello stesso contesto (massimo ${DOPPIONI_CSS_MASSIMI}). Unisci le regole invece di aggiungerne in coda:\n  ${doppioniCss.join('\n  ')}`);
   process.exit(1);
 }
-console.info(`CSS: ${doppioniCss.length} selettori ridefiniti (massimo ${DOPPIONI_CSS_MASSIMI}, da ridurre).`);
+console.info('CSS: nessun selettore ridefinito.');

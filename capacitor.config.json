@@ -13,6 +13,10 @@
   "plugins": {
     "LocalNotifications": {
       "iconColor": "#0A2540"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
     }
   }
 }

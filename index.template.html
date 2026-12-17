@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <!-- __CSP__ -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121a22" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d131a" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Quanto mettere da parte ogni mese per arrivare coperto alle spese certe: assicurazioni, tasse, bollo, abbonamenti.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,7 +19,7 @@
   <script src="./app.js" type="module"></script>
 </head>
 <body>
-  <div id="app" class="app"><p class="avvio" role="status">Avvio di Scadenzario…</p></div>
+  <div id="app" class="app"><div class="avvio" role="status"><span class="visually-hidden">Avvio di Scadenzario…</span><div class="scheletro scheletro-hero" aria-hidden="true"></div><div class="scheletro" aria-hidden="true"></div><div class="scheletro" aria-hidden="true"></div></div></div>
   <input id="backup-file" class="visually-hidden" type="file" accept="application/json,.json" tabindex="-1" aria-hidden="true">
 </body>
 </html>

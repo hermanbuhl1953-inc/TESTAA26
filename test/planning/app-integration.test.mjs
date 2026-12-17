@@ -36,7 +36,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
   const timer = [];
   const risposte = { confirm: true, prompt: null, ...opzioni };
   const context = vm.createContext({
-    modello, moduli,
+    modello, moduli, domandeManuali: Boolean(opzioni.domandeManuali),
     document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} }, activeElement: null,
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
@@ -50,8 +50,22 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
     fetch: async () => { throw new Error('Rete disabilitata nel test'); },
     Blob, URLSearchParams, URL: { createObjectURL(value) { blob = value; return 'blob:test'; }, revokeObjectURL() {} },
   });
+  // Le domande dell'app (foglio «dialogo», al posto di confirm/prompt del browser) ricevono la risposta da
+  // \`risposte\`: confirm = scelta principale (false = seconda scelta, se c'è, altrimenti Annulla), prompt = testo del campo.
   vm.runInContext(`${codice}
-globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get foglio() { return foglio; }, get bloccato() { return archivio.bloccato; }, bozza, render, handleClick, handleSubmit, handleInput, restoreBackup, exportBackup };`, context);
+function rispondiAuto() {
+  let esito;
+  for (let giri = 0; dialogo && giri < 10; giri++) {
+    const d = dialogo;
+    if (d.campo) { esito = rispondiDialogo(window.prompt()); continue; }
+    esito = rispondiDialogo(window.confirm() ? d.scelte[0].valore : d.scelte[1]?.valore ?? null);
+  }
+  return esito;
+}
+const conRisposte = fn => (...a) => { const r = fn(...a); const e = domandeManuali ? undefined : rispondiAuto(); return r ?? e; };
+globalThis.api = { get dati() { return dati; }, get vista() { return vista; }, get foglio() { return foglio; }, get dialogo() { return dialogo; }, get bloccato() { return archivio.bloccato; }, bozza, render, rispondiDialogo,
+  handleClick: conRisposte(handleClick), handleSubmit: conRisposte(handleSubmit), handleInput,
+  restoreBackup: async f => { await restoreBackup(f); await rispondiAuto(); }, exportBackup };`, context);
   const api = context.api;
   const h = {
     api, storage, node, listeners, risposte, erroriConsole, timer,
@@ -1556,4 +1570,44 @@ test('app nativa: permesso negato spiega cosa fare; backup con il pannello Condi
   assert.equal(JSON.stringify(app.stato.condivisi[0].files), '["file:///cache/scadenzario-backup-2026-11-18.json"]');
   assert.match(h.toast(), /Backup esportato/);
   assert.equal(h.blob(), null, 'nessun download del browser nell’app');
+});
+
+test('domande dell’app al posto delle finestre del browser: Annulla, Esc e Indietro non cambiano nulla, il campo resta ai ridisegni', () => {
+  const h = harness({}, { domandeManuali: true });
+  h.click('carica-esempio');
+  h.click('esci-esempio');
+  assert.ok(h.api.dialogo, 'la domanda è aperta');
+  assert.match(h.html(), /role="alertdialog"[^>]*aria-labelledby="titolo-dialogo"/);
+  assert.match(h.testo(), /Iniziare con i tuoi dati\? .* Cancella e inizia Annulla/);
+  assert.match(h.html(), /<main class="contenuto[^"]*" inert>/, 'la pagina dietro è inerte');
+  assert.match(h.html(), /class="button primario distruttivo-pieno"/, 'azione distruttiva riconoscibile');
+  h.click('dialogo-annulla');
+  assert.equal(h.api.dialogo, null); assert.equal(h.api.dati.esempio, true);
+  assert.doesNotMatch(h.html(), /alertdialog/);
+  h.click('esci-esempio');
+  h.listeners.document.keydown({ key: 'Escape', preventDefault() {} });
+  assert.equal(h.api.dialogo, null); assert.equal(h.api.dati.esempio, true, 'Esc = Annulla');
+  h.click('esci-esempio');
+  h.listeners.window.popstate({ state: null });
+  assert.equal(h.api.dialogo, null); assert.equal(h.api.dati.esempio, true, 'Indietro chiude solo la domanda');
+  assert.equal(h.api.vista, 'home');
+  h.click('esci-esempio');
+  h.click('dialogo-scelta', { indice: '0' });
+  assert.equal(h.api.dati.esempio, undefined, 'la scelta principale esegue l’azione');
+
+  // Domanda con campo sopra il foglio «+»: il foglio resta aperto e inerte, il testo scritto sopravvive ai ridisegni.
+  h.saldo('800');
+  h.click('nuovo');
+  h.click('nuova-categoria', { gruppo: 'spesa' });
+  assert.equal(h.api.foglio, 'movimento');
+  assert.match(h.html(), /<div class="foglio" role="dialog"[^>]* inert>/);
+  assert.match(h.html(), /id="dialogo-campo"[^>]*maxlength="40"/);
+  h.api.handleInput({ target: { id: 'dialogo-campo', value: 'Animali' } });
+  h.api.render();
+  assert.match(h.html(), /id="dialogo-campo" value="Animali"/);
+  h.node('#dialogo-campo').value = 'Animali';
+  h.invia('form-dialogo');
+  assert.equal(h.api.dialogo, null);
+  assert.ok(h.api.dati.categorie.spesa.includes('Animali'));
+  assert.equal(h.api.foglio, 'movimento', 'il foglio sotto resta aperto');
 });

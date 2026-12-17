@@ -13,7 +13,7 @@ import { promemoriaDaProgrammare, ORA_PROMEMORIA_SCADENZE } from './promemoria.j
 function syncThemeColorMetadata() {
   if (!document.head) return;
   document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.remove());
-  for (const [scheme, content] of [['light', '#f6f5f1'], ['dark', '#121a22']]) {
+  for (const [scheme, content] of [['light', '#f2f3f7'], ['dark', '#0d131a']]) {
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
     meta.media = `(prefers-color-scheme: ${scheme})`;
@@ -66,6 +66,7 @@ const ICONE = {
   entrata: '<path d="M17 7 7 17M15 17H7V9"/>',
   accantona: '<ellipse cx="12" cy="7" rx="6" ry="2.5"/><path d="M6 7v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V7M6 12v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-5"/>',
   banca: '<path d="M3.5 9.5 12 4.5l8.5 5M5 9.5h14M6.5 10v7M10 10v7M14 10v7M17.5 10v7M4 20h16"/>',
+  impostazioni: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
 };
 const icona = id => `<svg class="icona" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONE[id]}</svg>`;
@@ -83,6 +84,8 @@ let foglio = null;             // null, 'movimento' (il «+») o 'impegno' (nuov
 let piuOpzioni = false;
 let fuocoPrimaFoglio = null;   // controllo da cui si è aperto il foglio: ci torna il focus alla chiusura
 let fuocoForzato = null;       // selettore da mettere a fuoco al prossimo render (oppure '' = contenuto)
+let dialogo = null;            // domanda aperta (finestra dell'app al posto di confirm/prompt del browser)
+let focusDialogo = false;
 let periodo = 3;
 let rigaAperta = null;          // scadenza in arrivo con le azioni secondarie aperte (Paga, Salta, Modifica)
 let meseReport = meseDi(todayIso());
@@ -368,12 +371,12 @@ async function restoreBackup(file) {
     if (parsed?.app !== 'Scadenzario') throw new Error('non è un backup Scadenzario.');
     if (!allineaOrologio(parsed)) throw new Error(`contiene date fino al ${dataBreve(ultimaDataNeiDati(parsed))}, ma questo dispositivo segna il ${dataBreve(dataOrologio())}. Controlla data e ora del dispositivo e riprova.`);
     const nuovi = migraDati(parsed, todayIso());
-    if (!window.confirm(`Il backup contiene ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze. Sostituire tutti i dati di questo browser?`)) return;
-    await commit(() => nuovi, {
-      messaggio: `Backup ripristinato: ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze.`,
-      guardia: () => session === importSession && archivio.firma === expected,
-      dopo: () => { resetBozza({ tieniTipo: false }); vista = 'home'; meseReport = meseDi(todayIso()); filtroCategoria = null; annullaUltima = null; },
-    });
+    conferma({ titolo: 'Ripristinare il backup?', testo: `Contiene ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze e sostituisce tutti i dati ${doveStannoIDati()}.`, scelte: [{ etichetta: 'Sostituisci i dati', valore: true }], distruttivo: true },
+      () => commit(() => nuovi, {
+        messaggio: `Backup ripristinato: ${nuovi.movimenti.length} movimenti e ${nuovi.ricorrenze.length} scadenze.`,
+        guardia: () => session === importSession && archivio.firma === expected,
+        dopo: () => { resetBozza({ tieniTipo: false }); vista = 'home'; meseReport = meseDi(todayIso()); filtroCategoria = null; annullaUltima = null; },
+      }));
   } catch (error) {
     if (session === importSession) showToast(`Backup non importato: ${error.message}`, true);
   } finally {
@@ -381,8 +384,11 @@ async function restoreBackup(file) {
   }
 }
 function cancellaTutto() {
-  if (!window.confirm('Cancellare tutti i movimenti, le scadenze, il saldo e l’archivio da questo browser? Esporta prima un backup se ti serve.')) return;
-  if (window.prompt('Per confermare scrivi CANCELLA') !== 'CANCELLA') { showToast('Cancellazione annullata: nessun dato è stato eliminato.'); return; }
+  conferma({ titolo: 'Cancellare tutti i dati?', testo: `Movimenti, scadenze, saldo e archivio spariscono ${doveStannoIDati()}. Esporta prima un backup se ti serve.`, scelte: [{ etichetta: 'Continua', valore: true }], distruttivo: true },
+    () => chiedi({ titolo: 'Conferma la cancellazione', testo: 'Non si può annullare.', campo: { etichetta: 'Scrivi CANCELLA', maxlength: 20 }, scelte: [{ etichetta: 'Cancella tutto', valore: true }], distruttivo: true },
+      testo => { if (testo !== 'CANCELLA') { showToast('Cancellazione annullata: nessun dato è stato eliminato.'); return; } cancellaDavvero(); }));
+}
+function cancellaDavvero() {
   const esito = withStorageLock(() => {
     const precedenti = dati;
     try {
@@ -493,17 +499,16 @@ function listaProssime(r, oggi) {
 function importoScadenza(id, chiave, ripristina) {
   const r = dati.ricorrenze.find(x => x.id === id), oggi = todayIso();
   if (!r) return;
-  let cents = null;
-  if (!ripristina) {
-    const attuale = importoOccorrenza(r, chiave);
-    const testo = window.prompt(`Importo solo per la scadenza del ${dataBreve(chiave)} di ${r.titolo} (€)`, importoPerCampo(attuale));
-    if (testo === null) return;
-    cents = leggiImporto(testo);
-    if (cents === null) { showToast('Importo non valido: inserisci un importo maggiore di zero, ad esempio 650,00.', true); return; }
-    if (cents === attuale) return;
-  }
-  commitAnnullabile(d => impostaImportoScadenza(d, id, chiave, cents, oggi), d => ({ ...d, ricorrenze: d.ricorrenze.map(x => x.id === id ? r : x) }),
+  const applica = cents => commitAnnullabile(d => impostaImportoScadenza(d, id, chiave, cents, oggi), d => ({ ...d, ricorrenze: d.ricorrenze.map(x => x.id === id ? r : x) }),
     ripristina ? `Scadenza del ${dataBreve(chiave)}: torna all’importo della serie.` : `Scadenza del ${dataBreve(chiave)}: ${euro(cents)} solo per questa.`);
+  if (ripristina) { applica(null); return; }
+  const attuale = importoOccorrenza(r, chiave);
+  chiedi({ titolo: `${r.titolo}: scadenza del ${dataBreve(chiave)}`, testo: 'Il nuovo importo vale solo per questa scadenza: le altre non cambiano.', campo: { etichetta: 'Importo in €', valore: importoPerCampo(attuale), inputmode: 'decimal' }, scelte: [{ etichetta: 'Usa questo importo', valore: true }] }, testo => {
+    if (testo === null) return;
+    const cents = leggiImporto(testo);
+    if (cents === null) { showToast('Importo non valido: inserisci un importo maggiore di zero, ad esempio 650,00.', true); return; }
+    if (cents !== attuale) applica(cents);
+  });
 }
 function fondoDiNome(nome) { return fondi(dati.movimenti).find(f => f.nome === nome)?.cents ?? 0; }
 // Spesa che dai movimenti sembra ripetersi: diventa un impegno con la prossima data e l'ultimo importo.
@@ -555,17 +560,20 @@ function elimina(id) {
 }
 function nuovaCategoria(gruppo) {
   const etichette = { spesa: 'spese', entrata: 'entrate', risparmio: 'fondi di accantonamento' };
-  const nome = window.prompt(`Nome della nuova categoria (${etichette[gruppo]})`);
-  if (nome === null || !nome.trim()) return;
-  commit(d => aggiungiCategoria(d, gruppo, nome, todayIso()), {
-    messaggio: 'Categoria aggiunta.',
-    dopo: () => { bozza.categoria[gruppo] = nome.trim().replace(/\s+/g, ' '); },
+  chiedi({ titolo: 'Nuova categoria', testo: `Si aggiunge alle categorie di ${etichette[gruppo]}.`, campo: { etichetta: 'Nome', maxlength: 40 }, scelte: [{ etichetta: 'Aggiungi', valore: true }] }, nome => {
+    if (nome === null || !nome.trim()) return;
+    commit(d => aggiungiCategoria(d, gruppo, nome, todayIso()), {
+      messaggio: 'Categoria aggiunta.',
+      dopo: () => { bozza.categoria[gruppo] = nome.trim().replace(/\s+/g, ' '); },
+    });
   });
 }
 
 const segnoTipo = { spesa: '−', entrata: '+', risparmio: '−', prelievo: '+' };
+// Stato vuoto: una frase che dice cosa manca e, se serve, il passo successivo.
+function statoVuoto(testo, azione = '') { return `<div class="vuoto"><p>${escapeHtml(testo)}</p>${azione}</div>`; }
 function listaMovimenti(elenco, vuoto) {
-  if (!elenco.length) return `<p class="vuoto">${escapeHtml(vuoto)}</p>`;
+  if (!elenco.length) return statoVuoto(vuoto, '<button class="button piccolo" type="button" data-action="nuovo">+ Registra un movimento</button>');
   return `<ul class="righe">${elenco.map(m => `<li class="riga">
     <button type="button" class="riga-apri" data-action="modifica" data-id="${escapeHtml(m.id)}" aria-label="Modifica: ${escapeHtml(ETICHETTE_TIPO[m.tipo])} ${escapeHtml(m.categoria)} ${escapeHtml(euro(m.importoCents))}">
       <span class="riga-testo"><span class="riga-titolo">${escapeHtml(m.categoria)}</span><span class="riga-dettaglio">${escapeHtml(dataBreve(m.data))}${m.tipo !== 'spesa' ? ` · ${escapeHtml(ETICHETTE_TIPO[m.tipo])}` : ''}${m.nota ? ` · ${escapeHtml(m.nota)}` : ''}</span></span>
@@ -590,6 +598,39 @@ function chips(gruppo, scelta) {
   return `${elenco.map(c => `<button type="button" class="chip" data-action="categoria" data-categoria="${escapeHtml(c)}" aria-pressed="${c === scelta}">${escapeHtml(c)}</button>`).join('')}<button type="button" class="chip chip-nuova" data-action="nuova-categoria" data-gruppo="${gruppo}">+ Nuova</button>`;
 }
 function ieri(oggi) { return new Date(utc(oggi).getTime() - 864e5).toISOString().slice(0, 10); }
+// ---- Finestre dell'app al posto di confirm/prompt del browser -------------------------------------
+// Dentro l'app per telefono le finestre del browser sembrano un sito («localhost dice…») e la richiesta
+// di un importo apre la tastiera sbagliata. Qui: un foglio dal basso con domanda, eventuale campo e
+// scelte con un nome chiaro. La risposta riprende l'azione con `dopo(valore)`: il valore della scelta,
+// il testo del campo, oppure null se si chiude (Annulla, sfondo, Esc, Indietro).
+function chiedi({ titolo, testo = '', scelte = [{ etichetta: 'Conferma', valore: true }], annulla = 'Annulla', campo = null, distruttivo = false }, dopo) {
+  const fuocoPrima = dialogo ? dialogo.fuocoPrima : focusDaRicordare()?.selettore ?? null;
+  dialogo = { titolo, testo, scelte, annulla, campo: campo && { ...campo, valore: campo.valore ?? '' }, distruttivo, dopo, fuocoPrima };
+  focusDialogo = true;
+  render();
+}
+// Conferma semplice: l'azione parte solo con la scelta principale.
+function conferma(opzioni, azione) { chiedi(opzioni, valore => { if (valore) return azione(); }); }
+function rispondiDialogo(valore) {
+  if (!dialogo) return undefined;
+  const { dopo, fuocoPrima } = dialogo;
+  dialogo = null;
+  fuocoForzato = fuocoPrima ?? '';
+  const esito = dopo(valore);
+  if (!dialogo) render();
+  return esito;
+}
+function finestraDialogo() {
+  const d = dialogo;
+  const campo = d.campo ? `<label class="campo">${escapeHtml(d.campo.etichetta)}<input id="dialogo-campo" value="${escapeHtml(d.campo.valore)}" autocomplete="off" enterkeyhint="done"${d.campo.inputmode ? ` inputmode="${d.campo.inputmode}"` : ''}${d.campo.maxlength ? ` maxlength="${d.campo.maxlength}"` : ''}></label>` : '';
+  const scelte = d.scelte.map((s, i) => `<button class="button${i === 0 ? d.distruttivo ? ' primario distruttivo-pieno' : ' primario' : ''}" ${d.campo && i === 0 ? 'type="submit"' : 'type="button"'} id="dialogo-scelta-${i}" data-action="dialogo-scelta" data-indice="${i}">${escapeHtml(s.etichetta)}</button>`).join('');
+  return `<div class="dialogo-sfondo" data-action="dialogo-annulla" aria-hidden="true"></div>
+  <form class="dialogo" id="form-dialogo" role="alertdialog" aria-modal="true" aria-labelledby="titolo-dialogo"${d.testo ? ' aria-describedby="testo-dialogo"' : ''} novalidate>
+    <h2 id="titolo-dialogo">${escapeHtml(d.titolo)}</h2>${d.testo ? `<p id="testo-dialogo">${escapeHtml(d.testo)}</p>` : ''}${campo}
+    <div class="dialogo-azioni">${scelte}<button class="button" type="button" id="dialogo-annulla" data-action="dialogo-annulla">${escapeHtml(d.annulla)}</button></div>
+  </form>`;
+}
+
 function apriFoglio(tipo = 'movimento') {
   if (!foglio) { fuocoPrimaFoglio = focusDaRicordare()?.selettore ?? null; storiaAggiungi({ foglio: true }); }
   foglio = tipo; areaAperta = null; piuOpzioni = false; focusImporto = true;
@@ -863,7 +904,7 @@ function cardProssimiPagamenti(q) {
   return `<section class="card" aria-labelledby="titolo-scadenze">
     <h2 id="titolo-scadenze">Prossimi pagamenti</h2>
     ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}${future.length ? '<h3>In arrivo</h3>' : ''}` : ''}
-    ${future.length ? righeProssime(future.slice(0, PROSSIME_HOME)) : scadute.length ? '' : `<p class="vuoto">Nessuna scadenza fino al ${escapeHtml(dataBreve(q.fine))}.</p>`}
+    ${future.length ? righeProssime(future.slice(0, PROSSIME_HOME)) : scadute.length ? '' : statoVuoto(`Nessuna scadenza fino al ${dataBreve(q.fine)}.`)}
     <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="scadenze">${tutte}</button></div>
   </section>`;
 }
@@ -893,8 +934,8 @@ function caricaEsempio() {
   commit(() => datiEsempio(todayIso()), { messaggio: 'Dati di esempio caricati: esplora le schede. Quando vuoi, inizia con i tuoi dati.' });
 }
 function esciEsempio() {
-  if (!window.confirm('Cancellare i dati di esempio (e quello che hai aggiunto) per iniziare con i tuoi dati?')) return;
-  commit(() => datiVuoti(), { messaggio: 'Pronto: inserisci il saldo del tuo conto per iniziare.', dopo: () => { resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; } });
+  conferma({ titolo: 'Iniziare con i tuoi dati?', testo: 'I dati di esempio, e quello che hai aggiunto provando, vengono cancellati.', scelte: [{ etichetta: 'Cancella e inizia', valore: true }], distruttivo: true },
+    () => commit(() => datiVuoti(), { messaggio: 'Pronto: inserisci il saldo del tuo conto per iniziare.', dopo: () => { resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; } }));
 }
 // Promemoria backup in Home: compare solo se ci sono modifiche non salvate in un backup da un po'.
 function rigaBackup(oggi) {
@@ -1322,7 +1363,7 @@ function tabellaStorico(oggi) {
   if (righe.length < 2 && !righe.some(r => r.versatoCents || r.scelta === 'solo-spese')) return '';
   return piega('piega-storico', 'Le tue scelte, mese per mese', `
     <table class="tabella-storico"><thead><tr><th scope="col">Mese</th><th scope="col">Scelta</th><th scope="col" class="num">Versato</th><th scope="col" class="num">Nei fondi</th></tr></thead>
-    <tbody>${righe.map(r => `<tr><th scope="row">${escapeHtml(nomeMese(r.mese))}</th><td>${escapeHtml(SCELTE[r.scelta])}</td><td class="num">${escapeHtml(euro(r.versatoCents))}</td><td class="num">${escapeHtml(euro(r.saldoFondiCents))}</td></tr>`).join('')}</tbody></table>
+    <tbody>${righe.map(r => `<tr><th scope="row">${escapeHtml(nomeMese(r.mese))}</th><td>${escapeHtml(SCELTE[r.scelta])}</td><td class="num" data-etichetta="Versato">${escapeHtml(euro(r.versatoCents))}</td><td class="num" data-etichetta="Nei fondi">${escapeHtml(euro(r.saldoFondiCents))}</td></tr>`).join('')}</tbody></table>
     <p class="nota-piccola">«Nei fondi» è il totale messo da parte per gli impegni a fine mese, al netto di quanto usato per pagarli.</p>`, 'titolo-storico');
 }
 // ---- QR code e pagamento (fuori dall'app) ---------------------------------
@@ -1426,11 +1467,12 @@ function salvaImpegno() {
   const categoria = bozzaImpegno.categoria && categorie.includes(bozzaImpegno.categoria) ? bozzaImpegno.categoria : categorie.includes('Altro') ? 'Altro' : categorie[0];
   const { pagaCon } = bozzaImpegno;
   const doppione = pagaCon ? scadenzaConStessoPagamento(dati, pagaCon) : null;
-  if (doppione && !window.confirm(`Questo avviso è già registrato in «${doppione.titolo}». Aggiungerlo di nuovo?`)) return;
-  commit(d => aggiungiImpegno(d, { id: nuovoId(), titolo, importoCents: cents, categoria, inizio: data, ogniMesi: bozzaImpegno.ripete, giaAccantonatoCents: gia, idAccantonato: nuovoId(), pagaCon }, oggi), {
+  const salva = () => commit(d => aggiungiImpegno(d, { id: nuovoId(), titolo, importoCents: cents, categoria, inizio: data, ogniMesi: bozzaImpegno.ripete, giaAccantonatoCents: gia, idAccantonato: nuovoId(), pagaCon }, oggi), {
     messaggio: `Nel piano: ${titolo} ${euro(cents)} il ${dataBreve(data)}.`, errore,
     dopo: () => { Object.assign(bozzaImpegno, nuovaBozzaImpegno()); chiudiFoglioStato(); },
   });
+  if (doppione) conferma({ titolo: 'Avviso già registrato', testo: `Questo avviso è già in «${doppione.titolo}». Aggiungerlo di nuovo?`, scelte: [{ etichetta: 'Aggiungi di nuovo', valore: true }] }, salva);
+  else salva();
 }
 function accantonaPiano(soloId = null) {
   const oggi = todayIso(), prefisso = nuovoId();
@@ -1482,10 +1524,10 @@ function vistaScadenze() {
     <div class="segmenti" role="group" aria-label="Periodo">${PERIODI.map(n => `<button type="button" class="segmento" data-action="periodo" data-mesi="${n}" aria-pressed="${n === periodo}">${n === 12 ? '1 anno' : `${n} ${n === 1 ? 'mese' : 'mesi'}`}</button>`).join('')}</div>
     <p class="totali">Uscite programmate <strong class="importo-spesa">${escapeHtml(euro(q.usciteCents))}</strong> · Entrate previste <strong class="importo-entrata">${escapeHtml(euro(q.entrateCents))}</strong></p>
     ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}` : ''}
-    ${future.length ? perMese : '<p class="vuoto">Nessuna scadenza in arrivo in questo periodo.</p>'}
+    ${future.length ? perMese : statoVuoto('Nessuna scadenza in arrivo in questo periodo.', periodo < 12 ? '<button class="button piccolo" type="button" data-action="periodo" data-mesi="12">Guarda tutto l’anno</button>' : '')}
   </section>
   <section class="card" aria-labelledby="titolo-attive"><h2 id="titolo-attive">Abbonamenti e ricorrenze (${attive.length})</h2>
-    ${attive.length ? `<ul class="righe">${attive.map(riga).join('')}</ul>` : '<p class="vuoto">Nessuna scadenza attiva.</p>'}
+    ${attive.length ? `<ul class="righe">${attive.map(riga).join('')}</ul>` : statoVuoto('Nessuna scadenza attiva.')}
     <div class="azioni"><button class="button primario" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button><button class="button" type="button" data-action="nuova-entrata">+ Nuova entrata ricorrente</button></div>
   </section>
   ${concluse.length ? `<details class="card"><summary>Concluse (${concluse.length})</summary><ul class="righe">${concluse.map(riga).join('')}</ul></details>` : ''}`;
@@ -1493,7 +1535,7 @@ function vistaScadenze() {
 
 // ---- Report ---------------------------------------------------------------
 function barreCategorie(r) {
-  if (!r.categorie.length) return '<p class="vuoto">Nessuna spesa in questo mese.</p>';
+  if (!r.categorie.length) return statoVuoto('Nessuna spesa in questo mese.');
   const massimo = r.categorie[0].cents;
   return `<ul class="barre">${r.categorie.map(c => `<li>
     <div class="barra-testa"><span>${escapeHtml(c.categoria)}</span><span class="barra-valore">${escapeHtml(euro(c.cents))} · ${escapeHtml(formatoPercento.format(c.cents / r.speseCents))}</span></div>
@@ -1655,22 +1697,24 @@ function render() {
   const fuoco = focusDaRicordare(), cambioVista = vistaMostrata !== null && vistaMostrata !== vista;
   vistaMostrata = vista;
   const contenuto = { home: vistaHome, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
-  // Col foglio aperto il resto della pagina è inerte: tastiera e lettore di schermo restano nel foglio.
-  const inerte = foglio ? ' inert' : '';
-  app.innerHTML = `<header class="testata"${inerte}><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>⚙</button></header>
+  // Col foglio o una domanda aperti il resto della pagina è inerte: tastiera e lettore di schermo restano lì.
+  const inerte = foglio || dialogo ? ' inert' : '';
+  app.innerHTML = `<header class="testata"${inerte}><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>${icona('impostazioni')}</button></header>
   <div class="barra-aree"${inerte}>${barraAree()}</div>
-  ${dati.esempio ? '<p class="banner-esempio" role="note"><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>' : ''}
+  ${dati.esempio ? `<p class="banner-esempio" role="note"${inerte}><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>` : ''}
   <main class="contenuto vista-${vista}"${inerte}>${pagamentoAperto ? pannelloPagamento() : ''}${contenuto}</main>
-  ${foglio ? `<div class="foglio-sfondo" data-action="chiudi-foglio" aria-hidden="true"></div><div class="foglio" role="dialog" aria-modal="true" aria-labelledby="titolo-foglio">${foglio === 'impegno' ? foglioImpegno() : foglioMovimento()}</div>` : ''}`;
-  document.documentElement?.classList?.toggle('con-foglio', Boolean(foglio));
+  ${foglio ? `<div class="foglio-sfondo" data-action="chiudi-foglio" aria-hidden="true"${dialogo ? ' inert' : ''}></div><div class="foglio" role="dialog" aria-modal="true" aria-labelledby="titolo-foglio"${dialogo ? ' inert' : ''}>${foglio === 'impegno' ? foglioImpegno() : foglioMovimento()}</div>` : ''}
+  ${dialogo ? finestraDialogo() : ''}`;
+  document.documentElement?.classList?.toggle('con-foglio', Boolean(foglio || dialogo));
   if (foglio) document.querySelector('.chips-riga [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  if (foglio && focusImporto) document.querySelector(foglio === 'impegno' ? '#impegno-nome' : '#importo')?.focus();
+  if (dialogo && focusDialogo) metti(document.querySelector('#dialogo-campo') ?? document.querySelector(dialogo.distruttivo ? '#dialogo-annulla' : '#dialogo-scelta-0'));
+  else if (foglio && focusImporto) document.querySelector(foglio === 'impegno' ? '#impegno-nome' : '#importo')?.focus();
   else if (fuocoForzato !== null) metti((fuocoForzato && document.querySelector(fuocoForzato)) || document.querySelector('main.contenuto'));
   else if (foglio && fuoco && !fuoco.selettore) metti(document.querySelector('#titolo-foglio'));
   else if (cambioVista) metti(document.querySelector('main.contenuto h1') ?? document.querySelector('main.contenuto'));
   else if (fuoco) metti((fuoco.selettore && document.querySelector(fuoco.selettore)) || document.querySelector('main.contenuto'));
   if (focusSottomenu) document.querySelector('.sottomenu-voce')?.focus();
-  focusImporto = false; focusSottomenu = false; fuocoForzato = null;
+  focusImporto = false; focusSottomenu = false; focusDialogo = false; fuocoForzato = null;
 }
 class ErroreOrologio extends Error {
   constructor(ultima) { super('Orologio del dispositivo indietro'); this.ultima = ultima; }
@@ -1783,6 +1827,12 @@ function storiaTogli(tipo) {
 }
 function suIndietro(event) {
   if (popDaIgnorare > 0) { popDaIgnorare--; return; }
+  if (dialogo) {
+    // La domanda non ha un passo suo: Indietro la chiude e rimette il passo che il browser ha tolto.
+    try { window.history?.pushState?.({ scadenzario: true, vista, ...(foglio ? { foglio: true } : {}) }, ''); } catch { /* cronologia non disponibile */ }
+    rispondiDialogo(null);
+    return;
+  }
   if (foglio) { chiudiFoglio(); return; }
   if (areaAperta) { chiudiArea(); return; }
   const destinazione = VISTE.includes(event.state?.vista) ? event.state.vista : 'home';
@@ -1797,6 +1847,14 @@ function handleClick(event) {
   const button = event.target.closest?.('[data-action]');
   if (!button) return;
   const { action, id, tipo, categoria, gruppo, chiave, vista: destinazione, delta, mesi } = button.dataset;
+  if (action === 'dialogo-annulla') { rispondiDialogo(null); return; }
+  if (action === 'dialogo-scelta') {
+    // Con un campo la scelta principale è l'invio del modulo (anche con Invio sulla tastiera).
+    if (dialogo?.campo && button.dataset.indice === '0') return;
+    const scelta = dialogo?.scelte[Number(button.dataset.indice)];
+    if (scelta) rispondiDialogo(scelta.valore);
+    return;
+  }
   if (action === 'area') {
     const area = AREE.find(a => a.id === button.dataset.area && a.voci);
     if (!area || areaAperta === area.id) { chiudiArea(); return; }
@@ -1880,7 +1938,8 @@ function handleClick(event) {
     case 'togli-pagacon': bozzaImpegno.pagaCon = null; render(); break;
     case 'rimuovi-pagacon': {
       const r = dati.ricorrenze.find(x => x.id === id);
-      if (r?.pagaCon && window.confirm(`Rimuovere i dati di pagamento da «${r.titolo}»? La scadenza resta.`)) commit(d => modificaRicorrenza(d, id, { pagaCon: null }, todayIso()), { messaggio: `Dati di pagamento rimossi da ${r.titolo}.` });
+      if (r?.pagaCon) conferma({ titolo: 'Rimuovere i dati di pagamento?', testo: `La scadenza «${r.titolo}» resta; spariscono solo i codici per pagare.`, scelte: [{ etichetta: 'Rimuovi', valore: true }], distruttivo: true },
+        () => commit(d => modificaRicorrenza(d, id, { pagaCon: null }, todayIso()), { messaggio: `Dati di pagamento rimossi da ${r.titolo}.` }));
       break;
     }
     case 'salta': salta(id, chiave); break;
@@ -1928,12 +1987,18 @@ function handleClick(event) {
     }
     case 'togli-impegno': {
       const r = dati.ricorrenze.find(x => x.id === id);
-      if (!r || !window.confirm(`Togliere «${r.titolo}» dal piano? Resta una scadenza normale, senza quota da accantonare.`)) break;
+      if (!r) break;
       const nelFondo = fondoDi(dati, id);
-      // Con denaro nel fondo si sceglie: rimetterlo nel saldo (OK) oppure lasciarlo nel fondo (Annulla).
-      const libera = nelFondo > 0 && window.confirm(`Nel fondo ci sono ${euro(nelFondo)}. Rimetterli nel saldo? (Annulla = restano nel fondo)`);
-      const idPrelievo = libera ? nuovoId() : null;
-      commit(d => togliImpegno(d, id, todayIso(), idPrelievo), { messaggio: `Tolto dal piano: ${r.titolo}.${libera ? ` ${euro(nelFondo)} tornati nel saldo.` : nelFondo > 0 ? ` ${euro(nelFondo)} restano nel fondo.` : ''}`, dopo: chiudiSerieInModifica });
+      const togli = libera => {
+        const idPrelievo = libera ? nuovoId() : null;
+        return commit(d => togliImpegno(d, id, todayIso(), idPrelievo), { messaggio: `Tolto dal piano: ${r.titolo}.${libera ? ` ${euro(nelFondo)} tornati nel saldo.` : nelFondo > 0 ? ` ${euro(nelFondo)} restano nel fondo.` : ''}`, dopo: chiudiSerieInModifica });
+      };
+      // Con denaro nel fondo si sceglie esplicitamente: rimetterlo nel saldo oppure lasciarlo nel fondo.
+      conferma({ titolo: `Togliere «${r.titolo}» dal piano?`, testo: 'Resta una scadenza normale, senza quota da accantonare.', scelte: [{ etichetta: 'Togli dal piano', valore: true }] }, () => {
+        if (nelFondo <= 0) return togli(false);
+        chiedi({ titolo: `Cosa fare dei ${euro(nelFondo)} messi da parte?`, scelte: [{ etichetta: 'Rimettili nel saldo', valore: 'libera' }, { etichetta: 'Lasciali nel fondo', valore: 'tieni' }], annulla: 'Non togliere' },
+          scelta => { if (scelta) togli(scelta === 'libera'); });
+      });
       break;
     }
     case 'ripete-impegno': if (CADENZE_IMPEGNO.some(([n]) => n === Number(mesi))) { bozzaImpegno.ripete = Number(mesi); render(); } break;
@@ -1944,9 +2009,8 @@ function handleClick(event) {
     case 'modifica-ricorrenza': apriModificaRicorrenza(id); break;
     case 'termina-ricorrenza': {
       const r = dati.ricorrenze.find(x => x.id === id);
-      if (r && window.confirm(`Terminare «${r.titolo}»? Le scadenze future spariscono; pagamenti e storico restano.`)) {
-        commit(d => terminaRicorrenza(d, id, todayIso()), { messaggio: `Terminata: ${r.titolo}.`, dopo: chiudiSerieInModifica });
-      }
+      if (r) conferma({ titolo: `Terminare «${r.titolo}»?`, testo: 'Le scadenze future spariscono; pagamenti e storico restano.', scelte: [{ etichetta: 'Termina', valore: true }], distruttivo: true },
+        () => commit(d => terminaRicorrenza(d, id, todayIso()), { messaggio: `Terminata: ${r.titolo}.`, dopo: chiudiSerieInModifica }));
       break;
     }
     case 'elimina-ricorrenza': {
@@ -1968,7 +2032,7 @@ function handleClick(event) {
     case 'esporta-conflitto': exportConflictDraft(); break;
     case 'esporta-grezzi': esportaGrezzi(); break;
     case 'ricarica':
-      if (window.confirm('Ricaricare i dati più recenti? I campi non salvati andranno persi.')) window.location.reload();
+      conferma({ titolo: 'Ricaricare i dati più recenti?', testo: 'I campi non salvati andranno persi.', scelte: [{ etichetta: 'Ricarica', valore: true }] }, () => window.location.reload());
       break;
     case 'applica-aggiornamento':
       reloadApproved = true;
@@ -1980,6 +2044,7 @@ function handleClick(event) {
 }
 function handleSubmit(event) {
   event.preventDefault();
+  if (event.target.id === 'form-dialogo') { if (dialogo?.campo) rispondiDialogo(valoreCampo('#dialogo-campo')); return; }
   if (event.target.id === 'form-movimento') salvaMovimento();
   else if (event.target.id === 'form-conto') salvaConto();
   else if (event.target.id === 'form-banca') salvaBanca();
@@ -1989,7 +2054,8 @@ function handleSubmit(event) {
 }
 function handleInput(event) {
   const id = event.target?.id;
-  if (id === 'importo') bozza.importo = event.target.value;
+  if (id === 'dialogo-campo' && dialogo?.campo) dialogo.campo.valore = event.target.value;
+  else if (id === 'importo') bozza.importo = event.target.value;
   else if (id === 'data') bozza.data = event.target.value || null;
   else if (id === 'nota') bozza.nota = event.target.value;
   else if (id === 'fine') bozza.fine = event.target.value;
@@ -2031,7 +2097,7 @@ function registerServiceWorker() {
 document.addEventListener('click', handleClick);
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
-  if (foglio) { event.preventDefault?.(); chiudiFoglio(); } else if (areaAperta) { event.preventDefault?.(); chiudiArea(); }
+  if (dialogo) { event.preventDefault?.(); rispondiDialogo(null); } else if (foglio) { event.preventDefault?.(); chiudiFoglio(); } else if (areaAperta) { event.preventDefault?.(); chiudiArea(); }
 });
 window.addEventListener('popstate', suIndietro);
 // Tastiera virtuale su iPhone: la pagina non si accorcia, quindi il foglio si alza di quanto la tastiera copre
