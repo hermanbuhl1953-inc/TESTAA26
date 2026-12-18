@@ -1,0 +1,3 @@
+# GitHub Pages pubblica il sito da main. Le cartelle delle app native non servono al sito, e in ios/ c'è
+# un collegamento a node_modules che su GitHub non esiste: senza questa riga la pubblicazione fallisce.
+exclude: [ios, android]

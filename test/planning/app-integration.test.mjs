@@ -1748,3 +1748,12 @@ test('bottoni delle notifiche: Pagata, Paga e Versa agiscono una volta sola; not
   tocca('tap', luce);
   assert.equal(h.api.vista, 'scadenze'); assert.match(h.toast(), /Niente da versare/, 'nessun messaggio nuovo');
 });
+
+test('icone native: sfondo Android a colore pieno, immagini di avvio iPhone chiare e scure tutte presenti', async () => {
+  const leggi = f => readFile(new URL(f, radice), 'utf8'), res = 'android/app/src/main/res/';
+  for (const f of ['ic_launcher', 'ic_launcher_round']) assert.match(await leggi(`${res}mipmap-anydpi-v26/${f}.xml`), /<background android:drawable="@color\/ic_launcher_background"\/>/);
+  assert.match(await leggi(`${res}values/ic_launcher_background.xml`), /#0A2540/);
+  const avvio = 'ios/App/App/Assets.xcassets/Splash.imageset/', { images } = JSON.parse(await leggi(`${avvio}Contents.json`));
+  assert.equal(images.filter(i => i.appearances).length, 3, 'tema scuro');
+  for (const i of images) assert.ok((await readFile(new URL(avvio + i.filename, radice))).length > 1000, i.filename);
+});

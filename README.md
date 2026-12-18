@@ -30,6 +30,8 @@ Il service worker (offline e installazione) si attiva solo in HTTPS o su localho
 | `npm run app:sync` | Crea `www/` (il sito pubblico) e lo copia nei progetti nativi `android/` e `ios/` con i plugin. Va eseguito dopo ogni `npm run build`. |
 | `npm run app:android` / `npm run app:ios` | Apre il progetto in Android Studio o in Xcode. |
 
+Il sito pubblico lo crea GitHub Pages direttamente da `main` a ogni push; `_config.yml` esclude `ios/` e `android/`, che farebbero fallire la pubblicazione.
+
 La CI (`.github/workflows/pages.yml`) esegue controllo e test su ogni pull request e su `main`; pubblica su GitHub Pages solo da `main` e solo se la variabile `PUBLISH_GITHUB_PAGES` vale `true`.
 
 ## Architettura
@@ -145,7 +147,7 @@ npm run app:android   # oppure app:ios, poi Run o Archive dall'IDE
 **Prima della pubblicazione**
 
 - Cambiare `appId` in `capacitor.config.json` (oggi `com.scadenzario.app`, segnaposto) con un identificativo proprio, **prima** del primo caricamento: dopo non si può più cambiare. Va cambiato anche nei progetti nativi (`npx cap sync` non lo riscrive dopo la creazione).
-- Icone e schermata d'avvio: le immagini sorgente sono in `resources/` (generate da `icons/icon.svg`); si applicano ai progetti con `npx @capacitor/assets generate --assetPath resources`.
+- Icone e schermata d'avvio: le immagini sorgente sono in `resources/` (generate da `icons/icon.svg`); si applicano ai progetti con `npx @capacitor/assets@4.0.0 generate --assetPath resources --android --ios` (senza i due nomi tocca anche il manifest del sito). Dopo il comando, ripristina con git `AndroidManifest.xml` e i due XML in `mipmap-anydpi-v26`, e cancella i `mipmap-*/ic_launcher_background.png`: lo sfondo dell'icona Android è il colore pieno in `values/ic_launcher_background.xml`, perché quello generato lascia scoperti i bordi quando l'icona si muove.
 - Account: Google Play Console (Android) e Apple Developer Program (iPhone); firma dell'app da Android Studio e Xcode.
 - Scheda dello store: descriverla come «promemoria e pianificazione», non come app di pagamento. L'app non vende né incassa nulla e non esegue pagamenti (apre il sito pagoPA o rimanda all'app della banca), quindi non rientra nelle regole sui pagamenti in-app. La foto del QR usa il selettore di file del sistema: non serve il permesso della fotocamera.
 - Privacy: i dati restano sul dispositivo e non c'è raccolta (App Store: «Data Not Collected»; Google Play: sezione Sicurezza dei dati senza dati raccolti). Serve comunque un'informativa privacy pubblicata a un URL.
