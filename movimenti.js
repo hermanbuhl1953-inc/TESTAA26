@@ -356,12 +356,12 @@ export function migraDati(grezzo, oggi) {
   validaDati(d, oggi);
   return d;
 }
-// Data più recente scritta in dati v5 non ancora validati (movimenti, saldo, controllo con la banca, mesi
-// scelti). Dati salvati non hanno date future: se questa supera il calendario del dispositivo, l'orologio
+// Data più recente scritta in dati v5 non ancora validati (movimenti, saldo, controllo con la banca, data
+// di inizio, mesi scelti). Dati salvati non hanno date future: se questa supera il calendario del dispositivo, l'orologio
 // è indietro (fuso orario, data cambiata a mano). null se non c'è o se i dati non sono v5.
 export function ultimaDataNeiDati(grezzo) {
   if (!oggetto(grezzo) || grezzo.schemaVersion !== SCHEMA_MOVIMENTI) return null;
-  const date = [grezzo.conto?.data, grezzo.conto?.verificato];
+  const date = [grezzo.conto?.data, grezzo.conto?.verificato, grezzo.avvio];
   for (const m of Array.isArray(grezzo.movimenti) ? grezzo.movimenti : []) date.push(m?.data);
   const mesi = [...(Array.isArray(grezzo.soloSpese) ? grezzo.soloSpese : []), ...(oggetto(grezzo.rimandati) ? Object.keys(grezzo.rimandati) : [])];
   for (const mese of mesi) if (typeof mese === 'string') date.push(`${mese}-01`);
@@ -642,7 +642,8 @@ export function importoPerCampo(cents) {
   const a = Math.abs(cents);
   return `${cents < 0 ? '-' : ''}${Math.floor(a / 100)},${String(a % 100).padStart(2, '0')}`;
 }
-const formatoEuro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+// useGrouping 'always': anche 1.110,00 € col punto delle migliaia (in it-IT il default lo mette solo da 10.000).
+const formatoEuro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' });
 export function euro(cents) { return formatoEuro.format(cents / 100); }
 export function meseDi(data) { return data.slice(0, 7); }
 export function spostaMese(mese, delta) { return shiftMonth(`${mese}-01`, delta).slice(0, 7); }
