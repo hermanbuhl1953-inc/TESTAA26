@@ -1650,3 +1650,60 @@ test('il messaggio con «Annulla» sta sopra il foglio aperto', async () => {
   assert.ok(livello('.con-foglio .toast') > livello('.foglio'));
   assert.ok(livello('.con-foglio .toast') < livello('.dialogo-sfondo'));
 });
+
+test('anteprima nei fogli: effetto di nuova spesa, prelievo, versamento e nuovo importo, uguale a quello salvato', () => {
+  let dati = modello.aggiungiImpegno(modello.datiVuoti(), { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Altro', inizio: '2027-04-18', ogniMesi: 12 }, OGGI);
+  dati = modello.aggiungiMovimento(dati, { id: 'old', tipo: 'risparmio', importoCents: 30000, categoria: 'Assicurazione', data: '2026-10-05' }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  const scrivi = (id, value) => { h.node(`#${id}`).value = value; h.api.handleInput({ target: { id, value } }); };
+  const effetto = () => testoPiano(h.node('#effetto').textContent);
+  // Nuova spesa: prima quota e mese, niente finché i campi non bastano; nulla viene salvato.
+  h.click('nuova-spesa-futura');
+  scrivi('impegno-importo', '300'); assert.equal(effetto(), '');
+  scrivi('impegno-data', '2027-01-18');
+  // Cifra costante: 100 € al mese bastano per entrambe (prima il bollo, poi l’assicurazione), non 50 + 100.
+  assert.equal(effetto(), '+50,00 € al mese · questo mese da versare 100,00 €');
+  scrivi('impegno-data', '2026-11-01'); assert.equal(effetto(), '', 'data passata');
+  scrivi('impegno-data', '2027-01-18'); scrivi('impegno-gia', '100');
+  assert.notEqual(effetto(), '');
+  assert.equal(h.api.dati.ricorrenze.length, 1); assert.equal(h.api.dati.movimenti.length, 1);
+  const annunciato = effetto();
+  h.node('#impegno-nome').value = 'Bollo'; h.invia('form-impegno');
+  const da = modello.pianoAccantonamenti(h.api.dati, OGGI).daVersareCents;
+  if (/da versare/.test(annunciato)) assert.ok(annunciato.includes(testoPiano(modello.euro(da)).trim()), 'la cifra annunciata è quella vera dopo il salvataggio');
+
+  const g = harness({ [KEY]: v5(dati) });
+  const scriviG = value => { g.node('#importo').value = value; g.api.handleInput({ target: { id: 'importo', value } }); };
+  const effettoG = () => testoPiano(g.node('#effetto').textContent);
+  g.click('preleva'); g.click('categoria', { categoria: 'Assicurazione' });
+  assert.match(g.testo(), /Nel fondo Assicurazione: 300,00 €/);
+  scriviG('90'); assert.equal(effettoG(), 'Assicurazione: 300,00 € → 210,00 € +15,00 € al mese · questo mese da versare 65,00 €');
+  scriviG('301'); assert.equal(effettoG(), '! Nel fondo Assicurazione ci sono solo 300,00 €');
+  g.click('tipo', { tipo: 'risparmio' }); scriviG('300');
+  // Coperta la scadenza di aprile, la cifra costante prepara quella dopo: 1.200 € in 29 mesi = 41,38 (−8,62), dal mese prossimo.
+  assert.match(effettoG(), /300,00 € → 600,00 € −8,62 € al mese da dicembre · questo mese da versare 0,00 €/);
+  g.click('chiudi-foglio');
+  // Importo della serie: solo se cambia davvero.
+  g.click('modifica-ricorrenza', { id: 'ass' });
+  scriviG('600'); assert.equal(effettoG(), '');
+  scriviG('720'); assert.equal(effettoG(), '+20,00 € al mese · questo mese da versare 70,00 €');
+  g.click('chiudi-foglio');
+  // Una spesa normale non tocca il fondo: nessuna anteprima.
+  g.click('nuovo'); scriviG('50'); assert.equal(effettoG(), '');
+});
+
+test('anteprima: dice se il mese regge ancora con la nuova spesa; fondo con HTML escapato', () => {
+  let dati = modello.aggiungiRicorrenza(modello.datiVuoti(), { id: 'st', tipo: 'entrata', titolo: 'Stipendio', importoCents: 20000, categoria: 'Stipendio', inizio: '2026-11-27', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  h.click('nuova-spesa-futura');
+  const scrivi = (id, value) => h.api.handleInput({ target: { id, value } });
+  scrivi('impegno-data', '2027-01-18'); scrivi('impegno-importo', '300');
+  assert.match(testoPiano(h.node('#effetto').textContent), /✓ Ce la fai · restano 100,00 €/);
+  scrivi('impegno-importo', '900');
+  assert.match(testoPiano(h.node('#effetto').textContent), /! Mancano 100,00 € questo mese/);
+  dati = modello.aggiungiCategoria(modello.datiVuoti(), 'risparmio', '<img src=x>', OGGI);
+  const g = harness({ [KEY]: v5(dati) });
+  g.click('preleva'); g.click('categoria', { categoria: '<img src=x>' });
+  assert.doesNotMatch(g.html(), /<img src=x>/);
+  assert.match(g.html(), /Nel fondo &lt;img/);
+});

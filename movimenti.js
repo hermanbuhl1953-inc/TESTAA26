@@ -1101,6 +1101,14 @@ export function pianoAccantonamenti(d, oggi) {
 // Un solo saldo: quanto è messo da parte in tutti i fondi. Lo cambiano solo versamenti, prelievi e i
 // pagamenti delle spese scelte; spese ed entrate normali non lo toccano. Per ogni spesa scelta c'è una
 // barra (fondo ÷ importo della prossima scadenza); la somma degli importi è il totale da risparmiare.
+// Effetto di una modifica non ancora salvata (anteprima nei fogli): di quanto cambia la quota dal mese prossimo
+// e quanto resta da versare questo mese, prima e dopo.
+export function effettoPiano(prima, dopo, oggi) {
+  const prossimo = spostaMese(meseDi(oggi), 1);
+  const quota = d => fabbisognoMese(d, oggi, prossimo).accantonamentoCents;
+  const daVersare = d => pianoAccantonamenti(d, oggi).daVersareCents;
+  return { alMeseCents: quota(dopo) - quota(prima), daVersarePrimaCents: daVersare(prima), daVersareCents: daVersare(dopo) };
+}
 export function riepilogoRisparmi(d, oggi) {
   const attivi = pianoAccantonamenti(d, oggi).impegni.filter(v => v.prossima !== null);
   let obiettivoCents = 0, copertoCents = 0, mancaCents = 0;

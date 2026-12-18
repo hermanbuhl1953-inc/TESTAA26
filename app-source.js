@@ -1,4 +1,4 @@
-import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi, scadenzaConStessoPagamento, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, impostaQuoteCostanti, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, AUMENTO_MASSIMO, impostaImportoScadenza, prossimeScadenze, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, ID_IMPREVISTI, MESI_IMPREVISTI, fondi, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, ripristinaEliminato, ultimaDataNeiDati, impostaPromemoria, riepilogoRisparmi, CATEGORIA_DIFFERENZA } from './movimenti.js';
+import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi, scadenzaConStessoPagamento, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, impostaQuoteCostanti, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, AUMENTO_MASSIMO, impostaImportoScadenza, prossimeScadenze, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, ID_IMPREVISTI, MESI_IMPREVISTI, fondi, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, ripristinaEliminato, ultimaDataNeiDati, impostaPromemoria, riepilogoRisparmi, CATEGORIA_DIFFERENZA, effettoPiano } from './movimenti.js';
 import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
 import { datiEsempio } from './esempio.js';
 import { leggiQr, ErroreQr, codiceAvvisoValido, codiceFiscaleEnteValido } from './qr.js';
@@ -745,6 +745,7 @@ function foglioMovimento() {
       ${altroAperto ? altro : '<button type="button" class="text-button piu-opzioni" data-action="piu-opzioni" aria-expanded="false">Più opzioni: nota, si ripete, piano</button>'}
       <p class="errore" id="errore-movimento" role="alert"></p>
     </div>
+    ${rigaEffetto()}
     <div class="foglio-piede">${inModifica ? `<button class="button distruttivo" type="button" data-action="elimina" data-id="${escapeHtml(bozza.modificaId)}">Elimina</button>` : ''}${ricorrenzaInModifica ? azioniSerie(ricorrenzaInModifica, oggi) : ''}<button class="button primario" type="submit">${inModifica || inModificaRicorrenza ? 'Salva modifiche' : 'Salva'}</button></div>
   </form>`;
 }
@@ -905,12 +906,48 @@ function pagata(serieId, chiave, importoCents = null) {
 }
 
 // Verdetto in poche parole: le entrate del mese bastano per spese fisse e quote? Il dettaglio è nel Piano.
-function verdettoMese(oggi) {
-  const fa = fabbisognoMese(dati, oggi).fattibilita;
+function verdettoTesto(d, oggi) {
+  const fa = fabbisognoMese(d, oggi).fattibilita;
   if (fa.stato === 'senza-entrate') return '';
-  if (fa.stato === 'fattibile') return `<p><span class="badge badge-ok">✓ Ce la fai · restano ${escapeHtml(euro(fa.scartoCents))}</span></p>`;
-  return `<p><span class="badge badge-ritardo">! Mancano ${escapeHtml(euro(-fa.scartoCents))} questo mese</span></p>`;
+  return fa.stato === 'fattibile' ? `✓ Ce la fai · restano ${euro(fa.scartoCents)}` : `! Mancano ${euro(-fa.scartoCents)} questo mese`;
 }
+function verdettoMese(oggi) {
+  const testo = verdettoTesto(dati, oggi);
+  return testo ? `<p><span class="badge badge-${testo.startsWith('✓') ? 'ok' : 'ritardo'}">${escapeHtml(testo)}</span></p>` : '';
+}
+// Anteprima mentre si scrive, sopra il bottone del foglio: cosa cambia nel piano se si salva. Stessi calcoli
+// del salvataggio su una copia dei dati; con campi incompleti o non validi non dice nulla.
+function testoEffetto() {
+  const oggi = todayIso(), righe = [];
+  let cambia, verdetto = false;
+  if (foglio === 'impegno') {
+    const b = bozzaImpegno, cents = leggiImporto(b.importo), gia = b.gia.trim() === '' ? 0 : leggiImporto(b.gia);
+    if (cents === null || gia === null || !b.data || b.data <= oggi) return '';
+    cambia = d => aggiungiImpegno(d, { id: 'anteprima', titolo: b.nome.trim() || 'Nuova spesa', importoCents: cents, categoria: 'Altro', inizio: b.data, ogniMesi: b.ripete, giaAccantonatoCents: gia, idAccantonato: 'anteprima:gia' }, oggi);
+    verdetto = true;
+  } else {
+    const { tipo, modificaRicorrenzaId: id } = bozza, cents = leggiImporto(bozza.importo);
+    if (id !== null) {
+      if (cents === null || cents === importoAperto || !dati.ricorrenze.find(r => r.id === id)?.fondo) return '';
+      cambia = d => modificaRicorrenza(d, id, { importoCents: cents }, oggi);
+      verdetto = true;
+    } else if (bozza.modificaId === null && (tipo === 'risparmio' || tipo === 'prelievo')) {
+      const fondo = categoriaScelta(tipo), prima = fondoDiNome(fondo);
+      if (cents === null) return `Nel fondo ${fondo}: ${euro(prima)}`;
+      if (tipo === 'prelievo' && cents > prima) return `! Nel fondo ${fondo} ci sono solo ${euro(prima)}`;
+      righe.push(`${fondo}: ${euro(prima)} → ${euro(tipo === 'prelievo' ? prima - cents : prima + cents)}`);
+      cambia = d => aggiungiMovimento(d, { id: 'anteprima', tipo, importoCents: cents, categoria: fondo, data: bozza.data ?? oggi }, oggi);
+    } else return '';
+  }
+  try {
+    const dopo = cambia(dati), e = effettoPiano(dati, dopo, oggi), mese = e.daVersareCents - e.daVersarePrimaCents;
+    const alMese = e.alMeseCents ? `${e.alMeseCents > 0 ? '+' : '−'}${euro(Math.abs(e.alMeseCents))} al mese` : '';
+    righe.push([alMese && mese !== e.alMeseCents ? `${alMese} da ${nomeMese(spostaMese(meseDi(oggi), 1)).split(' ')[0].toLowerCase()}` : alMese, mese ? `questo mese da versare ${euro(e.daVersareCents)}` : ''].filter(Boolean).join(' · ') || 'Le quote non cambiano');
+    if (verdetto) righe.push(verdettoTesto(dopo, oggi));
+    return righe.filter(Boolean).join('\n');
+  } catch { return ''; /* dati non validi: l'errore lo mostra il salvataggio */ }
+}
+function rigaEffetto() { return `<p class="effetto" id="effetto" role="status">${escapeHtml(testoEffetto())}</p>`; }
 // Stato leggibile di un impegno: coperto, in ritardo, in linea. Testo + simbolo, mai solo colore.
 function statoCopertura(v) {
   const badge = (classe, testo) => `<span class="badge badge-${classe}">${testo}</span>`;
@@ -1082,6 +1119,7 @@ function foglioImpegno() {
       <label class="campo" for="impegno-gia"><span>Già messo da parte (facoltativo, €)</span><input id="impegno-gia" inputmode="decimal" placeholder="0" value="${escapeHtml(b.gia)}"></label>
       <p class="errore" id="errore-impegno" role="alert"></p>
     </div>
+    ${rigaEffetto()}
     <div class="foglio-piede"><button class="button primario" type="submit">Aggiungi al piano</button></div>
   </form>`;
 }
@@ -1963,6 +2001,10 @@ function handleInput(event) {
   else if (id === 'impegno-importo') bozzaImpegno.importo = event.target.value;
   else if (id === 'impegno-data') bozzaImpegno.data = event.target.value;
   else if (id === 'impegno-gia') bozzaImpegno.gia = event.target.value;
+  if (['importo', 'data', 'impegno-importo', 'impegno-data', 'impegno-gia'].includes(id)) {
+    const riga = document.querySelector('#effetto');
+    if (riga) riga.textContent = testoEffetto();
+  }
 }
 
 function showUpdateReady(registration = updateRegistration) {

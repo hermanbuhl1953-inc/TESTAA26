@@ -334,6 +334,9 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
 /* Colonna flessibile e figli che non si comprimono: con il foglio lungo scorre il corpo, non si schiaccia la riga delle categorie. */
 .foglio-corpo { display: flex; flex-direction: column; gap: .85rem; min-height: 0; padding: .3rem 1.1rem .8rem; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .foglio-corpo > * { flex: none; }
+/* Anteprima dell'effetto: fuori dalla parte che scorre, resta in vista anche con la tastiera aperta */
+.effetto { margin: 0; padding: .5rem 1.1rem; background: var(--tenue); font-size: var(--t-s); font-weight: 600; white-space: pre-line; }
+.effetto:empty { display: none; }
 .foglio-piede { display: flex; gap: .6rem; padding: .6rem 1.1rem calc(.6rem + var(--sa-basso)); border-top: 1px solid var(--linea); }
 .foglio-piede .button.primario { flex: 1; }
 .foglio .campo-importo input { min-height: 72px; }
@@ -413,8 +416,8 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
 .carta-sotto { margin: 0; color: var(--su-hero-2); font-size: var(--t-s); font-variant-numeric: tabular-nums; }
 .carta-avviso { margin: 0; font-weight: 700; }
 /* Spese da preparare: una riga per spesa, tutta da toccare */
-.spese { display: grid; gap: var(--s-2); margin: 0 0 var(--s-3); padding: 0; list-style: none; }
-.spesa-apri { display: grid; gap: .35rem; width: 100%; min-height: 64px; padding: .7rem .85rem; border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--superficie); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.spese { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); margin: 0 0 var(--s-3); padding: 0; list-style: none; }
+.spesa-apri { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; width: 100%; min-height: 64px; padding: .7rem .85rem; border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--superficie); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .spesa-apri:active { background: var(--tenue); }
 .spesa-testa { display: flex; align-items: baseline; gap: var(--s-2); margin: 0; }
 .spesa-nome { flex: 1; min-width: 0; overflow: hidden; font-size: var(--t-m); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
