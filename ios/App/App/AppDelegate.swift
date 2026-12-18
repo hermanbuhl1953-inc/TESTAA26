@@ -13,6 +13,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = SceneDelegate.self
+        AppViewController.vistaInAttesa = options.shortcutItem?.type
         return configuration
     }
 

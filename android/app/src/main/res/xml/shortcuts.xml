@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MainActivity apre la pagina indicata dopo scadenzario:// (gli stessi nomi di ?vista= nel sito) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="registra"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/scorciatoia_registra">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.scadenzario.app"
+            android:targetClass="com.scadenzario.app.MainActivity"
+            android:data="scadenzario://registra" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="prepara"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/scorciatoia_prepara">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.scadenzario.app"
+            android:targetClass="com.scadenzario.app.MainActivity"
+            android:data="scadenzario://prepara" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="home"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/scorciatoia_home">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.scadenzario.app"
+            android:targetClass="com.scadenzario.app.MainActivity"
+            android:data="scadenzario://home" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="scadenze"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/scorciatoia_scadenze">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.scadenzario.app"
+            android:targetClass="com.scadenzario.app.MainActivity"
+            android:data="scadenzario://scadenze" />
+    </shortcut>
+</shortcuts>

@@ -3,7 +3,7 @@ import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
 import { datiEsempio } from './esempio.js';
 import { leggiQr, ErroreQr, codiceAvvisoValido, codiceFiscaleEnteValido } from './qr.js';
 import { pagaConDaQr, istruzioniPagamento } from './pagamenti.js';
-import { promemoriaDaProgrammare, ORA_PROMEMORIA_SCADENZE } from './promemoria.js';
+import { promemoriaDaProgrammare, AZIONI_PROMEMORIA, ORA_PROMEMORIA_SCADENZE } from './promemoria.js';
 
 // Interfaccia: Fondo (quanto hai messo da parte e le spese da preparare), Spese (promemoria e scadenze),
 // Storico (movimenti del mese), Impostazioni; il «+» apre il foglio per registrare o modificare un movimento.
@@ -538,15 +538,16 @@ function apriModifica(id) {
   bozza.categoria[gruppoCategoria(m.tipo)] = m.categoria;
   apriFoglio();
 }
+// Scadenza non pagata né saltata: una chiave vecchia o inventata (riga superata, notifica di ieri) non vale.
+function scadenzaAperta(id, chiave) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(chiave ?? '')) return false;
+  try { return scadenzeAperte(dati, todayIso(), chiave).some(s => s.serieId === id && s.chiave === chiave); } catch { return false; /* intervallo non valido */ }
+}
 function apriModificaRicorrenza(id, chiave = null) {
   const r = dati.ricorrenze.find(x => x.id === id);
   if (!r) return;
   resetBozza({ tieniTipo: false });
-  chiaveInFoglio = null;
-  // Solo una scadenza ancora aperta (non pagata né saltata): una chiave vecchia o inventata si ignora.
-  if (/^\d{4}-\d{2}-\d{2}$/.test(chiave ?? '')) {
-    try { if (scadenzeAperte(dati, todayIso(), chiave).some(s => s.serieId === id && s.chiave === chiave)) chiaveInFoglio = chiave; } catch { /* intervallo non valido: niente blocco */ }
-  }
+  chiaveInFoglio = scadenzaAperta(id, chiave) ? chiave : null;
   // Con l'aumento annuo l'importo mostrato è quello della prossima scadenza.
   const importo = r.aumentoAnnuo ? importoOccorrenza(r, prossimaData(dati, r, todayIso()) ?? r.inizio) : r.importoCents;
   Object.assign(bozza, { tipo: r.tipo, importo: importoPerCampo(importo), data: r.inizio, nota: r.titolo, fine: r.fine ?? '', ripete: r.ogniMesi, modificaRicorrenzaId: r.id, aumento: r.aumentoAnnuo ? String(r.aumentoAnnuo) : '' });
@@ -1709,7 +1710,9 @@ async function aggiornaPromemoria() {
     if (inAttesa.length) await notifiche.cancel({ notifications: inAttesa.map(n => ({ id: n.id })) });
     if (!dati.promemoria || (await notifiche.checkPermissions()).display !== 'granted') return;
     const elenco = promemoriaDaProgrammare(dati, todayIso(), adessoLocale());
-    if (elenco.length) await notifiche.schedule({ notifications: elenco.map(v => ({ id: v.id, title: v.titolo, body: v.testo, schedule: { at: new Date(v.quando) }, extra: { vista: v.vista } })) });
+    if (!elenco.length) return;
+    await notifiche.registerActionTypes({ types: AZIONI_PROMEMORIA });
+    await notifiche.schedule({ notifications: elenco.map(v => ({ id: v.id, title: v.titolo, body: v.testo, schedule: { at: new Date(v.quando) }, ...(v.azioni ? { actionTypeId: v.azioni } : {}), extra: { vista: v.vista, ...v.extra } })) });
   } catch (error) {
     console.warn('Promemoria non aggiornati:', error?.message ?? error);
   }
@@ -1724,13 +1727,25 @@ async function attivaPromemoria(attivi) {
   }
   commit(d => impostaPromemoria(d, attivi, todayIso()), { messaggio: attivi ? `Promemoria attivi: ti avviso il giorno prima di ogni pagamento, alle ${ORA_PROMEMORIA_SCADENZE}.` : 'Promemoria spenti.' });
 }
+// Tocco su un promemoria: si apre la pagina giusta (Spese o Fondo); con un bottone si fa anche l'azione.
+// La notifica può essere vecchia: si agisce solo se la scadenza è ancora aperta o il mese è ancora quello.
+function daNotifica(evento) {
+  const { vista: destinazione, id, chiave, mese } = evento?.notification?.extra ?? {};
+  if (!vistaValida(destinazione)) return;
+  areaAperta = null;
+  if (foglio) { resetBozza(); chiudiFoglioStato(); }
+  vai(destinazione);
+  const azione = evento.actionId;
+  if (azione === 'pagata' || azione === 'paga') {
+    if (!scadenzaAperta(id, chiave)) { showToast('Già pagata o saltata: non c’è altro da fare.'); return; }
+    if (azione === 'pagata') { pagata(id, chiave); vibra(); } else { pagamentoAperto = id; render(); }
+  } else if (azione === 'versa') {
+    if (mese === meseDi(todayIso()) && daVersareOra()) { accantonaPiano(); vibra(); } else showToast('Niente da versare per quel promemoria.');
+  }
+}
 function avviaApp() {
   const notifiche = pluginNativo('LocalNotifications');
-  // Tocco su un promemoria: si apre la pagina giusta (Spese o Fondo).
-  notifiche?.addListener?.('localNotificationActionPerformed', evento => {
-    const destinazione = evento?.notification?.extra?.vista;
-    if (vistaValida(destinazione)) { areaAperta = null; if (foglio) { resetBozza(); chiudiFoglioStato(); } vai(destinazione); }
-  });
+  notifiche?.addListener?.('localNotificationActionPerformed', daNotifica);
   programmaPromemoria();
   // Ritorno all'app (anche il giorno dopo): data, quadro e promemoria si aggiornano.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); programmaPromemoria(); } });
@@ -2078,7 +2093,7 @@ function vistaIniziale() {
   try {
     const richiesta = new URLSearchParams(window.location?.search ?? '').get('vista');
     if (vistaValida(richiesta)) vista = vistaValida(richiesta);
-    else if (richiesta === 'registra') { foglio = 'movimento'; focusImporto = true; }
+    else if (['registra', 'prepara'].includes(richiesta)) { foglio = richiesta === 'registra' ? 'movimento' : 'impegno'; focusImporto = true; }
   } catch { /* indirizzo non leggibile: si resta sulla Home */ }
 }
 try {

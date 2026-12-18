@@ -131,7 +131,13 @@ test('scorciatoie del manifest: ?vista= apre la scheda richiesta, valori sconosc
   assert.equal(harness({}, { search: '?vista=registra' }).api.foglio, 'movimento');
   assert.equal(harness({}, { search: '?vista=<script>' }).api.vista, 'home');
   const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', radice), 'utf8'));
-  for (const s of manifest.shortcuts) assert.match(s.url, /^\.\/\?vista=(home|registra)$/);
+  for (const s of manifest.shortcuts) assert.match(s.url, /^\.\/\?vista=(registra|prepara|home|scadenze)$/);
+  assert.equal(harness({}, { search: '?vista=prepara' }).api.foglio, 'impegno');
+  // Le app native hanno le stesse scorciatoie, con gli stessi nomi e nello stesso ordine.
+  const leggi = f => readFile(new URL(f, radice), 'utf8'), nomi = (testo, re) => [...testo.matchAll(re)].map(m => m[1]);
+  const sito = manifest.shortcuts.map(s => s.url.split('=')[1]);
+  assert.deepEqual(nomi(await leggi('android/app/src/main/res/xml/shortcuts.xml'), /scadenzario:\/\/(\w+)"/g), sito);
+  assert.deepEqual(nomi(await leggi('ios/App/App/Info.plist'), /ItemType<\/key>\s*<string>(\w+)</g), sito);
   assert.ok(manifest.categories.includes('finance'));
 });
 
@@ -1459,13 +1465,14 @@ test('Fondo compatto: prima la carta e le spese da preparare, nuova spesa nel fo
 
 // Finto Capacitor: plugin nativi in window.Capacitor.Plugins, con risposte asincrone come sul telefono.
 function finteApp({ permesso = 'granted' } = {}) {
-  const stato = { programmate: [], permesso: 'prompt', ascolta: {}, vibrazioni: 0, scritti: [], condivisi: [] };
+  const stato = { programmate: [], permesso: 'prompt', ascolta: {}, gruppi: [], vibrazioni: 0, scritti: [], condivisi: [] };
   const Plugins = {
     LocalNotifications: {
       getPending: async () => ({ notifications: stato.programmate.map(n => ({ id: n.id })) }),
       cancel: async ({ notifications }) => { const via = new Set(notifications.map(n => n.id)); stato.programmate = stato.programmate.filter(n => !via.has(n.id)); },
       checkPermissions: async () => ({ display: stato.permesso }),
       requestPermissions: async () => { stato.permesso = permesso; return { display: permesso }; },
+      registerActionTypes: async ({ types }) => { stato.gruppi = types; },
       schedule: async ({ notifications }) => { stato.programmate.push(...notifications); },
       addListener(evento, fn) { stato.ascolta[evento] = fn; },
     },
@@ -1494,7 +1501,8 @@ test('app nativa: promemoria con permesso, programmati dal piano, tolti se spent
   assert.match(h.toast(), /Promemoria attivi: ti avviso il giorno prima di ogni pagamento, alle 09:00/);
   eseguiTimer(h); await attendiApp();
   const [primo] = app.stato.programmate;
-  assert.equal(primo.title, 'Domani: Luce'); assert.equal(primo.id, 20261125); assert.equal(JSON.stringify(primo.extra), '{"vista":"scadenze"}');
+  assert.equal(primo.title, 'Domani: Luce'); assert.equal(primo.id, 20261125); assert.equal(JSON.stringify(primo.extra), '{"vista":"scadenze","id":"luce","chiave":"2026-11-25"}');
+  assert.equal(primo.actionTypeId, 'pagamento'); assert.ok(app.stato.gruppi.some(g => g.id === 'pagamento'), 'bottoni registrati');
   assert.equal(app.stato.programmate.length, 2, 'novembre e dicembre nei 60 giorni');
   // Pagata: si riprogramma senza quella di novembre; vibrazione leggera.
   h.click('pagata', { id: 'luce', chiave: '2026-11-25' });
@@ -1706,4 +1714,37 @@ test('anteprima: dice se il mese regge ancora con la nuova spesa; fondo con HTML
   g.click('preleva'); g.click('categoria', { categoria: '<img src=x>' });
   assert.doesNotMatch(g.html(), /<img src=x>/);
   assert.match(g.html(), /Nel fondo &lt;img/);
+});
+
+test('bottoni delle notifiche: Pagata, Paga e Versa agiscono una volta sola; notifica vecchia o dati inventati non cambiano nulla', () => {
+  let dati = modello.aggiungiRicorrenza(modello.datiVuoti(), { id: 'luce', tipo: 'spesa', titolo: 'Luce', importoCents: 8000, categoria: 'Bollette', inizio: '2026-11-19', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  dati = modello.aggiungiImpegno(dati, { id: 'multa', titolo: 'Multa', importoCents: 12000, categoria: 'Altro', inizio: '2026-12-10', ogniMesi: 0, pagaCon: { canale: 'bonifico', iban: 'IT60X0542811101000000123456', beneficiario: 'Comune' } }, OGGI);
+  const app = finteApp(), h = harness({ [KEY]: v5(dati) }, { Capacitor: app.Capacitor });
+  const tocca = (actionId, extra) => app.stato.ascolta.localNotificationActionPerformed({ actionId, notification: { extra } });
+  const luce = { vista: 'scadenze', id: 'luce', chiave: '2026-11-19' };
+  h.click('nuovo'); // un foglio aperto si chiude
+  tocca('pagata', luce);
+  assert.equal(h.api.foglio, null); assert.equal(h.api.vista, 'scadenze');
+  assert.equal(h.api.dati.movimenti.length, 1); assert.equal(h.api.dati.movimenti[0].chiave, '2026-11-19');
+  assert.match(testoPiano(h.toast()), /Pagata: Luce 80,00 €/);
+  tocca('pagata', luce);
+  assert.equal(h.api.dati.movimenti.length, 1, 'due volte: un solo pagamento');
+  assert.match(h.toast(), /Già pagata o saltata/);
+  for (const extra of [{ ...luce, id: 'x' }, { ...luce, chiave: '2026-11-20' }, { ...luce, chiave: undefined }, { ...luce, vista: 'x' }, undefined]) tocca('pagata', extra);
+  assert.equal(h.api.dati.movimenti.length, 1);
+  // Paga: apre i dati per pagare, senza segnare nulla.
+  tocca('paga', { vista: 'scadenze', id: 'multa', chiave: '2026-12-10' });
+  assert.match(h.testo(), /Paga: Multa/); assert.equal(h.api.dati.movimenti.length, 1);
+  // Versa: non con la notifica di un altro mese; poi una volta sola.
+  tocca('versa', { vista: 'home', mese: '2026-10' });
+  assert.equal(h.api.dati.movimenti.length, 1);
+  tocca('versa', { vista: 'home', mese: '2026-11' });
+  const versato = modello.riepilogoRisparmi(h.api.dati, OGGI).messoDaParteCents;
+  assert.ok(versato > 0); assert.equal(h.api.vista, 'home');
+  tocca('versa', { vista: 'home', mese: '2026-11' });
+  assert.equal(modello.riepilogoRisparmi(h.api.dati, OGGI).messoDaParteCents, versato);
+  assert.match(h.toast(), /Niente da versare/);
+  // Tocco semplice sulla notifica: apre solo la pagina.
+  tocca('tap', luce);
+  assert.equal(h.api.vista, 'scadenze'); assert.match(h.toast(), /Niente da versare/, 'nessun messaggio nuovo');
 });

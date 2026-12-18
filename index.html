@@ -3,7 +3,7 @@
 <head>
   <!-- index.html è generato da index.template.html con `npm run build`: modifica solo il template. -->
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4IapN/Pdir5LcA0FN7apRtB9ENid0g6RDbvd0c3eR7k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vY7mhsbXWJg4v22MGuRRPcQ5/tV8fD9L86ELffun0RA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d131a" media="(prefers-color-scheme: dark)">
@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <style data-scadenzario-shell="310309f2f67f6889078b">/* Scadenzario: stile unico, pensato prima per il telefono (360–430 px, una mano, verticale).
+  <style data-scadenzario-shell="843563316d0ebe26904e">/* Scadenzario: stile unico, pensato prima per il telefono (360–430 px, una mano, verticale).
    Ordine: 1. variabili (chiaro/scuro) · 2. base · 3. struttura · 4. componenti · 5. schermate · 6. schermi larghi · 7. movimento.
    Regole della casa:
    - colori, spazi, raggi, dimensioni del testo e ombre del tema stanno nelle variabili
@@ -589,8 +589,8 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
 .ripeti { flex-wrap: wrap; }
 .scadenza-foglio .spesa-testa strong { font-size: 1.3rem; }
 </style>
-  <!-- SCADENZARIO_RUNTIME_START --><script type="module" data-scadenzario-runtime="310309f2f67f6889078b">// Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, promemoria.js, app-source.js, index.template.html e styles.css.
-const SHELL_ID = "310309f2f67f6889078b";
+  <!-- SCADENZARIO_RUNTIME_START --><script type="module" data-scadenzario-runtime="843563316d0ebe26904e">// Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, promemoria.js, app-source.js, index.template.html e styles.css.
+const SHELL_ID = "843563316d0ebe26904e";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
@@ -2663,6 +2663,15 @@ const MASSIMO_PROMEMORIA = 60;
 const ORA_PROMEMORIA_SCADENZE = '09:00';
 const ORA_PROMEMORIA_ACCANTONA = '18:00';
 
+// Bottoni sotto la notifica. Aprono l'app (foreground): i dati stanno lì, e il messaggio ha «Annulla».
+// Con più pagamenti nello stesso giorno niente bottoni: si sceglie nell'app.
+const bottone = (id, title) => ({ id, title, foreground: true });
+const AZIONI_PROMEMORIA = [
+  { id: 'pagamento', actions: [bottone('pagata', 'Pagata')] },
+  { id: 'pagamento-dati', actions: [bottone('paga', 'Paga'), bottone('pagata', 'Pagata')] },
+  { id: 'versamento', actions: [bottone('versa', 'Versa')] },
+];
+
 const isoUtc = iso => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 function spostaGiorniIso(iso, giorni) { return new Date(isoUtc(iso) + giorni * 864e5).toISOString().slice(0, 10); }
 
@@ -2670,7 +2679,8 @@ function spostaGiorniIso(iso, giorni) { return new Date(isoUtc(iso) + giorni * 8
 // Per una spesa da preparare l'avviso dice anche quanto c'è nel suo fondo. Più il versamento del mese,
 // la sera dell'incasso dello stipendio, se non è ancora fatto. Il conto in banca non serve.
 // adesso: 'YYYY-MM-DDTHH:MM' locale; si programmano solo avvisi futuri.
-// Risultato: [{ id, titolo, testo, quando: 'YYYY-MM-DDTHH:MM', vista }], in ordine di tempo.
+// Risultato: [{ id, titolo, testo, quando: 'YYYY-MM-DDTHH:MM', vista, azioni?, extra? }], in ordine di tempo.
+// azioni: gruppo di bottoni (AZIONI_PROMEMORIA); extra: a cosa si riferiscono, da ricontrollare al tocco.
 function nelFondo(d, s) {
   const r = d.ricorrenze.find(x => x.id === s.serieId);
   return r?.fondo ? ` · nel fondo ${euro(Math.min(fondoDi(d, r.id), s.importoCents))}` : '';
@@ -2688,9 +2698,10 @@ function promemoriaDaProgrammare(d, oggi, adesso) {
     elenco.push({
       id: Number(data.replaceAll('-', '')),
       titolo: uno ? `Domani: ${voci[0].titolo}` : `Domani ${voci.length} pagamenti`,
-      testo: uno ? `${euro(totale)}${nelFondo(d, voci[0])} · quando l’hai pagata, segna «Pagata» nell’app.` : `${euro(totale)} in tutto: ${voci.map(v => v.titolo).join(', ')}.`,
+      testo: uno ? `${euro(totale)}${nelFondo(d, voci[0])} · quando l’hai pagata tocca «Pagata».` : `${euro(totale)} in tutto: ${voci.map(v => v.titolo).join(', ')}.`,
       quando: `${spostaGiorniIso(data, -1)}T${ORA_PROMEMORIA_SCADENZE}`,
       vista: 'scadenze',
+      ...(uno ? { azioni: d.ricorrenze.find(r => r.id === voci[0].serieId)?.pagaCon ? 'pagamento-dati' : 'pagamento', extra: { id: voci[0].serieId, chiave: voci[0].chiave } } : {}),
     });
   }
   const p = pianoAccantonamenti(d, oggi);
@@ -2698,9 +2709,9 @@ function promemoriaDaProgrammare(d, oggi, adesso) {
     elenco.push({
       id: Number(`9${oggi.slice(0, 7).replace('-', '')}`),
       titolo: 'Da versare nel fondo questo mese',
-      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi metterli da parte. Nell’app tocca «Versa» sul Fondo.`,
+      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi metterli da parte. Tocca «Versa».`,
       quando: `${p.stipendio.data}T${ORA_PROMEMORIA_ACCANTONA}`,
-      vista: 'home',
+      vista: 'home', azioni: 'versamento', extra: { mese: oggi.slice(0, 7) },
     });
   }
   return elenco.filter(v => v.quando > adesso).sort((a, b) => a.quando.localeCompare(b.quando)).slice(0, MASSIMO_PROMEMORIA);
@@ -3240,15 +3251,16 @@ function apriModifica(id) {
   bozza.categoria[gruppoCategoria(m.tipo)] = m.categoria;
   apriFoglio();
 }
+// Scadenza non pagata né saltata: una chiave vecchia o inventata (riga superata, notifica di ieri) non vale.
+function scadenzaAperta(id, chiave) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(chiave ?? '')) return false;
+  try { return scadenzeAperte(dati, todayIso(), chiave).some(s => s.serieId === id && s.chiave === chiave); } catch { return false; /* intervallo non valido */ }
+}
 function apriModificaRicorrenza(id, chiave = null) {
   const r = dati.ricorrenze.find(x => x.id === id);
   if (!r) return;
   resetBozza({ tieniTipo: false });
-  chiaveInFoglio = null;
-  // Solo una scadenza ancora aperta (non pagata né saltata): una chiave vecchia o inventata si ignora.
-  if (/^\d{4}-\d{2}-\d{2}$/.test(chiave ?? '')) {
-    try { if (scadenzeAperte(dati, todayIso(), chiave).some(s => s.serieId === id && s.chiave === chiave)) chiaveInFoglio = chiave; } catch { /* intervallo non valido: niente blocco */ }
-  }
+  chiaveInFoglio = scadenzaAperta(id, chiave) ? chiave : null;
   // Con l'aumento annuo l'importo mostrato è quello della prossima scadenza.
   const importo = r.aumentoAnnuo ? importoOccorrenza(r, prossimaData(dati, r, todayIso()) ?? r.inizio) : r.importoCents;
   Object.assign(bozza, { tipo: r.tipo, importo: importoPerCampo(importo), data: r.inizio, nota: r.titolo, fine: r.fine ?? '', ripete: r.ogniMesi, modificaRicorrenzaId: r.id, aumento: r.aumentoAnnuo ? String(r.aumentoAnnuo) : '' });
@@ -4411,7 +4423,9 @@ async function aggiornaPromemoria() {
     if (inAttesa.length) await notifiche.cancel({ notifications: inAttesa.map(n => ({ id: n.id })) });
     if (!dati.promemoria || (await notifiche.checkPermissions()).display !== 'granted') return;
     const elenco = promemoriaDaProgrammare(dati, todayIso(), adessoLocale());
-    if (elenco.length) await notifiche.schedule({ notifications: elenco.map(v => ({ id: v.id, title: v.titolo, body: v.testo, schedule: { at: new Date(v.quando) }, extra: { vista: v.vista } })) });
+    if (!elenco.length) return;
+    await notifiche.registerActionTypes({ types: AZIONI_PROMEMORIA });
+    await notifiche.schedule({ notifications: elenco.map(v => ({ id: v.id, title: v.titolo, body: v.testo, schedule: { at: new Date(v.quando) }, ...(v.azioni ? { actionTypeId: v.azioni } : {}), extra: { vista: v.vista, ...v.extra } })) });
   } catch (error) {
     console.warn('Promemoria non aggiornati:', error?.message ?? error);
   }
@@ -4426,13 +4440,25 @@ async function attivaPromemoria(attivi) {
   }
   commit(d => impostaPromemoria(d, attivi, todayIso()), { messaggio: attivi ? `Promemoria attivi: ti avviso il giorno prima di ogni pagamento, alle ${ORA_PROMEMORIA_SCADENZE}.` : 'Promemoria spenti.' });
 }
+// Tocco su un promemoria: si apre la pagina giusta (Spese o Fondo); con un bottone si fa anche l'azione.
+// La notifica può essere vecchia: si agisce solo se la scadenza è ancora aperta o il mese è ancora quello.
+function daNotifica(evento) {
+  const { vista: destinazione, id, chiave, mese } = evento?.notification?.extra ?? {};
+  if (!vistaValida(destinazione)) return;
+  areaAperta = null;
+  if (foglio) { resetBozza(); chiudiFoglioStato(); }
+  vai(destinazione);
+  const azione = evento.actionId;
+  if (azione === 'pagata' || azione === 'paga') {
+    if (!scadenzaAperta(id, chiave)) { showToast('Già pagata o saltata: non c’è altro da fare.'); return; }
+    if (azione === 'pagata') { pagata(id, chiave); vibra(); } else { pagamentoAperto = id; render(); }
+  } else if (azione === 'versa') {
+    if (mese === meseDi(todayIso()) && daVersareOra()) { accantonaPiano(); vibra(); } else showToast('Niente da versare per quel promemoria.');
+  }
+}
 function avviaApp() {
   const notifiche = pluginNativo('LocalNotifications');
-  // Tocco su un promemoria: si apre la pagina giusta (Spese o Fondo).
-  notifiche?.addListener?.('localNotificationActionPerformed', evento => {
-    const destinazione = evento?.notification?.extra?.vista;
-    if (vistaValida(destinazione)) { areaAperta = null; if (foglio) { resetBozza(); chiudiFoglioStato(); } vai(destinazione); }
-  });
+  notifiche?.addListener?.('localNotificationActionPerformed', daNotifica);
   programmaPromemoria();
   // Ritorno all'app (anche il giorno dopo): data, quadro e promemoria si aggiornano.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); programmaPromemoria(); } });
@@ -4780,7 +4806,7 @@ function vistaIniziale() {
   try {
     const richiesta = new URLSearchParams(window.location?.search ?? '').get('vista');
     if (vistaValida(richiesta)) vista = vistaValida(richiesta);
-    else if (richiesta === 'registra') { foglio = 'movimento'; focusImporto = true; }
+    else if (['registra', 'prepara'].includes(richiesta)) { foglio = richiesta === 'registra' ? 'movimento' : 'impegno'; focusImporto = true; }
   } catch { /* indirizzo non leggibile: si resta sulla Home */ }
 }
 try {

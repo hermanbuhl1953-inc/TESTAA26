@@ -36,9 +36,30 @@
   ],
   "shortcuts": [
     {
+      "name": "Registra una spesa",
+      "short_name": "Registra",
+      "url": "./?vista=registra",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Spesa da preparare",
+      "short_name": "Da preparare",
+      "url": "./?vista=prepara",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Fondo",
       "short_name": "Fondo",
-      "description": "Quanto hai messo da parte e quanto versare questo mese",
       "url": "./?vista=home",
       "icons": [
         {
@@ -48,9 +69,9 @@
       ]
     },
     {
-      "name": "Registra una spesa",
-      "short_name": "Registra",
-      "url": "./?vista=registra",
+      "name": "Prossime spese",
+      "short_name": "Spese",
+      "url": "./?vista=scadenze",
       "icons": [
         {
           "src": "./icons/icon-192.png",

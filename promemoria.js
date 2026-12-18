@@ -9,6 +9,15 @@ export const MASSIMO_PROMEMORIA = 60;
 export const ORA_PROMEMORIA_SCADENZE = '09:00';
 export const ORA_PROMEMORIA_ACCANTONA = '18:00';
 
+// Bottoni sotto la notifica. Aprono l'app (foreground): i dati stanno lì, e il messaggio ha «Annulla».
+// Con più pagamenti nello stesso giorno niente bottoni: si sceglie nell'app.
+const bottone = (id, title) => ({ id, title, foreground: true });
+export const AZIONI_PROMEMORIA = [
+  { id: 'pagamento', actions: [bottone('pagata', 'Pagata')] },
+  { id: 'pagamento-dati', actions: [bottone('paga', 'Paga'), bottone('pagata', 'Pagata')] },
+  { id: 'versamento', actions: [bottone('versa', 'Versa')] },
+];
+
 const isoUtc = iso => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 function spostaGiorniIso(iso, giorni) { return new Date(isoUtc(iso) + giorni * 864e5).toISOString().slice(0, 10); }
 
@@ -16,7 +25,8 @@ function spostaGiorniIso(iso, giorni) { return new Date(isoUtc(iso) + giorni * 8
 // Per una spesa da preparare l'avviso dice anche quanto c'è nel suo fondo. Più il versamento del mese,
 // la sera dell'incasso dello stipendio, se non è ancora fatto. Il conto in banca non serve.
 // adesso: 'YYYY-MM-DDTHH:MM' locale; si programmano solo avvisi futuri.
-// Risultato: [{ id, titolo, testo, quando: 'YYYY-MM-DDTHH:MM', vista }], in ordine di tempo.
+// Risultato: [{ id, titolo, testo, quando: 'YYYY-MM-DDTHH:MM', vista, azioni?, extra? }], in ordine di tempo.
+// azioni: gruppo di bottoni (AZIONI_PROMEMORIA); extra: a cosa si riferiscono, da ricontrollare al tocco.
 function nelFondo(d, s) {
   const r = d.ricorrenze.find(x => x.id === s.serieId);
   return r?.fondo ? ` · nel fondo ${euro(Math.min(fondoDi(d, r.id), s.importoCents))}` : '';
@@ -34,9 +44,10 @@ export function promemoriaDaProgrammare(d, oggi, adesso) {
     elenco.push({
       id: Number(data.replaceAll('-', '')),
       titolo: uno ? `Domani: ${voci[0].titolo}` : `Domani ${voci.length} pagamenti`,
-      testo: uno ? `${euro(totale)}${nelFondo(d, voci[0])} · quando l’hai pagata, segna «Pagata» nell’app.` : `${euro(totale)} in tutto: ${voci.map(v => v.titolo).join(', ')}.`,
+      testo: uno ? `${euro(totale)}${nelFondo(d, voci[0])} · quando l’hai pagata tocca «Pagata».` : `${euro(totale)} in tutto: ${voci.map(v => v.titolo).join(', ')}.`,
       quando: `${spostaGiorniIso(data, -1)}T${ORA_PROMEMORIA_SCADENZE}`,
       vista: 'scadenze',
+      ...(uno ? { azioni: d.ricorrenze.find(r => r.id === voci[0].serieId)?.pagaCon ? 'pagamento-dati' : 'pagamento', extra: { id: voci[0].serieId, chiave: voci[0].chiave } } : {}),
     });
   }
   const p = pianoAccantonamenti(d, oggi);
@@ -44,9 +55,9 @@ export function promemoriaDaProgrammare(d, oggi, adesso) {
     elenco.push({
       id: Number(`9${oggi.slice(0, 7).replace('-', '')}`),
       titolo: 'Da versare nel fondo questo mese',
-      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi metterli da parte. Nell’app tocca «Versa» sul Fondo.`,
+      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi metterli da parte. Tocca «Versa».`,
       quando: `${p.stipendio.data}T${ORA_PROMEMORIA_ACCANTONA}`,
-      vista: 'home',
+      vista: 'home', azioni: 'versamento', extra: { mese: oggi.slice(0, 7) },
     });
   }
   return elenco.filter(v => v.quando > adesso).sort((a, b) => a.quando.localeCompare(b.quando)).slice(0, MASSIMO_PROMEMORIA);

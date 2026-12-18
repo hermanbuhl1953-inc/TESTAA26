@@ -4,4 +4,8 @@
     <string name="title_activity_main">Scadenzario</string>
     <string name="package_name">com.scadenzario.app</string>
     <string name="custom_url_scheme">com.scadenzario.app</string>
+    <string name="scorciatoia_registra">Registra spesa</string>
+    <string name="scorciatoia_prepara">Da preparare</string>
+    <string name="scorciatoia_home">Fondo</string>
+    <string name="scorciatoia_scadenze">Prossime spese</string>
 </resources>
