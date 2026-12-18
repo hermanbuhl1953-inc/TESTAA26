@@ -4,15 +4,28 @@ import { promemoriaDaProgrammare, MASSIMO_PROMEMORIA } from '../../promemoria.js
 import { datiVuoti, impostaConto, aggiungiRicorrenza, aggiungiImpegno, aggiungiMovimento } from '../../movimenti.js';
 
 const oggi = '2026-11-18', adesso = '2026-11-18T12:00';
-const conConto = () => impostaConto(datiVuoti(), { saldoCents: 200000, data: oggi, sogliaCents: 0 }, oggi);
+// Dallo Step 21 non c'è più il saldo del conto: i promemoria partono dai dati vuoti.
+const iniziali = () => datiVuoti();
 const ric = campi => ({ tipo: 'spesa', categoria: 'Bollette', ogniMesi: 1, fine: null, saltate: [], ...campi });
 
-test('promemoria: senza saldo nessun avviso', () => {
+test('promemoria: senza scadenze nessun avviso; il saldo del conto non serve', () => {
   assert.deepEqual(promemoriaDaProgrammare(datiVuoti(), oggi, adesso), []);
+  const senzaConto = aggiungiRicorrenza(datiVuoti(), ric({ id: 'luce', titolo: 'Luce', importoCents: 8000, inizio: '2026-11-25' }), oggi);
+  assert.equal(senzaConto.conto, null);
+  assert.equal(promemoriaDaProgrammare(senzaConto, oggi, adesso)[0].titolo, 'Domani: Luce');
+  // Anche i dati delle versioni con il conto continuano ad avere i promemoria.
+  const conConto = aggiungiRicorrenza(impostaConto(datiVuoti(), { saldoCents: 200000, data: oggi, sogliaCents: 0 }, oggi), ric({ id: 'luce', titolo: 'Luce', importoCents: 8000, inizio: '2026-11-25' }), oggi);
+  assert.equal(promemoriaDaProgrammare(conConto, oggi, adesso)[0].titolo, 'Domani: Luce');
+});
+
+test('promemoria: per una spesa da preparare dice quanto c’è nel suo fondo', () => {
+  const d = aggiungiImpegno(datiVuoti(), { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2026-12-10', ogniMesi: 12, giaAccantonatoCents: 12000, idAccantonato: 'g' }, oggi);
+  const avviso = promemoriaDaProgrammare(d, oggi, adesso).find(v => v.titolo === 'Domani: Bollo');
+  assert.match(avviso.testo, /^300,00\s€ · nel fondo 120,00\s€ · quando l’hai pagata, segna «Pagata» nell’app\.$/);
 });
 
 test('promemoria: la mattina prima, uno per giorno; spese dello stesso giorno insieme, entrate escluse', () => {
-  let d = conConto();
+  let d = iniziali();
   d = aggiungiRicorrenza(d, ric({ id: 'luce', titolo: 'Luce', importoCents: 8000, inizio: '2026-11-25' }), oggi);
   d = aggiungiRicorrenza(d, ric({ id: 'gas', titolo: 'Gas', importoCents: 6000, inizio: '2026-11-25', ogniMesi: 2 }), oggi);
   d = aggiungiRicorrenza(d, ric({ id: 'tel', titolo: 'Telefono', importoCents: 1500, inizio: '2026-11-19' }), oggi);
@@ -31,20 +44,21 @@ test('promemoria: la mattina prima, uno per giorno; spese dello stesso giorno in
   assert.equal(promemoriaDaProgrammare(pagata, oggi, adesso)[0].titolo, 'Domani: Gas');
 });
 
-test('promemoria: accantonamento la sera dello stipendio se il mese non è fatto', () => {
-  let d = conConto();
+test('promemoria: versamento la sera dello stipendio se il mese non è fatto', () => {
+  let d = iniziali();
   d = aggiungiRicorrenza(d, ric({ id: 'stip', tipo: 'entrata', titolo: 'Stipendio', categoria: 'Stipendio', importoCents: 150000, inizio: '2026-11-27' }), oggi);
   d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2027-01-27', ogniMesi: 12 }, oggi);
   const accantona = promemoriaDaProgrammare(d, oggi, adesso).find(v => v.vista === 'home');
   assert.equal(accantona.id, 9202611); assert.equal(accantona.quando, '2026-11-27T18:00');
-  assert.match(accantona.testo, /con l’incasso di «Stipendio» puoi accantonare/);
+  assert.match(accantona.testo, /con l’incasso di «Stipendio» puoi metterli da parte\. Nell’app tocca «Versa» sul Fondo\./);
+  assert.equal(accantona.titolo, 'Da versare nel fondo questo mese');
   // Dopo la sera dello stipendio non si riprogramma.
   assert.equal(promemoriaDaProgrammare(d, oggi, '2026-11-27T18:00').some(v => v.vista === 'home'), false);
 });
 
 test('promemoria: al massimo 60 in attesa (limite di iPhone: 64)', () => {
   // Spese su giorni diversi per 2 mesi interi (una al giorno).
-  let e = conConto();
+  let e = iniziali();
   for (let g = 0; g < 70; g++) { const data = new Date(Date.UTC(2026, 10, 19 + g)).toISOString().slice(0, 10); e = aggiungiRicorrenza(e, ric({ id: `g${g}`, titolo: `G${g}`, importoCents: 100, inizio: data, ogniMesi: 0 }), oggi); }
   // Alle 8 anche l'avviso di oggi alle 9 è ancora da programmare: 60 giorni, 60 avvisi, poi il limite.
   assert.equal(promemoriaDaProgrammare(e, oggi, '2026-11-18T08:00').length, MASSIMO_PROMEMORIA);

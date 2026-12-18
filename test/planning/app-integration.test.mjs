@@ -222,7 +222,7 @@ test('Fondo: solo i pagamenti della settimana (al massimo 3), elenco completo in
   assert.equal(home.match(/ Pagata/g).length, 3, '4 pagamenti entro 7 giorni, sul Fondo solo i primi 3');
   assert.doesNotMatch(home, /Giornale|Uscite programmate|\+ Nuova scadenza/, 'il calendario completo sta in Spese');
   h.click('vista', { vista: 'scadenze' });
-  assert.match(h.testo(), /Scadenze e abbonamenti Uscite ricorrenti 50,00 € .* Da confermare 0 tutto in ordine Scadenze fino al 18 feb 2027 .* Uscite programmate 150,00 €/);
+  assert.match(h.testo(), /Spese e promemoria Uscite ricorrenti 50,00 € .* Da confermare 0 tutto in ordine Scadenze fino al 18 feb 2027 .* Uscite programmate 150,00 €/);
 });
 
 test('focus: resta sul controllo usato dopo il ridisegno, va al titolo cambiando scheda, al contenuto dopo il toast', () => {
@@ -329,12 +329,12 @@ test('dati delle versioni con il conto: scadenza di un impegno già nel saldo se
   const vecchio = { ...d, conto: { ...d.conto, saldoCents: 70000, data: '2026-11-15', verificato: '2026-11-15', inclusi: [] } };
   const h = harness({ [KEY]: v5(vecchio) });
   h.click('vista', { vista: 'acqua' });
-  assert.match(h.testo(), /Già pagate secondo il saldo/);
+  assert.match(h.testo(), /Già pagate secondo il vecchio saldo/);
   assert.match(h.testo(), /10 nov Rata 120,00 €/);
   h.click('chiudi-nel-saldo');
   assert.equal(modello.fondoDi(h.api.dati, 'rata'), 0);
   assert.equal(modello.saldoAttuale(h.api.dati), 70000);
-  assert.doesNotMatch(h.testo(), /Già pagate secondo il saldo/);
+  assert.doesNotMatch(h.testo(), /Già pagate secondo il vecchio saldo/);
   h.click('annulla');
   assert.equal(modello.fondoDi(h.api.dati, 'rata'), 12000, 'annulla ripristina il fondo');
   assert.doesNotMatch(h.html(), /correggi-saldo|form-conto/, 'il saldo del conto non si corregge più');
@@ -1368,7 +1368,7 @@ test('Scadenze compatte: riepilogo in una riga, mesi con totale, «⋯» per Pag
   h.click('azioni-riga', { riga: 'luce|2026-11-25' });
   assert.doesNotMatch(h.testo(), /⋯ Pagata/);
   // Abbonamenti e ricorrenze: la riga apre il foglio della serie, con Termina (iniziata) o Elimina (mai iniziata).
-  assert.match(h.testo(), /Abbonamenti e ricorrenze \(2\) Luce Bollette · Ogni mese · prossima 25 nov −80,00 € ›/);
+  assert.match(h.testo(), /Bollette, abbonamenti e ricorrenze \(2\) Luce Bollette · Ogni mese · prossima 25 nov −80,00 € ›/);
   h.click('modifica-ricorrenza', { id: 'corso' });
   assert.match(h.html(), /data-action="elimina-ricorrenza" data-id="corso">Elimina<\/button>/);
   h.click('elimina-ricorrenza', { id: 'corso' });

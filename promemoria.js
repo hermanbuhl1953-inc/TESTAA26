@@ -1,6 +1,6 @@
 // Promemoria (notifiche locali dell'app per iPhone e Android): calcolo puro, nessun accesso al dispositivo.
 // L'interfaccia li programma con il plugin nativo; qui si decide solo cosa avvisare e quando.
-import { scadenzeAperte, pianoAccantonamenti, euro } from './movimenti.js';
+import { scadenzeAperte, pianoAccantonamenti, fondoDi, euro } from './movimenti.js';
 
 // Quanti giorni avanti si programmano: l'elenco si ricalcola a ogni apertura dell'app e a ogni modifica.
 export const GIORNI_PROMEMORIA = 60;
@@ -13,11 +13,15 @@ const isoUtc = iso => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) 
 function spostaGiorniIso(iso, giorni) { return new Date(isoUtc(iso) + giorni * 864e5).toISOString().slice(0, 10); }
 
 // Un avviso per giorno di pagamento, la mattina prima: «Domani: Luce 80,00 €» oppure «Domani 3 pagamenti».
-// Più l'accantonamento del mese, la sera dell'incasso dello stipendio, se non è ancora fatto.
+// Per una spesa da preparare l'avviso dice anche quanto c'è nel suo fondo. Più il versamento del mese,
+// la sera dell'incasso dello stipendio, se non è ancora fatto. Il conto in banca non serve.
 // adesso: 'YYYY-MM-DDTHH:MM' locale; si programmano solo avvisi futuri.
 // Risultato: [{ id, titolo, testo, quando: 'YYYY-MM-DDTHH:MM', vista }], in ordine di tempo.
+function nelFondo(d, s) {
+  const r = d.ricorrenze.find(x => x.id === s.serieId);
+  return r?.fondo ? ` · nel fondo ${euro(Math.min(fondoDi(d, r.id), s.importoCents))}` : '';
+}
 export function promemoriaDaProgrammare(d, oggi, adesso) {
-  if (!d.conto) return [];
   const elenco = [];
   const perGiorno = new Map();
   for (const s of scadenzeAperte(d, oggi, spostaGiorniIso(oggi, GIORNI_PROMEMORIA))) {
@@ -30,7 +34,7 @@ export function promemoriaDaProgrammare(d, oggi, adesso) {
     elenco.push({
       id: Number(data.replaceAll('-', '')),
       titolo: uno ? `Domani: ${voci[0].titolo}` : `Domani ${voci.length} pagamenti`,
-      testo: uno ? `${euro(totale)} · quando l’hai pagata, segna «Pagata» nell’app.` : `${euro(totale)} in tutto: ${voci.map(v => v.titolo).join(', ')}.`,
+      testo: uno ? `${euro(totale)}${nelFondo(d, voci[0])} · quando l’hai pagata, segna «Pagata» nell’app.` : `${euro(totale)} in tutto: ${voci.map(v => v.titolo).join(', ')}.`,
       quando: `${spostaGiorniIso(data, -1)}T${ORA_PROMEMORIA_SCADENZE}`,
       vista: 'scadenze',
     });
@@ -39,8 +43,8 @@ export function promemoriaDaProgrammare(d, oggi, adesso) {
   if (p.daVersareCents > 0 && !p.soloSpese && p.stipendio && !p.stipendio.arrivato) {
     elenco.push({
       id: Number(`9${oggi.slice(0, 7).replace('-', '')}`),
-      titolo: 'Da mettere da parte questo mese',
-      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi accantonare. Nell’app tocca «Versa» sul Fondo.`,
+      titolo: 'Da versare nel fondo questo mese',
+      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi metterli da parte. Nell’app tocca «Versa» sul Fondo.`,
       quando: `${p.stipendio.data}T${ORA_PROMEMORIA_ACCANTONA}`,
       vista: 'home',
     });

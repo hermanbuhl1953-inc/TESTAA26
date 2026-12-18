@@ -378,7 +378,7 @@ async function restoreBackup(file) {
   }
 }
 function cancellaTutto() {
-  conferma({ titolo: 'Cancellare tutti i dati?', testo: `Movimenti, scadenze, saldo e archivio spariscono ${doveStannoIDati()}. Esporta prima un backup se ti serve.`, scelte: [{ etichetta: 'Continua', valore: true }], distruttivo: true },
+  conferma({ titolo: 'Cancellare tutti i dati?', testo: `Movimenti, scadenze, fondo e archivio spariscono ${doveStannoIDati()}. Esporta prima un backup se ti serve.`, scelte: [{ etichetta: 'Continua', valore: true }], distruttivo: true },
     () => chiedi({ titolo: 'Conferma la cancellazione', testo: 'Non si può annullare.', campo: { etichetta: 'Scrivi CANCELLA', maxlength: 20 }, scelte: [{ etichetta: 'Cancella tutto', valore: true }], distruttivo: true },
       testo => { if (testo !== 'CANCELLA') { showToast('Cancellazione annullata: nessun dato è stato eliminato.'); return; } cancellaDavvero(); }));
 }
@@ -762,7 +762,7 @@ function heroScheda({ etichetta, cifra, negativo = false, nota = '', stat = [], 
     ${extra}
   </section>`;
 }
-// Home: un colpo d'occhio. Saldo in evidenza, quanto accantonare, cosa scade, come stanno le spese certe.
+// Fondo: un colpo d'occhio. Quanto è messo da parte, quanto versare, cosa scade, come stanno le spese da preparare.
 // Registrare e modificare restano nelle schede dedicate.
 // La Home guarda sempre 3 mesi avanti: il periodo scelto in Scadenze vale solo per quel calendario.
 // Riepilogo compatto in cima a Spese: tre cifre su una riga, non un riquadro a tutto schermo.
@@ -858,7 +858,7 @@ const STATI_IMPEGNO = { rimandato: 'Rimandato questo mese', coperto: 'Coperto', 
 // Dati di versioni precedenti: scadenze comprese nel saldo senza usare il fondo.
 function giaNelSaldo(p) {
   if (!p.nelSaldo.length) return '';
-  return `<section class="card" aria-labelledby="titolo-nel-saldo"><h2 id="titolo-nel-saldo">Già pagate secondo il saldo</h2>
+  return `<section class="card" aria-labelledby="titolo-nel-saldo"><h2 id="titolo-nel-saldo">Già pagate secondo il vecchio saldo</h2>
     <p class="avviso-riga" role="note">Queste scadenze cadono entro il saldo del ${escapeHtml(dataBreve(dati.conto.data))}, che le comprende già, ma il loro fondo non è stato usato: il ciclo successivo risulterebbe coperto senza esserlo.</p>
     <ul class="righe">${p.nelSaldo.map(s => `<li class="riga"><span class="riga-data">${escapeHtml(dataBreve(s.chiave))}</span><span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span></span><strong class="importo-spesa">${escapeHtml(euro(s.importoCents))}</strong></li>`).join('')}</ul>
     <div class="azioni"><button class="button primario" type="button" data-action="chiudi-nel-saldo">Segna pagate con il fondo</button></div></section>`;
@@ -1303,7 +1303,7 @@ function vistaScadenze() {
     const uscite = voci.filter(v => v.tipo === 'spesa').reduce((t, v) => t + v.importoCents, 0);
     return `<h3 class="mese-gruppo"><span>${escapeHtml(nomeMese(m))}</span>${uscite ? `<span class="importo-spesa">−${escapeHtml(euro(uscite))}</span>` : ''}</h3>${righeInArrivo(voci)}`;
   }).join('');
-  return `<h1 class="titolo-pagina">Scadenze e abbonamenti</h1>
+  return `<h1 class="titolo-pagina">Spese e promemoria</h1>
   ${riepilogo('Riepilogo delle scadenze', [
     ['Uscite ricorrenti', euro(costi.usciteCents), 'in media al mese'],
     ['Entrate ricorrenti', euro(costi.entrateCents), 'in media al mese'],
@@ -1316,14 +1316,14 @@ function vistaScadenze() {
     ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}` : ''}
     ${future.length ? perMese : statoVuoto('Nessuna scadenza in arrivo in questo periodo.', periodo < 12 ? '<button class="button piccolo" type="button" data-action="periodo" data-mesi="12">Guarda tutto l’anno</button>' : '')}
   </section>
-  <section class="card" aria-labelledby="titolo-attive"><h2 id="titolo-attive">Abbonamenti e ricorrenze (${attive.length})</h2>
-    ${attive.length ? `<ul class="righe">${attive.map(riga).join('')}</ul>` : statoVuoto('Nessuna scadenza attiva.')}
-    <div class="azioni"><button class="button primario" type="button" data-action="nuova-scadenza">+ Nuova scadenza o abbonamento</button><button class="button" type="button" data-action="nuova-entrata">+ Nuova entrata ricorrente</button></div>
+  <section class="card" aria-labelledby="titolo-attive"><h2 id="titolo-attive">Bollette, abbonamenti e ricorrenze (${attive.length})</h2>
+    ${attive.length ? `<ul class="righe">${attive.map(riga).join('')}</ul>` : statoVuoto('Nessun promemoria attivo. Bollette e abbonamenti qui non toccano il fondo: servono solo a ricordarti cosa pagare.')}
+    <div class="azioni"><button class="button primario" type="button" data-action="nuova-scadenza">+ Nuovo promemoria di spesa</button><button class="button" type="button" data-action="nuova-entrata">+ Nuova entrata ricorrente</button></div>
   </section>
   ${concluse.length ? `<details class="card"><summary>Concluse (${concluse.length})</summary><ul class="righe">${concluse.map(riga).join('')}</ul></details>` : ''}`;
 }
 
-// ---- Report ---------------------------------------------------------------
+// ---- Storico (movimenti del mese) ---------------------------------------------
 function barreCategorie(r) {
   if (!r.categorie.length) return statoVuoto('Nessuna spesa in questo mese.');
   const massimo = r.categorie[0].cents;
@@ -1591,7 +1591,7 @@ function sezionePromemoria() {
   if (!pluginNativo('LocalNotifications')) return '';
   return `<section class="card" aria-labelledby="titolo-promemoria"><h2 id="titolo-promemoria">Promemoria</h2>
     <button type="button" class="chip chip-larga" data-action="promemoria" aria-pressed="${dati.promemoria === true}">Avvisami il giorno prima di ogni pagamento (alle ${ORA_PROMEMORIA_SCADENZE})</button>
-    <p class="nota-piccola">Un avviso per giorno, con quanto pagare; e la sera dello stipendio, se il mese ha ancora qualcosa da mettere da parte. Le notifiche sono calcolate su questo telefono: nessun dato esce dall'app.</p></section>`;
+    <p class="nota-piccola">Un avviso per giorno, con quanto pagare e, per le spese da preparare, quanto c’è nel loro fondo; e la sera dello stipendio, se questo mese c’è ancora da versare. Le notifiche sono calcolate su questo telefono: nessun dato esce dall'app.</p></section>`;
 }
 // ---- Tasto Indietro (Android) e gesto di ritorno ---------------------------
 // Ogni pagina, sottomenu o foglio aperto è un passo nella cronologia: Indietro chiude prima il foglio
