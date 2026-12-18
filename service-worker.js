@@ -1,23 +1,23 @@
 // Generato da build-shell: cache sigillata, mai aggiornata asset per asset.
 const RELEASE = {
-  "shell": "4277b7ce6fcd064e7a9f",
-  "runtime": "./assets/shell/runtime-b74ddcf3f0f5ae5e9c9e.js",
+  "shell": "e574bef162f8e3fa0280",
+  "runtime": "./assets/shell/runtime-8c5a11168c46503e31b2.js",
   "files": [
     {
       "path": "./index.html",
-      "sha256": "90750ccafdee1568ee6dabdcde94dbc3078c2329b23c03013434657cccbb785c"
+      "sha256": "58d724f50d6283fec12fd80c259d6142bc54421663cb0d3df585883a54689d70"
     },
     {
       "path": "./app.js",
-      "sha256": "b74ddcf3f0f5ae5e9c9e5969d91e5c1bfc918d55338f5341d66d830505ec060e"
+      "sha256": "8c5a11168c46503e31b2136ed18577acc816f1fa92239f1af39998c3290e76d2"
     },
     {
-      "path": "./assets/shell/runtime-b74ddcf3f0f5ae5e9c9e.js",
-      "sha256": "b74ddcf3f0f5ae5e9c9e5969d91e5c1bfc918d55338f5341d66d830505ec060e"
+      "path": "./assets/shell/runtime-8c5a11168c46503e31b2.js",
+      "sha256": "8c5a11168c46503e31b2136ed18577acc816f1fa92239f1af39998c3290e76d2"
     },
     {
       "path": "./styles.css",
-      "sha256": "0057e0c9d1505b5694ab80ae5e6b1dedacfa3bccb17ee1c6860ae875cd6c47fb"
+      "sha256": "2f4b5bfe02ad1c9ad408e5b96de2739ba4fdda68e71e65e22cca94a4e61ff01e"
     },
     {
       "path": "./planning.js",
@@ -25,11 +25,11 @@ const RELEASE = {
     },
     {
       "path": "./movimenti.js",
-      "sha256": "e521845dfb14711ebde3c4adf9931fae51b4b790e7f4d13f044ce9e85ce288c5"
+      "sha256": "3fdfde37329d895e2dfcfc7bfa8e9d73aa19fa85cf74f8e1ce80609c76626ed9"
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "2cd5f179363d7411234455d0a4613097f96976d61cbe6611c54b263db14cacaa"
+      "sha256": "0465cbe809bdd03fff655409b718b0218eaf5691402392852dfb06fe0013b57f"
     },
     {
       "path": "./icons/icon.svg",
@@ -44,7 +44,7 @@ const RELEASE = {
       "sha256": "30998c80710334d4df0b51cc8f707ccbb638d9bf5a65ca87477414978fcf2b9a"
     }
   ],
-  "id": "95c156dba595136f61db"
+  "id": "087e30335440ab94158e"
 };
 const CACHE_NAME = `scadenzario-shell-v18-${RELEASE.id}`;
 const marker = new URL('./.shell-complete', self.registration.scope).href;

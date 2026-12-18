@@ -3,7 +3,7 @@
 <head>
   <!-- index.html è generato da index.template.html con `npm run build`: modifica solo il template. -->
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-t03c8/D1rl6cnllp2R5cG/yRjVUzj1NB1m2DBQXsBg4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jFoRFoxGUD4xshNu0YV3rMgW8fqSI58a85mYwykOdtI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f2f3f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d131a" media="(prefers-color-scheme: dark)">
@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <style data-scadenzario-shell="4277b7ce6fcd064e7a9f">/* Scadenzario: stile unico, pensato prima per il telefono (360–430 px, una mano, verticale).
+  <style data-scadenzario-shell="e574bef162f8e3fa0280">/* Scadenzario: stile unico, pensato prima per il telefono (360–430 px, una mano, verticale).
    Ordine: 1. variabili (chiaro/scuro) · 2. base · 3. struttura · 4. componenti · 5. schermate · 6. schermi larghi · 7. movimento.
    Regole della casa:
    - colori, spazi, raggi, dimensioni del testo e ombre del tema stanno nelle variabili
@@ -165,10 +165,6 @@ body:has(> .toast:not([hidden])) .app { padding-bottom: calc(var(--barra) + 6rem
 .marchio { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); font-size: var(--t-s); font-weight: 700; }
 .nome-app { font-size: var(--t-l); font-weight: 700; letter-spacing: -.01em; }
 .profilo { margin-left: auto; max-width: 40%; overflow: hidden; color: var(--testo-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
-.testata .impostazioni { margin-left: auto; display: grid; place-items: center; }
-.profilo + .impostazioni { margin-left: 0; }
-.testata .impostazioni .icona { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.testata .impostazioni[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
 .contenuto { display: grid; gap: var(--s-4); padding: 0 calc(var(--sa-destra) + var(--margine)) var(--s-4) calc(var(--sa-sinistra) + var(--margine)); }
 .titolo-pagina { margin-top: var(--s-1); font-size: var(--t-2xl); font-weight: 700; letter-spacing: -.025em; line-height: 1.15; }
 .banner-esempio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); max-width: 720px; margin: var(--s-2) var(--margine); padding: .55rem .9rem; border-radius: var(--r-m); background: var(--info-sfondo); color: var(--info); font-size: var(--t-s); }
@@ -418,53 +414,27 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
   .hero-compatta .hero-stat strong { font-size: .95rem; }
 }
 
-/* Home: saldo, dati chiave toccabili, azioni rapide, questo mese */
+/* Fondo: carta con quanto è messo da parte, quanto serve e quanto versare questo mese */
 .saldo-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
 .saldo-card h3 { margin: .9rem 0 .3rem; font-size: .95rem; }
 .etichetta { color: var(--testo-2); font-size: .95rem; font-weight: 600; }
 .saldo-grande { font-size: var(--t-cifra); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.saldo-hero { gap: var(--s-2); padding: 1.4rem var(--s-5) 1.1rem; border-radius: var(--r-xl); }
-.saldo-hero h1.hero-etichetta { font-size: .95rem; }
-.saldo-hero .saldo-grande { margin: 0; color: var(--su-hero); font-size: 2.6rem; font-weight: 700; letter-spacing: -.02em; }
-.saldo-hero .saldo-grande.negativo { color: var(--hero-negativo); }
-.saldo-hero .text-button { color: var(--su-hero); }
-.saldo-hero :focus-visible { outline-color: var(--su-hero); }
+.carta-fondo { gap: var(--s-2); padding: 1.4rem var(--s-5) 1.1rem; border-radius: var(--r-xl); }
+.carta-fondo .carta-cifra { margin: 0; font-size: 2.6rem; }
+.carta-fondo .nota-piccola { margin: 0; }
+.carta-fondo .barra-traccia { height: 10px; }
+.carta-mese { margin: .3rem 0 0; font-size: var(--t-m); line-height: 1.4; }
+.carta-mese strong { font-variant-numeric: tabular-nums; }
 .cifre { display: grid; gap: var(--s-3); }
 .cifre > div { display: grid; }
 .cifre span { color: var(--testo-2); font-size: var(--t-s); }
 .cifre strong { font-size: var(--t-xl); font-variant-numeric: tabular-nums; }
 .cifre small { color: var(--testo-2); font-size: var(--t-xs); }
 .cifre .evidenza { color: var(--risparmio); }
-.dati-chiave { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
-.chiave { display: grid; align-content: start; gap: .2rem; min-width: 0; min-height: 96px; padding: .8rem .85rem; border: 1px solid var(--hero-linea); border-radius: 16px; background: var(--hero-velo); color: var(--su-hero); font: inherit; text-align: left; cursor: pointer; }
-.chiave:hover { background: rgb(255 255 255 / .22); }
-.chiave-etichetta { color: var(--su-hero-2); font-size: var(--t-xs); font-weight: 600; line-height: 1.2; }
-.chiave-cifra { font-size: var(--t-xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; overflow-wrap: anywhere; }
-.chiave small { color: var(--su-hero-2); font-size: var(--t-xs); line-height: 1.25; overflow-wrap: anywhere; }
-.chiave-attenzione { border-color: transparent; background: var(--attenzione-sfondo); color: var(--attenzione); }
-.chiave-attenzione:hover { background: var(--attenzione-sfondo); filter: brightness(1.04); }
-.chiave-attenzione .chiave-etichetta, .chiave-attenzione small { color: var(--attenzione); }
-.chiave-attenzione:focus-visible { outline-color: var(--attenzione); }
-.azioni-rapide { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-1); margin-top: .6rem; }
-.rapida { display: grid; justify-items: center; gap: .3rem; min-height: var(--tocco); padding: .2rem 0; border: 0; background: none; color: var(--su-hero); font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
-.rapida-cerchio { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid rgb(255 255 255 / .3); border-radius: 50%; background: rgb(255 255 255 / .16); }
-.rapida:hover .rapida-cerchio { background: rgb(255 255 255 / .26); }
-.rapida .icona { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.dettagli-saldo { padding-top: .2rem; border-top: 1px solid rgb(255 255 255 / .2); }
-.dettagli-saldo > summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--su-hero-2); font-size: var(--t-s); font-weight: 600; cursor: pointer; }
-.dettagli-saldo[open] > summary { margin-bottom: .3rem; }
-.mese-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
-.mese-home .hero-etichetta { margin: 0; color: var(--testo-2); }
-.mese-home .hero-cifra { font-size: 2.2rem; }
-.mese-home .anello { background: conic-gradient(var(--primario) calc(var(--p) * 1%), var(--info-sfondo) 0); }
-.mese-home .anello span { background: var(--superficie); color: var(--testo); font-size: .82rem; }
-.mese-home .anello small { color: var(--testo-2); }
-.mese-home .azioni { margin-top: .2rem; }
-.accantona-home h3 { margin: var(--s-4) 0 .4rem; font-size: .95rem; }
-.accantona-home .barre .riga-dettaglio { margin: .2rem 0 0; }
+.dettagli-mese { margin-top: var(--s-2); border-top: 1px solid var(--linea); }
+.dettagli-mese > summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--testo-2); font-size: var(--t-s); font-weight: 600; cursor: pointer; }
+.dettagli-mese[open] > summary { margin-bottom: .3rem; }
 .totali { margin-bottom: var(--s-1); color: var(--testo-2); font-size: var(--t-s); }
-.form-conto { display: grid; gap: var(--s-3); }
-.form-conto .azioni { margin-top: 0; }
 .passi { display: grid; gap: .35rem; margin: var(--s-3) 0 var(--s-4); padding-left: 1.3rem; }
 
 /* Acqua alla gola: impegni con fondo e barra di copertura, quanto versare, scelta del mese */
@@ -568,21 +538,16 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
   .dialogo { left: 50%; right: auto; bottom: auto; top: 20vh; width: min(440px, 92vw); max-height: 70vh; padding: var(--s-6); border-radius: var(--r-l); transform: translateX(-50%); }
   .foglio::before { display: none; }
   .toast { bottom: var(--s-6); }
-  .vista-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  .vista-home > .saldo-hero, .vista-home > .promemoria-backup, .vista-home > .saldo-card, .vista-home > .benvenuto { grid-column: 1 / -1; }
-  .vista-home .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }
-  .azioni-rapide { max-width: 420px; }
-  .saldo-hero .saldo-grande { font-size: 3.3rem; }
+  .carta-fondo .carta-cifra { font-size: 3.3rem; }
   .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }
   .report-griglia .kpi { grid-column: 1 / -1; }
 }
 
 /* ---- 7. Movimento: risposta al tocco e fogli che salgono (spento con «Riduci movimento») ------------- */
 @media (prefers-reduced-motion: no-preference) {
-  .button, .chip, .chiave, .rapida-cerchio, .tipo, .segmento, .icon-button, .nuovo-cerchio { transition: transform .12s ease, background-color .15s ease; }
-  .button:active, .chip:active, .chiave:active, .tipo:active, .segmento:active, .icon-button:active { transform: scale(.96); }
-  .rapida:active .rapida-cerchio, .scheda-nuovo:active .nuovo-cerchio { transform: scale(.92); }
+  .button, .chip, .tipo, .segmento, .icon-button, .nuovo-cerchio { transition: transform .12s ease, background-color .15s ease; }
+  .button:active, .chip:active, .tipo:active, .segmento:active, .icon-button:active { transform: scale(.96); }
+  .scheda-nuovo:active .nuovo-cerchio { transform: scale(.92); }
   .foglio-sfondo, .sottomenu-sfondo, .dialogo-sfondo { animation: dissolvenza .2s ease; }
   .toast { animation: entra-dal-basso .22s var(--curva); }
   .scheletro { animation: pulsa 1.2s ease-in-out infinite alternate; }
@@ -593,13 +558,13 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
 @keyframes entra-dal-basso { from { opacity: 0; transform: translateY(12px); } }
 @keyframes pulsa { from { opacity: .55; } }
 </style>
-  <!-- SCADENZARIO_RUNTIME_START --><script type="module" data-scadenzario-runtime="4277b7ce6fcd064e7a9f">// Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, promemoria.js, app-source.js, index.template.html e styles.css.
-const SHELL_ID = "4277b7ce6fcd064e7a9f";
+  <!-- SCADENZARIO_RUNTIME_START --><script type="module" data-scadenzario-runtime="e574bef162f8e3fa0280">// Generato: modificare planning.js, qr.js, pagamenti.js, movimenti.js, archivio.js, esempio.js, promemoria.js, app-source.js, index.template.html e styles.css.
+const SHELL_ID = "e574bef162f8e3fa0280";
 if (typeof document !== 'undefined' && document.head) {
   document.querySelectorAll('link[rel="stylesheet"], style[data-scadenzario-shell]').forEach(node => node.remove());
   const style = document.createElement('style');
   style.dataset.scadenzarioShell = SHELL_ID;
-  style.textContent = "/* Scadenzario: stile unico, pensato prima per il telefono (360–430 px, una mano, verticale).\n   Ordine: 1. variabili (chiaro/scuro) · 2. base · 3. struttura · 4. componenti · 5. schermate · 6. schermi larghi · 7. movimento.\n   Regole della casa:\n   - colori, spazi, raggi, dimensioni del testo e ombre del tema stanno nelle variabili\n     (eccezione: le trasparenze bianche sopra il riquadro scuro, che non cambiano col tema);\n   - un selettore si definisce una sola volta per contesto (il controllo è in scripts/check.mjs);\n   - i controlli toccabili sono alti almeno 44 px;\n   - uno stato non si comunica mai solo col colore (c'è sempre un testo o un simbolo);\n   - testo mai sotto i 12 px. */\n\n/* ---- 1. Variabili ---------------------------------------------------------------------------------- */\n:root {\n  color-scheme: light;\n  /* Superfici */\n  --pagina: #f2f3f7;\n  --superficie: #ffffff;\n  --tenue: #eef1f5;\n  --linea: #dfe3e8;\n  --bordo-campo: #7b8794;\n  --velo: rgb(8 16 26 / .45);\n  /* Testo e marca */\n  --testo: #14202c;\n  --testo-2: #56636f;\n  --primario: #0a2540;\n  --su-primario: #ffffff;\n  --fuoco: #2f6fb3;\n  /* Stati: sempre insieme a testo o simbolo */\n  --ok: #17613f;          --ok-sfondo: #e3f3ea;\n  --info: #1f4f8a;        --info-sfondo: #e8eef6;\n  --attenzione: #7a4a00;  --attenzione-sfondo: #fdf0d9;\n  --errore: #a8261b;      --errore-sfondo: #fbe9e7;  --su-errore: #ffffff;\n  /* Importi e grafici */\n  --spesa: #a8331f;\n  --entrata: #17613f;\n  --risparmio: #1f5fae;\n  --serie-spese: #f47230;\n  --serie-saldo: #257de0;\n  --traccia: #e7eaee;\n  /* Riquadro in evidenza (hero) */\n  --hero-da: #0a2540;\n  --hero-a: #0f5560;\n  --su-hero: #ffffff;\n  --su-hero-2: #d4e6ee;\n  --hero-velo: rgb(255 255 255 / .14);\n  --hero-linea: rgb(255 255 255 / .28);\n  --hero-negativo: #ffd1cc;\n  /* Spazi (multipli di 4 px) */\n  --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.25rem; --s-6: 1.5rem;\n  --margine: var(--s-4);\n  /* Testo */\n  --t-xs: .78rem;   /* didascalie, badge, etichette della barra: minimo 12 px */\n  --t-s: .875rem;   /* dettagli, note */\n  --t-m: 1rem;      /* testo e campi (16 px: iPhone non ingrandisce) */\n  --t-l: 1.0625rem; /* titoli delle card */\n  --t-xl: 1.375rem; /* cifre secondarie */\n  --t-2xl: 1.875rem;/* titolo della pagina */\n  --t-cifra: 2.5rem;/* cifra principale */\n  /* Raggi */\n  --r-xs: 4px; --r-s: 10px; --r-m: 14px; --r-l: 20px; --r-xl: 24px; --r-pillola: 999px;\n  /* Ombre */\n  --ombra-1: 0 1px 2px rgb(16 32 48 / .05);\n  --ombra-2: 0 1px 3px rgb(16 32 48 / .18);\n  --ombra-3: 0 -10px 30px rgb(16 32 48 / .25);\n  --ombra-toast: 0 8px 24px rgb(8 16 26 / .25);\n  /* Tocco e barre */\n  --tocco: 44px;\n  --tocco-comodo: 48px;\n  --barra: 60px;\n  /* Zone sicure: notch, isola dinamica, barra dei gesti. Capacitor su Android può passarle come variabili. */\n  --sa-alto: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));\n  --sa-basso: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));\n  --sa-sinistra: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));\n  --sa-destra: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));\n  /* Movimento */\n  --curva: cubic-bezier(.2, .8, .2, 1);\n\n  /* Telefono: niente riquadro grigio al tocco, niente attesa del doppio tocco per lo zoom. */\n  -webkit-tap-highlight-color: transparent;\n  touch-action: manipulation;\n  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  font-size: 16px;\n  line-height: 1.45;\n  color: var(--testo);\n  background: var(--pagina);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    color-scheme: dark;\n    --pagina: #0d131a;\n    --superficie: #18222d;\n    --tenue: #24303c;\n    --linea: #2e3b48;\n    --bordo-campo: #8593a1;\n    --velo: rgb(0 0 0 / .55);\n    --testo: #eef2f6;\n    --testo-2: #a6b2bd;\n    --primario: #9cc7ff;\n    --su-primario: #0b1622;\n    --fuoco: #9cc7ff;\n    --ok: #7fd6a6;          --ok-sfondo: #183427;\n    --info: #a9c9f5;        --info-sfondo: #1e2f45;\n    --attenzione: #ffd08a;  --attenzione-sfondo: #3a2c14;\n    --errore: #ff9a8f;      --errore-sfondo: #3a1f1c;  --su-errore: #2a0f0c;\n    --spesa: #ff9a85;\n    --entrata: #7fd6a6;\n    --risparmio: #8fbcff;\n    --serie-spese: #e76624;\n    --serie-saldo: #338ced;\n    --traccia: #2a3642;\n    --hero-da: #173a5e;\n    --hero-a: #11545c;\n    --su-hero-2: #c3d8e2;\n    --ombra-1: 0 1px 2px rgb(0 0 0 / .4);\n    --ombra-2: 0 1px 3px rgb(0 0 0 / .5);\n  }\n}\n\n/* ---- 2. Base --------------------------------------------------------------------------------------- */\n* { box-sizing: border-box; }\nhtml { margin: 0; }\nbody { margin: 0; min-height: 100vh; background: var(--pagina); -webkit-font-smoothing: antialiased; }\np { margin: 0; }\nh1 { margin: 0; font-size: 1.35rem; letter-spacing: -.01em; }\nh2 { margin: 0 0 var(--s-3); font-size: var(--t-m); font-weight: 650; letter-spacing: -.01em; }\nh3 { margin: var(--s-3) 0 .4rem; font-size: var(--t-s); color: var(--testo-2); font-weight: 600; }\nbutton, input { font: inherit; color: inherit; }\n:focus-visible { outline: 3px solid var(--fuoco); outline-offset: 2px; }\n/* Focus spostato dal codice su titoli e contenuto (cambio scheda, riga sparita): non sono controlli, niente anello. */\nh1[tabindex=\"-1\"]:focus, main[tabindex=\"-1\"]:focus { outline: none; }\n[hidden] { display: none !important; }\n.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n.centrato { text-align: center; }\n.nota-piccola { color: var(--testo-2); font-size: var(--t-s); }\n.negativo { color: var(--spesa); }\n.importo-spesa, .importo-risparmio { color: var(--spesa); }\n.importo-entrata, .importo-prelievo { color: var(--entrata); }\n.errore { color: var(--errore); font-weight: 600; }\n.errore:empty { display: none; }\n@media (display-mode: standalone) { body { overscroll-behavior-y: none; } }\nhtml.con-foglio body { overflow: hidden; }\n\n/* ---- 3. Struttura: testata, contenuto, barra delle aree, sottomenu ---------------------------------- */\n/* Lo spazio in fondo lascia vedere l'ultima riga sopra la barra; con un messaggio aperto anche sopra il messaggio. */\n.app { max-width: 1120px; margin: 0 auto; padding-bottom: calc(var(--barra) + var(--s-4) + var(--sa-basso)); }\nbody:has(> .toast:not([hidden])) .app { padding-bottom: calc(var(--barra) + 6rem + var(--sa-basso)); }\n/* La testata scende sotto l'orologio, il notch e l'isola dinamica (app iPhone, Android a tutto schermo, PWA installata). */\n.testata { display: flex; align-items: center; gap: .6rem; padding: calc(var(--sa-alto) + var(--s-3)) calc(var(--sa-destra) + var(--margine)) var(--s-2) calc(var(--sa-sinistra) + var(--margine)); }\n.marchio { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); font-size: var(--t-s); font-weight: 700; }\n.nome-app { font-size: var(--t-l); font-weight: 700; letter-spacing: -.01em; }\n.profilo { margin-left: auto; max-width: 40%; overflow: hidden; color: var(--testo-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }\n.testata .impostazioni { margin-left: auto; display: grid; place-items: center; }\n.profilo + .impostazioni { margin-left: 0; }\n.testata .impostazioni .icona { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n.testata .impostazioni[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); }\n.contenuto { display: grid; gap: var(--s-4); padding: 0 calc(var(--sa-destra) + var(--margine)) var(--s-4) calc(var(--sa-sinistra) + var(--margine)); }\n.titolo-pagina { margin-top: var(--s-1); font-size: var(--t-2xl); font-weight: 700; letter-spacing: -.025em; line-height: 1.15; }\n.banner-esempio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); max-width: 720px; margin: var(--s-2) var(--margine); padding: .55rem .9rem; border-radius: var(--r-m); background: var(--info-sfondo); color: var(--info); font-size: var(--t-s); }\n/* Barra delle aree: in basso sul telefono (traslucida, sopra la barra dei gesti), pillola in alto da 900 px. */\n.schede { position: fixed; z-index: 7; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 var(--sa-destra) var(--sa-basso) var(--sa-sinistra); border-top: 1px solid var(--linea); background: color-mix(in srgb, var(--superficie) 84%, transparent); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); }\n.scheda { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: var(--barra); padding: 0 2px; border: 0; background: none; color: var(--testo-2); font-size: var(--t-xs); font-weight: 500; line-height: 1.15; cursor: pointer; }\n.scheda .icona { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n.scheda[aria-current=\"page\"] { color: var(--primario); font-weight: 700; }\n.scheda[aria-current=\"page\"] .icona { width: 52px; height: 28px; padding: 2px 14px; border-radius: var(--r-pillola); background: var(--info-sfondo); }\n.scheda[aria-expanded=\"true\"] { color: var(--primario); }\n.scheda-nuovo { align-content: center; }\n.nuovo-cerchio { display: grid; place-items: center; width: 52px; height: 52px; margin-top: -14px; border-radius: 50%; background: var(--primario); color: var(--su-primario); box-shadow: 0 4px 14px rgb(10 37 64 / .3); }\n.scheda-nuovo .icona { width: 26px; height: 26px; stroke-width: 2.4; }\n.scheda-nuovo:active .nuovo-cerchio { filter: brightness(1.15); }\n/* Sottomenu delle aree: foglio dal basso sopra la barra (telefono), riquadro sotto la pillola (desktop). */\n.sottomenu-sfondo { position: fixed; inset: 0; z-index: 6; padding: 0; border: 0; background: rgb(8 16 26 / .38); cursor: default; }\n.sottomenu { position: fixed; z-index: 8; left: 0; right: 0; bottom: calc(var(--barra) + var(--sa-basso)); padding: .6rem var(--s-3) var(--s-3); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--superficie); box-shadow: 0 -8px 24px rgb(16 32 48 / .18); }\n.sottomenu-titolo { margin: .1rem .4rem .4rem; color: var(--testo-2); font-size: var(--t-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }\n.sottomenu ul { display: grid; margin: 0; padding: 0; list-style: none; }\n.sottomenu-voce { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; min-height: 52px; padding: 0 .6rem; border: 0; border-radius: 12px; background: none; color: var(--testo); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }\n.sottomenu-voce:hover { background: var(--tenue); }\n.sottomenu li + li .sottomenu-voce { border-top: 1px solid var(--linea); border-radius: 0; }\n/* Scrivendo in un campo della pagina la barra sparisce: lo spazio serve alla tastiera. */\n@media (max-width: 899px) {\n  .app:has(main input:focus, main textarea:focus, main select:focus) .barra-aree { display: none; }\n}\n\n/* ---- 4. Componenti ---------------------------------------------------------------------------------- */\n/* Card e sezioni che si aprono */\n.card { min-width: 0; padding: 1.15rem 1.2rem; border: 1px solid transparent; border-radius: var(--r-l); background: var(--superficie); box-shadow: var(--ombra-1); }\n.card > h2 { font-size: var(--t-l); }\n.card-testa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }\n.card-testa h2 { margin: 0; }\ndetails.card > summary { display: flex; align-items: center; min-height: var(--tocco); font-weight: 600; cursor: pointer; }\n.piega > summary { justify-content: space-between; gap: var(--s-2); list-style: none; }\n.piega > summary::-webkit-details-marker { display: none; }\n.piega > summary h2 { margin: 0; font-size: var(--t-m); }\n.piega > summary::after { content: '›'; color: var(--testo-2); font-size: 1.3rem; transform: rotate(90deg); }\n.piega[open] > summary { margin-bottom: var(--s-2); }\n.piega[open] > summary::after { transform: rotate(-90deg); }\n\n/* Pulsanti: pieni e colorati, mai solo bordo; il principale è scuro, il distruttivo rosso. */\n.button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--tocco-comodo); padding: 0 1.1rem; border: 1px solid transparent; border-radius: var(--r-pillola); background: var(--info-sfondo); color: var(--info); font-weight: 600; text-decoration: none; cursor: pointer; }\n.button.primario { border-color: var(--primario); background: var(--primario); color: var(--su-primario); }\n.button.distruttivo { background: var(--errore-sfondo); color: var(--errore); }\n.button.distruttivo-pieno { border-color: var(--errore); background: var(--errore); color: var(--su-errore); }\n.button.piccolo { min-height: var(--tocco); padding: 0 .8rem; font-size: var(--t-s); }\n.button .icona { flex: none; width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n/* Link d'azione: sottolineati (riconoscibili anche senza colore); l'area di tocco si allarga oltre il testo. */\n.text-button { position: relative; min-height: var(--tocco); padding: 0 var(--s-2); border: 0; background: none; color: var(--fuoco); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }\n.text-button::after { content: ''; position: absolute; inset: -6px -4px; }\n.icon-button { min-width: var(--tocco); min-height: var(--tocco); border: 0; border-radius: 50%; background: var(--superficie); color: var(--testo); font-size: 1.3rem; line-height: 1; cursor: pointer; }\n.icon-button[disabled] { opacity: .35; cursor: default; }\n.azioni { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: var(--s-3); }\n.azioni .button { flex: 1 1 auto; }\n.azioni.secondarie { margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--linea); }\n\n/* Campi */\n.campo { display: grid; gap: .3rem; min-width: 0; color: var(--testo-2); font-size: var(--t-s); }\n.campo input { width: 100%; min-height: var(--tocco-comodo); padding: 0 var(--s-3); border: 1px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); font-size: var(--t-m); }\n.campo textarea { width: 100%; padding: .6rem .7rem; border: 1px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--t-m); resize: vertical; }\n.riga-campi { display: grid; gap: var(--s-3); }\n.riga-form { display: grid; gap: .6rem; }\n.campo-importo { display: grid; gap: .3rem; color: var(--testo-2); font-size: var(--t-s); text-align: center; }\n.campo-importo input { width: 100%; min-height: 88px; padding: 0 var(--s-4); border: 2px solid transparent; border-radius: var(--r-l); background: var(--tenue); color: var(--testo); font-size: 2.7rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; text-align: center; }\n.campo-importo input:focus { border-color: var(--fuoco); background: var(--superficie); outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--fuoco) 22%, transparent); }\n\n/* Scelte: chip, segmenti, tipo del movimento */\n.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; border: 0; list-style: none; }\n.chips legend { margin-bottom: .4rem; padding: 0; color: var(--testo-2); font-size: var(--t-s); }\n.chip { min-height: var(--tocco); padding: 0 .95rem; border: 1px solid var(--linea); border-radius: var(--r-pillola); background: var(--superficie); font-weight: 500; cursor: pointer; }\n.chip[aria-pressed=\"true\"] { border-color: var(--primario); background: var(--primario); color: var(--su-primario); box-shadow: var(--ombra-1); }\n.chip[aria-pressed=\"true\"]::before { content: '✓ '; }\n.chip-nuova { border-style: dashed; color: var(--testo-2); }\n.chip-larga { justify-self: start; border-radius: var(--r-m); text-align: left; }\n.chip-statica { display: inline-flex; align-items: center; gap: .1rem; padding-right: 0; cursor: default; }\n.chip-x { min-width: var(--tocco); min-height: var(--tocco); border: 0; background: none; color: var(--testo-2); font-size: 1.2rem; cursor: pointer; }\n.chip-data { display: inline-flex; align-items: center; padding: 0 .55rem; }\n.chip-data input { min-height: 42px; border: 0; background: none; color: inherit; font-size: var(--t-m); font-weight: 600; }\n.chip-data.scelta { border-color: var(--primario); background: var(--primario); color: var(--su-primario); }\n/* Categorie su una riga che scorre di lato: le più usate sono le prime.\n   Un fieldset non si stringe sotto il contenuto (min-inline-size: min-content): senza questo allarga il foglio. */\n.chips-riga { flex-wrap: nowrap; min-width: 0; min-inline-size: 0; margin: 0 -1.1rem; padding: 0 1.1rem 2px; overflow-x: auto; scroll-padding-inline: 1.1rem; scrollbar-width: none; }\n.chips-riga::-webkit-scrollbar { display: none; }\n.chips-riga .chip { flex: none; }\n.segmenti { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: var(--s-2) 0; padding: 3px; border-radius: 12px; background: var(--tenue); }\n.segmento { min-height: var(--tocco); border: 0; border-radius: 9px; background: none; color: var(--testo-2); font-size: var(--t-s); font-weight: 600; cursor: pointer; }\n.segmento[aria-pressed=\"true\"] { background: var(--superficie); color: var(--testo); box-shadow: var(--ombra-2); }\n.registra { display: grid; gap: var(--s-4); }\n.registra .azioni { margin-top: 0; }\n.tipo-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; border-radius: var(--r-pillola); background: var(--tenue); }\n.tipo { min-height: var(--tocco-comodo); border: 0; border-radius: var(--r-pillola); background: none; color: var(--testo-2); font-weight: 600; cursor: pointer; }\n.tipo[aria-pressed=\"true\"] { background: var(--superficie); box-shadow: var(--ombra-2); }\n.tipo-spesa[aria-pressed=\"true\"] { color: var(--spesa); }\n.tipo-risparmio[aria-pressed=\"true\"] { color: var(--risparmio); }\n.tipo-entrata[aria-pressed=\"true\"] { color: var(--entrata); }\n.tipo-fisso { color: var(--testo-2); font-weight: 700; }\n\n/* Stato: badge, esiti, avvisi in riga (testo + simbolo, il colore rinforza soltanto) */\n.badge { display: inline-block; padding: .1rem var(--s-2); border-radius: var(--r-pillola); font-size: var(--t-xs); font-weight: 600; white-space: normal; }\n.badge-ok { background: var(--ok-sfondo); color: var(--ok); }\n.badge-ritardo { background: var(--attenzione-sfondo); color: var(--attenzione); }\n.badge-linea { background: var(--info-sfondo); color: var(--info); }\n.esito { margin: var(--s-3) 0 0; padding: .6rem var(--s-3); border: 1px solid var(--linea); border-radius: var(--r-s); }\n.esito-ok::before { content: \"✓ \"; font-weight: 700; }\n.esito-ko { border: 2px solid var(--serie-spese); }\n.esito-ko::before { content: \"! \"; font-weight: 700; }\n.avviso-riga { padding: .6rem .8rem; border-radius: var(--r-m); background: var(--attenzione-sfondo); color: var(--attenzione); font-size: var(--t-s); line-height: 1.35; }\n/* Link dentro una frase: alto 44 px ma senza allargare la riga (margini negativi). */\n.avviso-riga .text-button, .banner-esempio .text-button { display: inline-flex; align-items: center; min-height: var(--tocco); margin-block: -12px; padding: 0 .15rem; color: inherit; vertical-align: middle; }\n/* Stato vuoto: frase al centro e, se c'è, il passo successivo. */\n.vuoto { display: grid; justify-items: center; gap: var(--s-3); padding: var(--s-5) var(--s-4); border-radius: var(--r-m); background: var(--tenue); color: var(--testo-2); text-align: center; }\n\n/* Barre di avanzamento e anello */\n.barre { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }\n.barra-testa { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--t-s); }\n.barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }\n.barra-traccia { height: 8px; margin-top: var(--s-1); border-radius: var(--r-pillola); background: var(--traccia); }\n.barra { height: 100%; border-radius: var(--r-pillola); background: var(--serie-spese); }\n.barra-fondo { background: var(--serie-saldo); }\n.anello { --p: 0; flex: none; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: conic-gradient(var(--su-hero) calc(var(--p) * 1%), rgb(255 255 255 / .22) 0); }\n.anello span { display: grid; place-items: center; gap: 0; width: 68px; height: 68px; border-radius: 50%; background: var(--hero-a); font-size: .95rem; font-weight: 700; line-height: 1.05; text-align: center; }\n.anello small { color: var(--su-hero-2); font-size: .75rem; font-weight: 600; }\n\n/* Righe: movimenti, scadenze, ricorrenze (data · titolo e dettaglio · importo · azioni) */\n.righe { margin: 0; padding: 0; list-style: none; }\n.riga { display: flex; align-items: center; gap: var(--s-2); min-height: 56px; padding: .3rem 0; border-top: 1px solid var(--linea); }\n.riga:first-child { border-top: 0; }\n.riga-apri { flex: 1; display: flex; align-items: center; gap: var(--s-3); min-width: 0; min-height: 56px; padding: var(--s-2) 0; border: 0; background: none; text-align: left; cursor: pointer; }\n.riga-apri:active { background: var(--tenue); }\n.riga-testo { flex: 1; display: grid; min-width: 0; }\n.riga-titolo { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }\n.riga-dettaglio { overflow: hidden; color: var(--testo-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }\n.riga strong { font-variant-numeric: tabular-nums; white-space: nowrap; }\n.riga-freccia { color: var(--testo-2); font-size: 1.2rem; line-height: 1; }\n.riga-data { min-width: 3.6rem; color: var(--testo-2); font-size: var(--t-s); font-weight: 600; }\n.riga-azioni { display: flex; gap: .4rem; }\n.riga-scadenza, .riga-ricorrenza { flex-wrap: wrap; padding: var(--s-2) 0; }\n.riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: 100%; justify-content: flex-end; }\n.riga.scaduta .riga-data, .riga.scaduta .riga-dettaglio { color: var(--attenzione); font-weight: 700; }\n.titolo-scadute { color: var(--attenzione); }\n.data-pillola { display: inline-grid; place-items: center; min-width: 3.8rem; padding: .3rem .4rem; border-radius: var(--r-s); background: var(--info-sfondo); color: var(--info); font-size: var(--t-xs); text-align: center; }\n.riga-prossima { flex-wrap: wrap; gap: .6rem; padding: .35rem 0; }\n.riga-prossima .button.piccolo { flex: none; }\n.riga-prossima .altro { flex: none; border-color: transparent; color: var(--testo-2); font-size: 1.2rem; }\n.righe-prossime .riga-testo { flex: 1; min-width: 0; }\n.riga-extra { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; padding-bottom: .3rem; }\n/* Mese delle scadenze in arrivo: resta in alto (sotto il notch) mentre scorri il suo elenco. */\n.mese-gruppo { position: sticky; top: var(--sa-alto); z-index: 1; display: flex; justify-content: space-between; gap: var(--s-2); margin: .6rem -.4rem 0; padding: .45rem .4rem; border-bottom: 1px solid var(--linea); background: var(--superficie); color: var(--testo); font-size: var(--t-s); }\n.mese-gruppo .importo-spesa { font-variant-numeric: tabular-nums; }\n.mese-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }\n.mese-nav h1 { text-align: center; }\n.mese-nav h2 { flex: 1; min-width: 0; margin: 0; text-align: center; }\n.mese-nav .titolo-pagina { flex: 1; min-width: 0; text-align: center; }\n.mese-nav .icon-button { background: var(--tenue); }\n.mese-nav .icon-button:disabled { opacity: .4; }\n\n/* Tabelle: sul telefono ogni riga diventa una scheda (niente scorrimento laterale). */\n.tabella-storico { width: 100%; border-collapse: collapse; font-size: var(--t-s); }\n.tabella-storico th, .tabella-storico td { padding: .4rem .3rem; border-bottom: 1px solid var(--linea); text-align: left; }\n.tabella-storico .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }\n@media (max-width: 519px) {\n  .tabella-storico thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }\n  .tabella-storico tr { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem var(--s-3); padding: .6rem 0; border-bottom: 1px solid var(--linea); }\n  .tabella-storico th, .tabella-storico td { padding: 0; border: 0; }\n  .tabella-storico tbody th { grid-column: 1 / -1; }\n  .tabella-storico td:not(.num) { grid-column: 1 / -1; color: var(--testo-2); }\n  .tabella-storico .num { text-align: left; }\n  .tabella-storico .num::before { content: attr(data-etichetta) \" \"; color: var(--testo-2); font-variant-numeric: normal; }\n}\n.tabella-valori { margin-top: var(--s-2); font-size: var(--t-s); }\n.tabella-valori summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--primario); font-weight: 600; cursor: pointer; }\n.tabella-valori table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }\n.tabella-valori th, .tabella-valori td { padding: .35rem var(--s-1); border-top: 1px solid var(--linea); text-align: right; }\n.tabella-valori th[scope=\"row\"], .tabella-valori thead th:first-child { font-weight: 500; text-align: left; }\n\n/* Fogli dal basso: «+», nuova spesa futura, serie in modifica */\n.foglio-sfondo { position: fixed; inset: 0; z-index: 20; background: var(--velo); }\n.foglio { position: fixed; z-index: 21; left: 0; right: 0; bottom: var(--tastiera, 0px); display: flex; flex-direction: column;\n  max-height: calc(100dvh - var(--tastiera, 0px) - max(12px, var(--sa-alto))); border-radius: 22px 22px 0 0; background: var(--superficie); color: var(--testo); box-shadow: var(--ombra-3); }\n.foglio::before { content: ''; flex: none; align-self: center; width: 38px; height: 5px; margin-top: 7px; border-radius: 3px; background: var(--linea); }\n.foglio-form { flex: 1; display: flex; flex-direction: column; gap: 0; min-height: 0; }\n.foglio-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: .55rem .7rem .2rem 1.1rem; }\n.foglio-testa h2 { margin: 0; font-size: 1.1rem; }\n.foglio-chiudi { border-color: transparent; color: var(--testo-2); }\n/* Colonna flessibile e figli che non si comprimono: con il foglio lungo scorre il corpo, non si schiaccia la riga delle categorie. */\n.foglio-corpo { display: flex; flex-direction: column; gap: .85rem; min-height: 0; padding: .3rem 1.1rem .8rem; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }\n.foglio-corpo > * { flex: none; }\n.foglio-piede { display: flex; gap: .6rem; padding: .6rem 1.1rem calc(.6rem + var(--sa-basso)); border-top: 1px solid var(--linea); }\n.foglio-piede .button.primario { flex: 1; }\n.foglio .campo-importo input { min-height: 72px; }\n.piu-opzioni { align-self: flex-start; padding-left: 0; text-decoration: none; }\n/* Domande dell'app (al posto delle finestre del browser): sopra tutto, anche sopra un foglio aperto. */\n.dialogo-sfondo { position: fixed; inset: 0; z-index: 30; background: var(--velo); }\n.dialogo { position: fixed; z-index: 31; left: 0; right: 0; bottom: var(--tastiera, 0px); display: grid; gap: var(--s-3);\n  max-height: calc(100dvh - var(--tastiera, 0px) - max(12px, var(--sa-alto))); margin: 0; padding: var(--s-5) calc(var(--margine) + var(--sa-destra)) calc(var(--s-4) + var(--sa-basso)) calc(var(--margine) + var(--sa-sinistra));\n  overflow-y: auto; border-radius: 22px 22px 0 0; background: var(--superficie); color: var(--testo); box-shadow: var(--ombra-3); }\n.dialogo h2 { margin: 0; font-size: var(--t-xl); line-height: 1.25; }\n.dialogo p { color: var(--testo-2); }\n.dialogo-azioni { display: grid; gap: var(--s-2); margin-top: var(--s-2); }\n\n/* Messaggi: in basso sopra la barra (con «Annulla»), avviso fisso in alto sotto il notch */\n.toast { position: fixed; z-index: 7; left: var(--margine); right: var(--margine); bottom: calc(var(--barra) + var(--s-2) + var(--sa-basso)); display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); max-width: 560px; margin: 0 auto; padding: .55rem .55rem .55rem var(--s-4); border-radius: var(--r-m); background: var(--testo); color: var(--pagina); font-size: var(--t-s); font-weight: 500; line-height: 1.35; box-shadow: var(--ombra-toast); }\n.toast.errore { background: var(--errore); color: var(--su-errore); }\n.toast-azione { min-height: var(--tocco); padding: 0 .9rem; border: 1px solid currentColor; border-radius: var(--r-s); background: none; color: inherit; font-weight: 700; cursor: pointer; }\n.avviso { position: fixed; z-index: 6; top: calc(var(--sa-alto) + var(--s-2)); left: var(--s-2); right: var(--s-2); max-width: 640px; margin: 0 auto; padding: var(--s-3) var(--s-4); border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--superficie); box-shadow: var(--ombra-toast); }\n.avviso-errore { border-color: var(--errore); background: var(--errore-sfondo); }\n\n/* Avvio: lo scheletro della Home al posto della pagina vuota */\n.avvio { display: grid; gap: var(--s-4); padding: calc(var(--sa-alto) + 4rem) var(--margine) 0; }\n.scheletro { height: 96px; border-radius: var(--r-l); background: var(--superficie); box-shadow: var(--ombra-1); }\n.scheletro-hero { height: 220px; border-radius: var(--r-xl); background: linear-gradient(140deg, var(--hero-da), var(--hero-a)); opacity: .85; }\n\n/* ---- 5. Schermate ---------------------------------------------------------------------------------- */\n/* Riquadro in evidenza (hero): Home, Acqua alla gola, Scadenze */\n.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; background: linear-gradient(140deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); }\n.hero h3 { color: var(--su-hero-2); }\n.hero .nota-piccola, .hero .riga-dettaglio, .hero .barra-valore { color: var(--su-hero-2); }\n.hero .barra-traccia { background: rgb(255 255 255 / .2); }\n.hero .barra-fondo { background: var(--su-hero); }\n.hero .button { border-color: transparent; background: var(--hero-velo); color: var(--su-hero); }\n.hero .button.primario { border-color: var(--su-hero); background: var(--su-hero); color: var(--hero-da); }\n.hero .avviso-riga { background: var(--hero-velo); color: var(--su-hero); }\n.hero .badge-ok, .hero .badge-linea, .hero .badge-ritardo { background: rgb(255 255 255 / .16); color: var(--su-hero); }\n.hero .hero-cifra.negativo { color: var(--hero-negativo); }\n.hero :focus-visible { outline-color: var(--su-hero); }\n.hero-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }\n.hero-etichetta { margin: 0; color: var(--su-hero-2); font-size: .95rem; font-weight: 600; }\n.hero-cifra { font-size: var(--t-cifra); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.05; }\n.hero-stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin-top: .4rem; }\n.hero-stat > div { display: grid; align-content: start; gap: .15rem; min-width: 0; padding: .65rem .7rem; border-radius: var(--r-m); background: rgb(255 255 255 / .1); }\n.hero-stat span { color: var(--su-hero-2); font-size: var(--t-xs); line-height: 1.2; }\n.hero-stat strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }\n.hero-stat small { color: var(--su-hero-2); font-size: var(--t-xs); line-height: 1.25; overflow-wrap: anywhere; }\n.hero-scheda { padding: 1.3rem var(--s-5) 1.1rem; border-radius: var(--r-xl); }\n.hero-scheda .hero-stat { margin-top: .1rem; }\n/* Riepilogo compatto: tre cifre in una riga, così sul telefono il primo schermo arriva al contenuto. */\n.hero-compatta { padding: .55rem; border-radius: 18px; }\n.hero-compatta .hero-stat { gap: .4rem; margin-top: 0; }\n.hero-compatta .hero-stat > div { padding: var(--s-2) .55rem; }\n@media (max-width: 420px) {\n  .titolo-pagina { font-size: 1.6rem; }\n  .hero-stat { grid-template-columns: 1fr 1fr; }\n  .hero-stat > div:first-child { grid-column: 1 / -1; }\n  .hero-compatta .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n  .hero-compatta .hero-stat > div:first-child { grid-column: auto; }\n  .hero-compatta .hero-stat strong { font-size: .95rem; }\n}\n\n/* Home: saldo, dati chiave toccabili, azioni rapide, questo mese */\n.saldo-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }\n.saldo-card h3 { margin: .9rem 0 .3rem; font-size: .95rem; }\n.etichetta { color: var(--testo-2); font-size: .95rem; font-weight: 600; }\n.saldo-grande { font-size: var(--t-cifra); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }\n.saldo-hero { gap: var(--s-2); padding: 1.4rem var(--s-5) 1.1rem; border-radius: var(--r-xl); }\n.saldo-hero h1.hero-etichetta { font-size: .95rem; }\n.saldo-hero .saldo-grande { margin: 0; color: var(--su-hero); font-size: 2.6rem; font-weight: 700; letter-spacing: -.02em; }\n.saldo-hero .saldo-grande.negativo { color: var(--hero-negativo); }\n.saldo-hero .text-button { color: var(--su-hero); }\n.saldo-hero :focus-visible { outline-color: var(--su-hero); }\n.cifre { display: grid; gap: var(--s-3); }\n.cifre > div { display: grid; }\n.cifre span { color: var(--testo-2); font-size: var(--t-s); }\n.cifre strong { font-size: var(--t-xl); font-variant-numeric: tabular-nums; }\n.cifre small { color: var(--testo-2); font-size: var(--t-xs); }\n.cifre .evidenza { color: var(--risparmio); }\n.dati-chiave { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }\n.chiave { display: grid; align-content: start; gap: .2rem; min-width: 0; min-height: 96px; padding: .8rem .85rem; border: 1px solid var(--hero-linea); border-radius: 16px; background: var(--hero-velo); color: var(--su-hero); font: inherit; text-align: left; cursor: pointer; }\n.chiave:hover { background: rgb(255 255 255 / .22); }\n.chiave-etichetta { color: var(--su-hero-2); font-size: var(--t-xs); font-weight: 600; line-height: 1.2; }\n.chiave-cifra { font-size: var(--t-xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; overflow-wrap: anywhere; }\n.chiave small { color: var(--su-hero-2); font-size: var(--t-xs); line-height: 1.25; overflow-wrap: anywhere; }\n.chiave-attenzione { border-color: transparent; background: var(--attenzione-sfondo); color: var(--attenzione); }\n.chiave-attenzione:hover { background: var(--attenzione-sfondo); filter: brightness(1.04); }\n.chiave-attenzione .chiave-etichetta, .chiave-attenzione small { color: var(--attenzione); }\n.chiave-attenzione:focus-visible { outline-color: var(--attenzione); }\n.azioni-rapide { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-1); margin-top: .6rem; }\n.rapida { display: grid; justify-items: center; gap: .3rem; min-height: var(--tocco); padding: .2rem 0; border: 0; background: none; color: var(--su-hero); font-size: var(--t-xs); font-weight: 600; cursor: pointer; }\n.rapida-cerchio { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid rgb(255 255 255 / .3); border-radius: 50%; background: rgb(255 255 255 / .16); }\n.rapida:hover .rapida-cerchio { background: rgb(255 255 255 / .26); }\n.rapida .icona { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }\n.dettagli-saldo { padding-top: .2rem; border-top: 1px solid rgb(255 255 255 / .2); }\n.dettagli-saldo > summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--su-hero-2); font-size: var(--t-s); font-weight: 600; cursor: pointer; }\n.dettagli-saldo[open] > summary { margin-bottom: .3rem; }\n.mese-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }\n.mese-home .hero-etichetta { margin: 0; color: var(--testo-2); }\n.mese-home .hero-cifra { font-size: 2.2rem; }\n.mese-home .anello { background: conic-gradient(var(--primario) calc(var(--p) * 1%), var(--info-sfondo) 0); }\n.mese-home .anello span { background: var(--superficie); color: var(--testo); font-size: .82rem; }\n.mese-home .anello small { color: var(--testo-2); }\n.mese-home .azioni { margin-top: .2rem; }\n.accantona-home h3 { margin: var(--s-4) 0 .4rem; font-size: .95rem; }\n.accantona-home .barre .riga-dettaglio { margin: .2rem 0 0; }\n.totali { margin-bottom: var(--s-1); color: var(--testo-2); font-size: var(--t-s); }\n.form-conto { display: grid; gap: var(--s-3); }\n.form-conto .azioni { margin-top: 0; }\n.passi { display: grid; gap: .35rem; margin: var(--s-3) 0 var(--s-4); padding-left: 1.3rem; }\n\n/* Acqua alla gola: impegni con fondo e barra di copertura, quanto versare, scelta del mese */\n.impegni { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; margin: 0; padding: 0; list-style: none; }\n.impegno { padding: .95rem var(--s-4); border: 1px solid var(--linea); border-radius: 18px; background: var(--superficie); }\n.impegno-urgente { border-width: 2px; border-color: var(--serie-spese); }\n.impegno-urgente .stato { font-weight: 700; }\n.impegno-urgente .stato::before { content: \"! \"; }\n.impegno-coperto .stato::before { content: \"✓ \"; }\n.impegno-testa { display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: var(--tocco); padding: 0; border: 0; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }\n.impegno-testa .riga-titolo { flex: 1; min-width: 0; }\n.impegno-testa strong { font-size: 1.1rem; }\n/* Il dettaglio lungo di un impegno va a capo: prima allargava la pagina a 480px sul telefono. */\n.impegno .riga-dettaglio { white-space: normal; }\n.impegno .riga-azioni { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }\n.impegno .barra-traccia { margin: var(--s-2) 0 .2rem; }\n.dettaglio-voci { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }\n.dettaglio-voci li { display: flex; justify-content: space-between; gap: var(--s-3); font-variant-numeric: tabular-nums; }\n.dettaglio-voci li > span { min-width: 0; }\n.dettaglio-voci strong { white-space: nowrap; }\n.dettaglio-voci .riga-dettaglio { white-space: normal; }\n.scelta-mese { display: grid; gap: var(--s-2); margin-top: var(--s-2); }\n.scelta-mese .button { display: grid; justify-items: start; gap: .15rem; min-height: 56px; padding: var(--s-2) .9rem; text-align: left; }\n.scelta-mese .button span { font-size: var(--t-s); font-weight: 400; }\n\n/* Report */\n.report-griglia { display: grid; gap: var(--s-4); }\n.filtro { margin-bottom: var(--s-2); }\n.legenda { display: flex; gap: var(--s-4); margin-bottom: .4rem; color: var(--testo-2); font-size: var(--t-s); }\n.legenda span { display: inline-flex; align-items: center; gap: .35rem; }\n.campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }\n.campione.serie-spese { background: var(--serie-spese); }\n.campione.serie-saldo { background: var(--serie-saldo); }\n.grafico { display: block; width: 100%; height: auto; }\n.grafico path.serie-spese { fill: var(--serie-spese); }\n.grafico path.serie-saldo { fill: var(--serie-saldo); }\n.grafico .asse-zero { stroke: var(--bordo-campo); stroke-width: 1; }\n.grafico .asse-testo { fill: var(--testo-2); font-size: 11px; } /* unità del disegno, scala con il grafico */\n.grafico .asse-testo.corrente { fill: var(--testo); font-weight: 700; }\n.grafico .area-tocco { fill: transparent; }\n\n/* Impostazioni */\n.vista-impostazioni { width: 100%; max-width: 760px; margin: 0 auto; }\n.pericolo { border: 1px solid var(--errore); box-shadow: none; }\n.pericolo p { margin-bottom: var(--s-3); }\n\n/* QR code e pagamento */\n.pannello-qr { display: grid; gap: .6rem; margin: var(--s-3) 0; padding: .9rem; border-radius: 12px; background: var(--info-sfondo); }\n.pannello-qr h3 { margin: 0; color: inherit; font-size: var(--t-m); }\n.pannello-qr .button.primario { justify-self: start; }\n.avviso-manuale summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--primario); font-weight: 600; cursor: pointer; }\n.dati-pagamento { display: grid; gap: .3rem; padding: var(--s-3) .9rem; border: 1px dashed var(--bordo-campo); border-radius: 12px; }\n.dati-pagamento .riga-dettaglio { white-space: normal; overflow-wrap: anywhere; }\n.dati-pagamento .text-button { justify-self: start; }\n.avviso-doppione { margin: 0; color: var(--errore); font-size: var(--t-s); font-weight: 600; }\n.pagamento { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); border: 2px solid var(--primario); }\n.pagamento h2 { margin: 0; }\n.pagamento > a.button { justify-self: stretch; }\n.dati-paga { display: grid; gap: var(--s-2); margin: 0; }\n.dati-paga > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: \"dt bt\" \"dd bt\"; align-items: center; column-gap: var(--s-3); padding: .55rem 0; border-bottom: 1px solid var(--linea); }\n.dati-paga dt { grid-area: dt; color: var(--testo-2); font-size: var(--t-xs); }\n.dati-paga dd { grid-area: dd; margin: 0; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }\n.dati-paga .button { grid-area: bt; }\n\n/* ---- 6. Schermi larghi ------------------------------------------------------------------------------ */\n@media (min-width: 600px) {\n  .scelta-mese { grid-template-columns: 1fr 1fr; }\n  .dialogo-azioni { display: flex; flex-direction: row-reverse; flex-wrap: wrap; }\n}\n@media (min-width: 640px) {\n  .riga-campi { grid-template-columns: 180px 1fr; }\n  .riga-campi .campo:nth-child(3) { grid-column: 1 / -1; max-width: 240px; }\n  .riga-form { grid-template-columns: 1fr auto; align-items: end; }\n  .cifre { grid-template-columns: repeat(3, 1fr); }\n  .riga-scadenza, .riga-ricorrenza { flex-wrap: nowrap; }\n  .riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: auto; }\n}\n@media (min-width: 752px) {\n  .banner-esempio { margin: var(--s-2) auto; }\n}\n@media (min-width: 900px) {\n  :root { --margine: var(--s-6); }\n  .app { padding-bottom: var(--s-4); }\n  .testata { padding-top: calc(var(--sa-alto) + var(--s-4)); }\n  .contenuto { padding-bottom: var(--s-6); }\n  .titolo-pagina { font-size: 1.9rem; }\n  .schede { position: relative; display: flex; gap: var(--s-1); max-width: 720px; margin: 0 auto var(--s-4); padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }\n  .scheda { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--tocco); border-radius: 9px; font-size: .92rem; }\n  .scheda .icona { width: 20px; height: 20px; }\n  .scheda[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); }\n  .scheda[aria-current=\"page\"] .icona { width: 20px; height: 20px; padding: 0; background: none; }\n  .scheda[aria-expanded=\"true\"] { background: var(--tenue); }\n  .scheda-nuovo { flex: 0 0 auto; padding: 0 .4rem; }\n  .nuovo-cerchio { width: 38px; height: 38px; margin-top: 0; box-shadow: none; }\n  .scheda-nuovo .icona { width: 20px; height: 20px; }\n  .sottomenu-sfondo { background: transparent; }\n  .sottomenu { position: relative; inset: auto; max-width: 720px; margin: -.6rem auto var(--s-4); border: 1px solid var(--linea); border-radius: var(--r-m); box-shadow: 0 8px 24px rgb(16 32 48 / .12); }\n  .sottomenu ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-2); }\n  .sottomenu li + li .sottomenu-voce { border-top: 0; border-radius: 12px; }\n  .foglio { left: 50%; right: auto; bottom: auto; top: 8vh; width: min(560px, 92vw); max-height: 84vh; border-radius: var(--r-l); transform: translateX(-50%); }\n  .dialogo { left: 50%; right: auto; bottom: auto; top: 20vh; width: min(440px, 92vw); max-height: 70vh; padding: var(--s-6); border-radius: var(--r-l); transform: translateX(-50%); }\n  .foglio::before { display: none; }\n  .toast { bottom: var(--s-6); }\n  .vista-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }\n  .vista-home > .saldo-hero, .vista-home > .promemoria-backup, .vista-home > .saldo-card, .vista-home > .benvenuto { grid-column: 1 / -1; }\n  .vista-home .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n  .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }\n  .azioni-rapide { max-width: 420px; }\n  .saldo-hero .saldo-grande { font-size: 3.3rem; }\n  .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }\n  .report-griglia .kpi { grid-column: 1 / -1; }\n}\n\n/* ---- 7. Movimento: risposta al tocco e fogli che salgono (spento con «Riduci movimento») ------------- */\n@media (prefers-reduced-motion: no-preference) {\n  .button, .chip, .chiave, .rapida-cerchio, .tipo, .segmento, .icon-button, .nuovo-cerchio { transition: transform .12s ease, background-color .15s ease; }\n  .button:active, .chip:active, .chiave:active, .tipo:active, .segmento:active, .icon-button:active { transform: scale(.96); }\n  .rapida:active .rapida-cerchio, .scheda-nuovo:active .nuovo-cerchio { transform: scale(.92); }\n  .foglio-sfondo, .sottomenu-sfondo, .dialogo-sfondo { animation: dissolvenza .2s ease; }\n  .toast { animation: entra-dal-basso .22s var(--curva); }\n  .scheletro { animation: pulsa 1.2s ease-in-out infinite alternate; }\n  @media (max-width: 899px) { .foglio, .sottomenu, .dialogo { animation: sale-dal-basso .28s var(--curva); } }\n}\n@keyframes dissolvenza { from { opacity: 0; } }\n@keyframes sale-dal-basso { from { transform: translateY(100%); } }\n@keyframes entra-dal-basso { from { opacity: 0; transform: translateY(12px); } }\n@keyframes pulsa { from { opacity: .55; } }\n";
+  style.textContent = "/* Scadenzario: stile unico, pensato prima per il telefono (360–430 px, una mano, verticale).\n   Ordine: 1. variabili (chiaro/scuro) · 2. base · 3. struttura · 4. componenti · 5. schermate · 6. schermi larghi · 7. movimento.\n   Regole della casa:\n   - colori, spazi, raggi, dimensioni del testo e ombre del tema stanno nelle variabili\n     (eccezione: le trasparenze bianche sopra il riquadro scuro, che non cambiano col tema);\n   - un selettore si definisce una sola volta per contesto (il controllo è in scripts/check.mjs);\n   - i controlli toccabili sono alti almeno 44 px;\n   - uno stato non si comunica mai solo col colore (c'è sempre un testo o un simbolo);\n   - testo mai sotto i 12 px. */\n\n/* ---- 1. Variabili ---------------------------------------------------------------------------------- */\n:root {\n  color-scheme: light;\n  /* Superfici */\n  --pagina: #f2f3f7;\n  --superficie: #ffffff;\n  --tenue: #eef1f5;\n  --linea: #dfe3e8;\n  --bordo-campo: #7b8794;\n  --velo: rgb(8 16 26 / .45);\n  /* Testo e marca */\n  --testo: #14202c;\n  --testo-2: #56636f;\n  --primario: #0a2540;\n  --su-primario: #ffffff;\n  --fuoco: #2f6fb3;\n  /* Stati: sempre insieme a testo o simbolo */\n  --ok: #17613f;          --ok-sfondo: #e3f3ea;\n  --info: #1f4f8a;        --info-sfondo: #e8eef6;\n  --attenzione: #7a4a00;  --attenzione-sfondo: #fdf0d9;\n  --errore: #a8261b;      --errore-sfondo: #fbe9e7;  --su-errore: #ffffff;\n  /* Importi e grafici */\n  --spesa: #a8331f;\n  --entrata: #17613f;\n  --risparmio: #1f5fae;\n  --serie-spese: #f47230;\n  --serie-saldo: #257de0;\n  --traccia: #e7eaee;\n  /* Riquadro in evidenza (hero) */\n  --hero-da: #0a2540;\n  --hero-a: #0f5560;\n  --su-hero: #ffffff;\n  --su-hero-2: #d4e6ee;\n  --hero-velo: rgb(255 255 255 / .14);\n  --hero-linea: rgb(255 255 255 / .28);\n  --hero-negativo: #ffd1cc;\n  /* Spazi (multipli di 4 px) */\n  --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.25rem; --s-6: 1.5rem;\n  --margine: var(--s-4);\n  /* Testo */\n  --t-xs: .78rem;   /* didascalie, badge, etichette della barra: minimo 12 px */\n  --t-s: .875rem;   /* dettagli, note */\n  --t-m: 1rem;      /* testo e campi (16 px: iPhone non ingrandisce) */\n  --t-l: 1.0625rem; /* titoli delle card */\n  --t-xl: 1.375rem; /* cifre secondarie */\n  --t-2xl: 1.875rem;/* titolo della pagina */\n  --t-cifra: 2.5rem;/* cifra principale */\n  /* Raggi */\n  --r-xs: 4px; --r-s: 10px; --r-m: 14px; --r-l: 20px; --r-xl: 24px; --r-pillola: 999px;\n  /* Ombre */\n  --ombra-1: 0 1px 2px rgb(16 32 48 / .05);\n  --ombra-2: 0 1px 3px rgb(16 32 48 / .18);\n  --ombra-3: 0 -10px 30px rgb(16 32 48 / .25);\n  --ombra-toast: 0 8px 24px rgb(8 16 26 / .25);\n  /* Tocco e barre */\n  --tocco: 44px;\n  --tocco-comodo: 48px;\n  --barra: 60px;\n  /* Zone sicure: notch, isola dinamica, barra dei gesti. Capacitor su Android può passarle come variabili. */\n  --sa-alto: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));\n  --sa-basso: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));\n  --sa-sinistra: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));\n  --sa-destra: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));\n  /* Movimento */\n  --curva: cubic-bezier(.2, .8, .2, 1);\n\n  /* Telefono: niente riquadro grigio al tocco, niente attesa del doppio tocco per lo zoom. */\n  -webkit-tap-highlight-color: transparent;\n  touch-action: manipulation;\n  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  font-size: 16px;\n  line-height: 1.45;\n  color: var(--testo);\n  background: var(--pagina);\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    color-scheme: dark;\n    --pagina: #0d131a;\n    --superficie: #18222d;\n    --tenue: #24303c;\n    --linea: #2e3b48;\n    --bordo-campo: #8593a1;\n    --velo: rgb(0 0 0 / .55);\n    --testo: #eef2f6;\n    --testo-2: #a6b2bd;\n    --primario: #9cc7ff;\n    --su-primario: #0b1622;\n    --fuoco: #9cc7ff;\n    --ok: #7fd6a6;          --ok-sfondo: #183427;\n    --info: #a9c9f5;        --info-sfondo: #1e2f45;\n    --attenzione: #ffd08a;  --attenzione-sfondo: #3a2c14;\n    --errore: #ff9a8f;      --errore-sfondo: #3a1f1c;  --su-errore: #2a0f0c;\n    --spesa: #ff9a85;\n    --entrata: #7fd6a6;\n    --risparmio: #8fbcff;\n    --serie-spese: #e76624;\n    --serie-saldo: #338ced;\n    --traccia: #2a3642;\n    --hero-da: #173a5e;\n    --hero-a: #11545c;\n    --su-hero-2: #c3d8e2;\n    --ombra-1: 0 1px 2px rgb(0 0 0 / .4);\n    --ombra-2: 0 1px 3px rgb(0 0 0 / .5);\n  }\n}\n\n/* ---- 2. Base --------------------------------------------------------------------------------------- */\n* { box-sizing: border-box; }\nhtml { margin: 0; }\nbody { margin: 0; min-height: 100vh; background: var(--pagina); -webkit-font-smoothing: antialiased; }\np { margin: 0; }\nh1 { margin: 0; font-size: 1.35rem; letter-spacing: -.01em; }\nh2 { margin: 0 0 var(--s-3); font-size: var(--t-m); font-weight: 650; letter-spacing: -.01em; }\nh3 { margin: var(--s-3) 0 .4rem; font-size: var(--t-s); color: var(--testo-2); font-weight: 600; }\nbutton, input { font: inherit; color: inherit; }\n:focus-visible { outline: 3px solid var(--fuoco); outline-offset: 2px; }\n/* Focus spostato dal codice su titoli e contenuto (cambio scheda, riga sparita): non sono controlli, niente anello. */\nh1[tabindex=\"-1\"]:focus, main[tabindex=\"-1\"]:focus { outline: none; }\n[hidden] { display: none !important; }\n.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }\n.centrato { text-align: center; }\n.nota-piccola { color: var(--testo-2); font-size: var(--t-s); }\n.negativo { color: var(--spesa); }\n.importo-spesa, .importo-risparmio { color: var(--spesa); }\n.importo-entrata, .importo-prelievo { color: var(--entrata); }\n.errore { color: var(--errore); font-weight: 600; }\n.errore:empty { display: none; }\n@media (display-mode: standalone) { body { overscroll-behavior-y: none; } }\nhtml.con-foglio body { overflow: hidden; }\n\n/* ---- 3. Struttura: testata, contenuto, barra delle aree, sottomenu ---------------------------------- */\n/* Lo spazio in fondo lascia vedere l'ultima riga sopra la barra; con un messaggio aperto anche sopra il messaggio. */\n.app { max-width: 1120px; margin: 0 auto; padding-bottom: calc(var(--barra) + var(--s-4) + var(--sa-basso)); }\nbody:has(> .toast:not([hidden])) .app { padding-bottom: calc(var(--barra) + 6rem + var(--sa-basso)); }\n/* La testata scende sotto l'orologio, il notch e l'isola dinamica (app iPhone, Android a tutto schermo, PWA installata). */\n.testata { display: flex; align-items: center; gap: .6rem; padding: calc(var(--sa-alto) + var(--s-3)) calc(var(--sa-destra) + var(--margine)) var(--s-2) calc(var(--sa-sinistra) + var(--margine)); }\n.marchio { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); font-size: var(--t-s); font-weight: 700; }\n.nome-app { font-size: var(--t-l); font-weight: 700; letter-spacing: -.01em; }\n.profilo { margin-left: auto; max-width: 40%; overflow: hidden; color: var(--testo-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }\n.contenuto { display: grid; gap: var(--s-4); padding: 0 calc(var(--sa-destra) + var(--margine)) var(--s-4) calc(var(--sa-sinistra) + var(--margine)); }\n.titolo-pagina { margin-top: var(--s-1); font-size: var(--t-2xl); font-weight: 700; letter-spacing: -.025em; line-height: 1.15; }\n.banner-esempio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); max-width: 720px; margin: var(--s-2) var(--margine); padding: .55rem .9rem; border-radius: var(--r-m); background: var(--info-sfondo); color: var(--info); font-size: var(--t-s); }\n/* Barra delle aree: in basso sul telefono (traslucida, sopra la barra dei gesti), pillola in alto da 900 px. */\n.schede { position: fixed; z-index: 7; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 var(--sa-destra) var(--sa-basso) var(--sa-sinistra); border-top: 1px solid var(--linea); background: color-mix(in srgb, var(--superficie) 84%, transparent); -webkit-backdrop-filter: saturate(1.8) blur(20px); backdrop-filter: saturate(1.8) blur(20px); }\n.scheda { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: var(--barra); padding: 0 2px; border: 0; background: none; color: var(--testo-2); font-size: var(--t-xs); font-weight: 500; line-height: 1.15; cursor: pointer; }\n.scheda .icona { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n.scheda[aria-current=\"page\"] { color: var(--primario); font-weight: 700; }\n.scheda[aria-current=\"page\"] .icona { width: 52px; height: 28px; padding: 2px 14px; border-radius: var(--r-pillola); background: var(--info-sfondo); }\n.scheda[aria-expanded=\"true\"] { color: var(--primario); }\n.scheda-nuovo { align-content: center; }\n.nuovo-cerchio { display: grid; place-items: center; width: 52px; height: 52px; margin-top: -14px; border-radius: 50%; background: var(--primario); color: var(--su-primario); box-shadow: 0 4px 14px rgb(10 37 64 / .3); }\n.scheda-nuovo .icona { width: 26px; height: 26px; stroke-width: 2.4; }\n.scheda-nuovo:active .nuovo-cerchio { filter: brightness(1.15); }\n/* Sottomenu delle aree: foglio dal basso sopra la barra (telefono), riquadro sotto la pillola (desktop). */\n.sottomenu-sfondo { position: fixed; inset: 0; z-index: 6; padding: 0; border: 0; background: rgb(8 16 26 / .38); cursor: default; }\n.sottomenu { position: fixed; z-index: 8; left: 0; right: 0; bottom: calc(var(--barra) + var(--sa-basso)); padding: .6rem var(--s-3) var(--s-3); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--superficie); box-shadow: 0 -8px 24px rgb(16 32 48 / .18); }\n.sottomenu-titolo { margin: .1rem .4rem .4rem; color: var(--testo-2); font-size: var(--t-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }\n.sottomenu ul { display: grid; margin: 0; padding: 0; list-style: none; }\n.sottomenu-voce { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%; min-height: 52px; padding: 0 .6rem; border: 0; border-radius: 12px; background: none; color: var(--testo); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }\n.sottomenu-voce:hover { background: var(--tenue); }\n.sottomenu li + li .sottomenu-voce { border-top: 1px solid var(--linea); border-radius: 0; }\n/* Scrivendo in un campo della pagina la barra sparisce: lo spazio serve alla tastiera. */\n@media (max-width: 899px) {\n  .app:has(main input:focus, main textarea:focus, main select:focus) .barra-aree { display: none; }\n}\n\n/* ---- 4. Componenti ---------------------------------------------------------------------------------- */\n/* Card e sezioni che si aprono */\n.card { min-width: 0; padding: 1.15rem 1.2rem; border: 1px solid transparent; border-radius: var(--r-l); background: var(--superficie); box-shadow: var(--ombra-1); }\n.card > h2 { font-size: var(--t-l); }\n.card-testa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }\n.card-testa h2 { margin: 0; }\ndetails.card > summary { display: flex; align-items: center; min-height: var(--tocco); font-weight: 600; cursor: pointer; }\n.piega > summary { justify-content: space-between; gap: var(--s-2); list-style: none; }\n.piega > summary::-webkit-details-marker { display: none; }\n.piega > summary h2 { margin: 0; font-size: var(--t-m); }\n.piega > summary::after { content: '›'; color: var(--testo-2); font-size: 1.3rem; transform: rotate(90deg); }\n.piega[open] > summary { margin-bottom: var(--s-2); }\n.piega[open] > summary::after { transform: rotate(-90deg); }\n\n/* Pulsanti: pieni e colorati, mai solo bordo; il principale è scuro, il distruttivo rosso. */\n.button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--tocco-comodo); padding: 0 1.1rem; border: 1px solid transparent; border-radius: var(--r-pillola); background: var(--info-sfondo); color: var(--info); font-weight: 600; text-decoration: none; cursor: pointer; }\n.button.primario { border-color: var(--primario); background: var(--primario); color: var(--su-primario); }\n.button.distruttivo { background: var(--errore-sfondo); color: var(--errore); }\n.button.distruttivo-pieno { border-color: var(--errore); background: var(--errore); color: var(--su-errore); }\n.button.piccolo { min-height: var(--tocco); padding: 0 .8rem; font-size: var(--t-s); }\n.button .icona { flex: none; width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }\n/* Link d'azione: sottolineati (riconoscibili anche senza colore); l'area di tocco si allarga oltre il testo. */\n.text-button { position: relative; min-height: var(--tocco); padding: 0 var(--s-2); border: 0; background: none; color: var(--fuoco); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }\n.text-button::after { content: ''; position: absolute; inset: -6px -4px; }\n.icon-button { min-width: var(--tocco); min-height: var(--tocco); border: 0; border-radius: 50%; background: var(--superficie); color: var(--testo); font-size: 1.3rem; line-height: 1; cursor: pointer; }\n.icon-button[disabled] { opacity: .35; cursor: default; }\n.azioni { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: var(--s-3); }\n.azioni .button { flex: 1 1 auto; }\n.azioni.secondarie { margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--linea); }\n\n/* Campi */\n.campo { display: grid; gap: .3rem; min-width: 0; color: var(--testo-2); font-size: var(--t-s); }\n.campo input { width: 100%; min-height: var(--tocco-comodo); padding: 0 var(--s-3); border: 1px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); font-size: var(--t-m); }\n.campo textarea { width: 100%; padding: .6rem .7rem; border: 1px solid var(--bordo-campo); border-radius: 12px; background: var(--superficie); color: var(--testo); font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--t-m); resize: vertical; }\n.riga-campi { display: grid; gap: var(--s-3); }\n.riga-form { display: grid; gap: .6rem; }\n.campo-importo { display: grid; gap: .3rem; color: var(--testo-2); font-size: var(--t-s); text-align: center; }\n.campo-importo input { width: 100%; min-height: 88px; padding: 0 var(--s-4); border: 2px solid transparent; border-radius: var(--r-l); background: var(--tenue); color: var(--testo); font-size: 2.7rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; text-align: center; }\n.campo-importo input:focus { border-color: var(--fuoco); background: var(--superficie); outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--fuoco) 22%, transparent); }\n\n/* Scelte: chip, segmenti, tipo del movimento */\n.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; border: 0; list-style: none; }\n.chips legend { margin-bottom: .4rem; padding: 0; color: var(--testo-2); font-size: var(--t-s); }\n.chip { min-height: var(--tocco); padding: 0 .95rem; border: 1px solid var(--linea); border-radius: var(--r-pillola); background: var(--superficie); font-weight: 500; cursor: pointer; }\n.chip[aria-pressed=\"true\"] { border-color: var(--primario); background: var(--primario); color: var(--su-primario); box-shadow: var(--ombra-1); }\n.chip[aria-pressed=\"true\"]::before { content: '✓ '; }\n.chip-nuova { border-style: dashed; color: var(--testo-2); }\n.chip-larga { justify-self: start; border-radius: var(--r-m); text-align: left; }\n.chip-statica { display: inline-flex; align-items: center; gap: .1rem; padding-right: 0; cursor: default; }\n.chip-x { min-width: var(--tocco); min-height: var(--tocco); border: 0; background: none; color: var(--testo-2); font-size: 1.2rem; cursor: pointer; }\n.chip-data { display: inline-flex; align-items: center; padding: 0 .55rem; }\n.chip-data input { min-height: 42px; border: 0; background: none; color: inherit; font-size: var(--t-m); font-weight: 600; }\n.chip-data.scelta { border-color: var(--primario); background: var(--primario); color: var(--su-primario); }\n/* Categorie su una riga che scorre di lato: le più usate sono le prime.\n   Un fieldset non si stringe sotto il contenuto (min-inline-size: min-content): senza questo allarga il foglio. */\n.chips-riga { flex-wrap: nowrap; min-width: 0; min-inline-size: 0; margin: 0 -1.1rem; padding: 0 1.1rem 2px; overflow-x: auto; scroll-padding-inline: 1.1rem; scrollbar-width: none; }\n.chips-riga::-webkit-scrollbar { display: none; }\n.chips-riga .chip { flex: none; }\n.segmenti { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: var(--s-2) 0; padding: 3px; border-radius: 12px; background: var(--tenue); }\n.segmento { min-height: var(--tocco); border: 0; border-radius: 9px; background: none; color: var(--testo-2); font-size: var(--t-s); font-weight: 600; cursor: pointer; }\n.segmento[aria-pressed=\"true\"] { background: var(--superficie); color: var(--testo); box-shadow: var(--ombra-2); }\n.registra { display: grid; gap: var(--s-4); }\n.registra .azioni { margin-top: 0; }\n.tipo-toggle { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; border-radius: var(--r-pillola); background: var(--tenue); }\n.tipo { min-height: var(--tocco-comodo); border: 0; border-radius: var(--r-pillola); background: none; color: var(--testo-2); font-weight: 600; cursor: pointer; }\n.tipo[aria-pressed=\"true\"] { background: var(--superficie); box-shadow: var(--ombra-2); }\n.tipo-spesa[aria-pressed=\"true\"] { color: var(--spesa); }\n.tipo-risparmio[aria-pressed=\"true\"] { color: var(--risparmio); }\n.tipo-entrata[aria-pressed=\"true\"] { color: var(--entrata); }\n.tipo-fisso { color: var(--testo-2); font-weight: 700; }\n\n/* Stato: badge, esiti, avvisi in riga (testo + simbolo, il colore rinforza soltanto) */\n.badge { display: inline-block; padding: .1rem var(--s-2); border-radius: var(--r-pillola); font-size: var(--t-xs); font-weight: 600; white-space: normal; }\n.badge-ok { background: var(--ok-sfondo); color: var(--ok); }\n.badge-ritardo { background: var(--attenzione-sfondo); color: var(--attenzione); }\n.badge-linea { background: var(--info-sfondo); color: var(--info); }\n.esito { margin: var(--s-3) 0 0; padding: .6rem var(--s-3); border: 1px solid var(--linea); border-radius: var(--r-s); }\n.esito-ok::before { content: \"✓ \"; font-weight: 700; }\n.esito-ko { border: 2px solid var(--serie-spese); }\n.esito-ko::before { content: \"! \"; font-weight: 700; }\n.avviso-riga { padding: .6rem .8rem; border-radius: var(--r-m); background: var(--attenzione-sfondo); color: var(--attenzione); font-size: var(--t-s); line-height: 1.35; }\n/* Link dentro una frase: alto 44 px ma senza allargare la riga (margini negativi). */\n.avviso-riga .text-button, .banner-esempio .text-button { display: inline-flex; align-items: center; min-height: var(--tocco); margin-block: -12px; padding: 0 .15rem; color: inherit; vertical-align: middle; }\n/* Stato vuoto: frase al centro e, se c'è, il passo successivo. */\n.vuoto { display: grid; justify-items: center; gap: var(--s-3); padding: var(--s-5) var(--s-4); border-radius: var(--r-m); background: var(--tenue); color: var(--testo-2); text-align: center; }\n\n/* Barre di avanzamento e anello */\n.barre { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }\n.barra-testa { display: flex; justify-content: space-between; gap: var(--s-2); font-size: var(--t-s); }\n.barra-valore { color: var(--testo-2); font-variant-numeric: tabular-nums; white-space: nowrap; }\n.barra-traccia { height: 8px; margin-top: var(--s-1); border-radius: var(--r-pillola); background: var(--traccia); }\n.barra { height: 100%; border-radius: var(--r-pillola); background: var(--serie-spese); }\n.barra-fondo { background: var(--serie-saldo); }\n.anello { --p: 0; flex: none; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: conic-gradient(var(--su-hero) calc(var(--p) * 1%), rgb(255 255 255 / .22) 0); }\n.anello span { display: grid; place-items: center; gap: 0; width: 68px; height: 68px; border-radius: 50%; background: var(--hero-a); font-size: .95rem; font-weight: 700; line-height: 1.05; text-align: center; }\n.anello small { color: var(--su-hero-2); font-size: .75rem; font-weight: 600; }\n\n/* Righe: movimenti, scadenze, ricorrenze (data · titolo e dettaglio · importo · azioni) */\n.righe { margin: 0; padding: 0; list-style: none; }\n.riga { display: flex; align-items: center; gap: var(--s-2); min-height: 56px; padding: .3rem 0; border-top: 1px solid var(--linea); }\n.riga:first-child { border-top: 0; }\n.riga-apri { flex: 1; display: flex; align-items: center; gap: var(--s-3); min-width: 0; min-height: 56px; padding: var(--s-2) 0; border: 0; background: none; text-align: left; cursor: pointer; }\n.riga-apri:active { background: var(--tenue); }\n.riga-testo { flex: 1; display: grid; min-width: 0; }\n.riga-titolo { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }\n.riga-dettaglio { overflow: hidden; color: var(--testo-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }\n.riga strong { font-variant-numeric: tabular-nums; white-space: nowrap; }\n.riga-freccia { color: var(--testo-2); font-size: 1.2rem; line-height: 1; }\n.riga-data { min-width: 3.6rem; color: var(--testo-2); font-size: var(--t-s); font-weight: 600; }\n.riga-azioni { display: flex; gap: .4rem; }\n.riga-scadenza, .riga-ricorrenza { flex-wrap: wrap; padding: var(--s-2) 0; }\n.riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: 100%; justify-content: flex-end; }\n.riga.scaduta .riga-data, .riga.scaduta .riga-dettaglio { color: var(--attenzione); font-weight: 700; }\n.titolo-scadute { color: var(--attenzione); }\n.data-pillola { display: inline-grid; place-items: center; min-width: 3.8rem; padding: .3rem .4rem; border-radius: var(--r-s); background: var(--info-sfondo); color: var(--info); font-size: var(--t-xs); text-align: center; }\n.riga-prossima { flex-wrap: wrap; gap: .6rem; padding: .35rem 0; }\n.riga-prossima .button.piccolo { flex: none; }\n.riga-prossima .altro { flex: none; border-color: transparent; color: var(--testo-2); font-size: 1.2rem; }\n.righe-prossime .riga-testo { flex: 1; min-width: 0; }\n.riga-extra { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; padding-bottom: .3rem; }\n/* Mese delle scadenze in arrivo: resta in alto (sotto il notch) mentre scorri il suo elenco. */\n.mese-gruppo { position: sticky; top: var(--sa-alto); z-index: 1; display: flex; justify-content: space-between; gap: var(--s-2); margin: .6rem -.4rem 0; padding: .45rem .4rem; border-bottom: 1px solid var(--linea); background: var(--superficie); color: var(--testo); font-size: var(--t-s); }\n.mese-gruppo .importo-spesa { font-variant-numeric: tabular-nums; }\n.mese-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }\n.mese-nav h1 { text-align: center; }\n.mese-nav h2 { flex: 1; min-width: 0; margin: 0; text-align: center; }\n.mese-nav .titolo-pagina { flex: 1; min-width: 0; text-align: center; }\n.mese-nav .icon-button { background: var(--tenue); }\n.mese-nav .icon-button:disabled { opacity: .4; }\n\n/* Tabelle: sul telefono ogni riga diventa una scheda (niente scorrimento laterale). */\n.tabella-storico { width: 100%; border-collapse: collapse; font-size: var(--t-s); }\n.tabella-storico th, .tabella-storico td { padding: .4rem .3rem; border-bottom: 1px solid var(--linea); text-align: left; }\n.tabella-storico .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }\n@media (max-width: 519px) {\n  .tabella-storico thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }\n  .tabella-storico tr { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem var(--s-3); padding: .6rem 0; border-bottom: 1px solid var(--linea); }\n  .tabella-storico th, .tabella-storico td { padding: 0; border: 0; }\n  .tabella-storico tbody th { grid-column: 1 / -1; }\n  .tabella-storico td:not(.num) { grid-column: 1 / -1; color: var(--testo-2); }\n  .tabella-storico .num { text-align: left; }\n  .tabella-storico .num::before { content: attr(data-etichetta) \" \"; color: var(--testo-2); font-variant-numeric: normal; }\n}\n.tabella-valori { margin-top: var(--s-2); font-size: var(--t-s); }\n.tabella-valori summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--primario); font-weight: 600; cursor: pointer; }\n.tabella-valori table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }\n.tabella-valori th, .tabella-valori td { padding: .35rem var(--s-1); border-top: 1px solid var(--linea); text-align: right; }\n.tabella-valori th[scope=\"row\"], .tabella-valori thead th:first-child { font-weight: 500; text-align: left; }\n\n/* Fogli dal basso: «+», nuova spesa futura, serie in modifica */\n.foglio-sfondo { position: fixed; inset: 0; z-index: 20; background: var(--velo); }\n.foglio { position: fixed; z-index: 21; left: 0; right: 0; bottom: var(--tastiera, 0px); display: flex; flex-direction: column;\n  max-height: calc(100dvh - var(--tastiera, 0px) - max(12px, var(--sa-alto))); border-radius: 22px 22px 0 0; background: var(--superficie); color: var(--testo); box-shadow: var(--ombra-3); }\n.foglio::before { content: ''; flex: none; align-self: center; width: 38px; height: 5px; margin-top: 7px; border-radius: 3px; background: var(--linea); }\n.foglio-form { flex: 1; display: flex; flex-direction: column; gap: 0; min-height: 0; }\n.foglio-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: .55rem .7rem .2rem 1.1rem; }\n.foglio-testa h2 { margin: 0; font-size: 1.1rem; }\n.foglio-chiudi { border-color: transparent; color: var(--testo-2); }\n/* Colonna flessibile e figli che non si comprimono: con il foglio lungo scorre il corpo, non si schiaccia la riga delle categorie. */\n.foglio-corpo { display: flex; flex-direction: column; gap: .85rem; min-height: 0; padding: .3rem 1.1rem .8rem; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }\n.foglio-corpo > * { flex: none; }\n.foglio-piede { display: flex; gap: .6rem; padding: .6rem 1.1rem calc(.6rem + var(--sa-basso)); border-top: 1px solid var(--linea); }\n.foglio-piede .button.primario { flex: 1; }\n.foglio .campo-importo input { min-height: 72px; }\n.piu-opzioni { align-self: flex-start; padding-left: 0; text-decoration: none; }\n/* Domande dell'app (al posto delle finestre del browser): sopra tutto, anche sopra un foglio aperto. */\n.dialogo-sfondo { position: fixed; inset: 0; z-index: 30; background: var(--velo); }\n.dialogo { position: fixed; z-index: 31; left: 0; right: 0; bottom: var(--tastiera, 0px); display: grid; gap: var(--s-3);\n  max-height: calc(100dvh - var(--tastiera, 0px) - max(12px, var(--sa-alto))); margin: 0; padding: var(--s-5) calc(var(--margine) + var(--sa-destra)) calc(var(--s-4) + var(--sa-basso)) calc(var(--margine) + var(--sa-sinistra));\n  overflow-y: auto; border-radius: 22px 22px 0 0; background: var(--superficie); color: var(--testo); box-shadow: var(--ombra-3); }\n.dialogo h2 { margin: 0; font-size: var(--t-xl); line-height: 1.25; }\n.dialogo p { color: var(--testo-2); }\n.dialogo-azioni { display: grid; gap: var(--s-2); margin-top: var(--s-2); }\n\n/* Messaggi: in basso sopra la barra (con «Annulla»), avviso fisso in alto sotto il notch */\n.toast { position: fixed; z-index: 7; left: var(--margine); right: var(--margine); bottom: calc(var(--barra) + var(--s-2) + var(--sa-basso)); display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); max-width: 560px; margin: 0 auto; padding: .55rem .55rem .55rem var(--s-4); border-radius: var(--r-m); background: var(--testo); color: var(--pagina); font-size: var(--t-s); font-weight: 500; line-height: 1.35; box-shadow: var(--ombra-toast); }\n.toast.errore { background: var(--errore); color: var(--su-errore); }\n.toast-azione { min-height: var(--tocco); padding: 0 .9rem; border: 1px solid currentColor; border-radius: var(--r-s); background: none; color: inherit; font-weight: 700; cursor: pointer; }\n.avviso { position: fixed; z-index: 6; top: calc(var(--sa-alto) + var(--s-2)); left: var(--s-2); right: var(--s-2); max-width: 640px; margin: 0 auto; padding: var(--s-3) var(--s-4); border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--superficie); box-shadow: var(--ombra-toast); }\n.avviso-errore { border-color: var(--errore); background: var(--errore-sfondo); }\n\n/* Avvio: lo scheletro della Home al posto della pagina vuota */\n.avvio { display: grid; gap: var(--s-4); padding: calc(var(--sa-alto) + 4rem) var(--margine) 0; }\n.scheletro { height: 96px; border-radius: var(--r-l); background: var(--superficie); box-shadow: var(--ombra-1); }\n.scheletro-hero { height: 220px; border-radius: var(--r-xl); background: linear-gradient(140deg, var(--hero-da), var(--hero-a)); opacity: .85; }\n\n/* ---- 5. Schermate ---------------------------------------------------------------------------------- */\n/* Riquadro in evidenza (hero): Home, Acqua alla gola, Scadenze */\n.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; background: linear-gradient(140deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); }\n.hero h3 { color: var(--su-hero-2); }\n.hero .nota-piccola, .hero .riga-dettaglio, .hero .barra-valore { color: var(--su-hero-2); }\n.hero .barra-traccia { background: rgb(255 255 255 / .2); }\n.hero .barra-fondo { background: var(--su-hero); }\n.hero .button { border-color: transparent; background: var(--hero-velo); color: var(--su-hero); }\n.hero .button.primario { border-color: var(--su-hero); background: var(--su-hero); color: var(--hero-da); }\n.hero .avviso-riga { background: var(--hero-velo); color: var(--su-hero); }\n.hero .badge-ok, .hero .badge-linea, .hero .badge-ritardo { background: rgb(255 255 255 / .16); color: var(--su-hero); }\n.hero .hero-cifra.negativo { color: var(--hero-negativo); }\n.hero :focus-visible { outline-color: var(--su-hero); }\n.hero-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }\n.hero-etichetta { margin: 0; color: var(--su-hero-2); font-size: .95rem; font-weight: 600; }\n.hero-cifra { font-size: var(--t-cifra); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1.05; }\n.hero-stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin-top: .4rem; }\n.hero-stat > div { display: grid; align-content: start; gap: .15rem; min-width: 0; padding: .65rem .7rem; border-radius: var(--r-m); background: rgb(255 255 255 / .1); }\n.hero-stat span { color: var(--su-hero-2); font-size: var(--t-xs); line-height: 1.2; }\n.hero-stat strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }\n.hero-stat small { color: var(--su-hero-2); font-size: var(--t-xs); line-height: 1.25; overflow-wrap: anywhere; }\n.hero-scheda { padding: 1.3rem var(--s-5) 1.1rem; border-radius: var(--r-xl); }\n.hero-scheda .hero-stat { margin-top: .1rem; }\n/* Riepilogo compatto: tre cifre in una riga, così sul telefono il primo schermo arriva al contenuto. */\n.hero-compatta { padding: .55rem; border-radius: 18px; }\n.hero-compatta .hero-stat { gap: .4rem; margin-top: 0; }\n.hero-compatta .hero-stat > div { padding: var(--s-2) .55rem; }\n@media (max-width: 420px) {\n  .titolo-pagina { font-size: 1.6rem; }\n  .hero-stat { grid-template-columns: 1fr 1fr; }\n  .hero-stat > div:first-child { grid-column: 1 / -1; }\n  .hero-compatta .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n  .hero-compatta .hero-stat > div:first-child { grid-column: auto; }\n  .hero-compatta .hero-stat strong { font-size: .95rem; }\n}\n\n/* Fondo: carta con quanto è messo da parte, quanto serve e quanto versare questo mese */\n.saldo-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }\n.saldo-card h3 { margin: .9rem 0 .3rem; font-size: .95rem; }\n.etichetta { color: var(--testo-2); font-size: .95rem; font-weight: 600; }\n.saldo-grande { font-size: var(--t-cifra); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }\n.carta-fondo { gap: var(--s-2); padding: 1.4rem var(--s-5) 1.1rem; border-radius: var(--r-xl); }\n.carta-fondo .carta-cifra { margin: 0; font-size: 2.6rem; }\n.carta-fondo .nota-piccola { margin: 0; }\n.carta-fondo .barra-traccia { height: 10px; }\n.carta-mese { margin: .3rem 0 0; font-size: var(--t-m); line-height: 1.4; }\n.carta-mese strong { font-variant-numeric: tabular-nums; }\n.cifre { display: grid; gap: var(--s-3); }\n.cifre > div { display: grid; }\n.cifre span { color: var(--testo-2); font-size: var(--t-s); }\n.cifre strong { font-size: var(--t-xl); font-variant-numeric: tabular-nums; }\n.cifre small { color: var(--testo-2); font-size: var(--t-xs); }\n.cifre .evidenza { color: var(--risparmio); }\n.dettagli-mese { margin-top: var(--s-2); border-top: 1px solid var(--linea); }\n.dettagli-mese > summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--testo-2); font-size: var(--t-s); font-weight: 600; cursor: pointer; }\n.dettagli-mese[open] > summary { margin-bottom: .3rem; }\n.totali { margin-bottom: var(--s-1); color: var(--testo-2); font-size: var(--t-s); }\n.passi { display: grid; gap: .35rem; margin: var(--s-3) 0 var(--s-4); padding-left: 1.3rem; }\n\n/* Acqua alla gola: impegni con fondo e barra di copertura, quanto versare, scelta del mese */\n.impegni { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; margin: 0; padding: 0; list-style: none; }\n.impegno { padding: .95rem var(--s-4); border: 1px solid var(--linea); border-radius: 18px; background: var(--superficie); }\n.impegno-urgente { border-width: 2px; border-color: var(--serie-spese); }\n.impegno-urgente .stato { font-weight: 700; }\n.impegno-urgente .stato::before { content: \"! \"; }\n.impegno-coperto .stato::before { content: \"✓ \"; }\n.impegno-testa { display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: var(--tocco); padding: 0; border: 0; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }\n.impegno-testa .riga-titolo { flex: 1; min-width: 0; }\n.impegno-testa strong { font-size: 1.1rem; }\n/* Il dettaglio lungo di un impegno va a capo: prima allargava la pagina a 480px sul telefono. */\n.impegno .riga-dettaglio { white-space: normal; }\n.impegno .riga-azioni { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }\n.impegno .barra-traccia { margin: var(--s-2) 0 .2rem; }\n.dettaglio-voci { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }\n.dettaglio-voci li { display: flex; justify-content: space-between; gap: var(--s-3); font-variant-numeric: tabular-nums; }\n.dettaglio-voci li > span { min-width: 0; }\n.dettaglio-voci strong { white-space: nowrap; }\n.dettaglio-voci .riga-dettaglio { white-space: normal; }\n.scelta-mese { display: grid; gap: var(--s-2); margin-top: var(--s-2); }\n.scelta-mese .button { display: grid; justify-items: start; gap: .15rem; min-height: 56px; padding: var(--s-2) .9rem; text-align: left; }\n.scelta-mese .button span { font-size: var(--t-s); font-weight: 400; }\n\n/* Report */\n.report-griglia { display: grid; gap: var(--s-4); }\n.filtro { margin-bottom: var(--s-2); }\n.legenda { display: flex; gap: var(--s-4); margin-bottom: .4rem; color: var(--testo-2); font-size: var(--t-s); }\n.legenda span { display: inline-flex; align-items: center; gap: .35rem; }\n.campione { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }\n.campione.serie-spese { background: var(--serie-spese); }\n.campione.serie-saldo { background: var(--serie-saldo); }\n.grafico { display: block; width: 100%; height: auto; }\n.grafico path.serie-spese { fill: var(--serie-spese); }\n.grafico path.serie-saldo { fill: var(--serie-saldo); }\n.grafico .asse-zero { stroke: var(--bordo-campo); stroke-width: 1; }\n.grafico .asse-testo { fill: var(--testo-2); font-size: 11px; } /* unità del disegno, scala con il grafico */\n.grafico .asse-testo.corrente { fill: var(--testo); font-weight: 700; }\n.grafico .area-tocco { fill: transparent; }\n\n/* Impostazioni */\n.vista-impostazioni { width: 100%; max-width: 760px; margin: 0 auto; }\n.pericolo { border: 1px solid var(--errore); box-shadow: none; }\n.pericolo p { margin-bottom: var(--s-3); }\n\n/* QR code e pagamento */\n.pannello-qr { display: grid; gap: .6rem; margin: var(--s-3) 0; padding: .9rem; border-radius: 12px; background: var(--info-sfondo); }\n.pannello-qr h3 { margin: 0; color: inherit; font-size: var(--t-m); }\n.pannello-qr .button.primario { justify-self: start; }\n.avviso-manuale summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--primario); font-weight: 600; cursor: pointer; }\n.dati-pagamento { display: grid; gap: .3rem; padding: var(--s-3) .9rem; border: 1px dashed var(--bordo-campo); border-radius: 12px; }\n.dati-pagamento .riga-dettaglio { white-space: normal; overflow-wrap: anywhere; }\n.dati-pagamento .text-button { justify-self: start; }\n.avviso-doppione { margin: 0; color: var(--errore); font-size: var(--t-s); font-weight: 600; }\n.pagamento { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); border: 2px solid var(--primario); }\n.pagamento h2 { margin: 0; }\n.pagamento > a.button { justify-self: stretch; }\n.dati-paga { display: grid; gap: var(--s-2); margin: 0; }\n.dati-paga > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: \"dt bt\" \"dd bt\"; align-items: center; column-gap: var(--s-3); padding: .55rem 0; border-bottom: 1px solid var(--linea); }\n.dati-paga dt { grid-area: dt; color: var(--testo-2); font-size: var(--t-xs); }\n.dati-paga dd { grid-area: dd; margin: 0; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }\n.dati-paga .button { grid-area: bt; }\n\n/* ---- 6. Schermi larghi ------------------------------------------------------------------------------ */\n@media (min-width: 600px) {\n  .scelta-mese { grid-template-columns: 1fr 1fr; }\n  .dialogo-azioni { display: flex; flex-direction: row-reverse; flex-wrap: wrap; }\n}\n@media (min-width: 640px) {\n  .riga-campi { grid-template-columns: 180px 1fr; }\n  .riga-campi .campo:nth-child(3) { grid-column: 1 / -1; max-width: 240px; }\n  .riga-form { grid-template-columns: 1fr auto; align-items: end; }\n  .cifre { grid-template-columns: repeat(3, 1fr); }\n  .riga-scadenza, .riga-ricorrenza { flex-wrap: nowrap; }\n  .riga-scadenza .riga-azioni, .riga-ricorrenza .riga-azioni { flex-basis: auto; }\n}\n@media (min-width: 752px) {\n  .banner-esempio { margin: var(--s-2) auto; }\n}\n@media (min-width: 900px) {\n  :root { --margine: var(--s-6); }\n  .app { padding-bottom: var(--s-4); }\n  .testata { padding-top: calc(var(--sa-alto) + var(--s-4)); }\n  .contenuto { padding-bottom: var(--s-6); }\n  .titolo-pagina { font-size: 1.9rem; }\n  .schede { position: relative; display: flex; gap: var(--s-1); max-width: 720px; margin: 0 auto var(--s-4); padding: 4px; border: 1px solid var(--linea); border-radius: 12px; }\n  .scheda { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--tocco); border-radius: 9px; font-size: .92rem; }\n  .scheda .icona { width: 20px; height: 20px; }\n  .scheda[aria-current=\"page\"] { background: var(--primario); color: var(--su-primario); }\n  .scheda[aria-current=\"page\"] .icona { width: 20px; height: 20px; padding: 0; background: none; }\n  .scheda[aria-expanded=\"true\"] { background: var(--tenue); }\n  .scheda-nuovo { flex: 0 0 auto; padding: 0 .4rem; }\n  .nuovo-cerchio { width: 38px; height: 38px; margin-top: 0; box-shadow: none; }\n  .scheda-nuovo .icona { width: 20px; height: 20px; }\n  .sottomenu-sfondo { background: transparent; }\n  .sottomenu { position: relative; inset: auto; max-width: 720px; margin: -.6rem auto var(--s-4); border: 1px solid var(--linea); border-radius: var(--r-m); box-shadow: 0 8px 24px rgb(16 32 48 / .12); }\n  .sottomenu ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s-2); }\n  .sottomenu li + li .sottomenu-voce { border-top: 0; border-radius: 12px; }\n  .foglio { left: 50%; right: auto; bottom: auto; top: 8vh; width: min(560px, 92vw); max-height: 84vh; border-radius: var(--r-l); transform: translateX(-50%); }\n  .dialogo { left: 50%; right: auto; bottom: auto; top: 20vh; width: min(440px, 92vw); max-height: 70vh; padding: var(--s-6); border-radius: var(--r-l); transform: translateX(-50%); }\n  .foglio::before { display: none; }\n  .toast { bottom: var(--s-6); }\n  .carta-fondo .carta-cifra { font-size: 3.3rem; }\n  .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }\n  .report-griglia .kpi { grid-column: 1 / -1; }\n}\n\n/* ---- 7. Movimento: risposta al tocco e fogli che salgono (spento con «Riduci movimento») ------------- */\n@media (prefers-reduced-motion: no-preference) {\n  .button, .chip, .tipo, .segmento, .icon-button, .nuovo-cerchio { transition: transform .12s ease, background-color .15s ease; }\n  .button:active, .chip:active, .tipo:active, .segmento:active, .icon-button:active { transform: scale(.96); }\n  .scheda-nuovo:active .nuovo-cerchio { transform: scale(.92); }\n  .foglio-sfondo, .sottomenu-sfondo, .dialogo-sfondo { animation: dissolvenza .2s ease; }\n  .toast { animation: entra-dal-basso .22s var(--curva); }\n  .scheletro { animation: pulsa 1.2s ease-in-out infinite alternate; }\n  @media (max-width: 899px) { .foglio, .sottomenu, .dialogo { animation: sale-dal-basso .28s var(--curva); } }\n}\n@keyframes dissolvenza { from { opacity: 0; } }\n@keyframes sale-dal-basso { from { transform: translateY(100%); } }\n@keyframes entra-dal-basso { from { opacity: 0; transform: translateY(12px); } }\n@keyframes pulsa { from { opacity: .55; } }\n";
   document.head.append(style);
   document.body.innerHTML = "\n  <div id=\"app\" class=\"app\"><div class=\"avvio\" role=\"status\"><span class=\"visually-hidden\">Avvio di Scadenzario…</span><div class=\"scheletro scheletro-hero\" aria-hidden=\"true\"></div><div class=\"scheletro\" aria-hidden=\"true\"></div><div class=\"scheletro\" aria-hidden=\"true\"></div></div></div>\n  <input id=\"backup-file\" class=\"visually-hidden\" type=\"file\" accept=\"application/json,.json\" tabindex=\"-1\" aria-hidden=\"true\">\n";
   document.documentElement.dataset.scadenzarioShell = SHELL_ID;
@@ -1572,7 +1537,8 @@ function pagamentoDaScadenza(d, id, chiave, oggi, idMovimento) {
   const r = trovaRicorrenza(d, id);
   return { id: idMovimento, tipo: r.tipo, importoCents: importoOccorrenza(r, chiave), categoria: r.categoria, data: chiave <= oggi ? chiave : oggi, nota: r.titolo, serieId: r.id, chiave };
 }
-// Il saldo del conto vale a fine giornata: i movimenti già registrati con quella data sono considerati inclusi.
+// Solo per i dati delle versioni precedenti (e per i test che li riproducono): l'app non chiede più il saldo
+// del conto. Il saldo vale a fine giornata: i movimenti già registrati con quella data sono considerati inclusi.
 // Le scadenze degli impegni comprese nel nuovo saldo diventano pagate (con il fondo), vedi chiudiNelSaldo.
 // daBanca: saldoCents è la cifra della banca; se i fondi stanno sullo stesso conto, il disponibile è banca − fondi.
 function impostaConto(d, { saldoCents, data, sogliaCents, daBanca = false }, oggi) {
@@ -1584,20 +1550,7 @@ function impostaConto(d, { saldoCents, data, sogliaCents, daBanca = false }, ogg
       ...(fondiSulConto === undefined ? {} : { fondiSulConto }) };
   });
 }
-// Dove stanno i soldi accantonati: true = sullo stesso conto (la banca li mostra nel saldo), false = altrove.
-function impostaFondiSulConto(d, valore, oggi) {
-  verifica(typeof valore === 'boolean', 'Scelta non valida.');
-  return conValidazione(d, oggi, next => {
-    verifica(next.conto, 'Imposta prima il saldo del conto.');
-    next.conto.fondiSulConto = valore;
-  });
-}
 function totaleFondi(movimenti) { return fondi(movimenti).reduce((t, f) => somma(t, f.cents), 0); }
-// Saldo che la banca dovrebbe mostrare: il disponibile, più i fondi se restano sullo stesso conto.
-function saldoInBanca(d) {
-  const saldo = saldoAttuale(d);
-  return saldo === null || !d.conto.fondiSulConto ? saldo : somma(saldo, totaleFondi(d.movimenti));
-}
 // Scadenze di impegni che cadono entro `data` (dal giorno in cui sono entrate nel piano), non pagate né saltate.
 // Un saldo inserito dopo la scadenza la comprende già: va chiusa usando il fondo, altrimenti il fondo resta
 // pieno e il ciclo successivo risulta coperto senza esserlo.
@@ -1633,42 +1586,10 @@ function chiudiScadenzeNelSaldo(d, oggi) {
   verifica(d.conto, 'Imposta prima il saldo del conto.');
   return conValidazione(d, oggi, next => { verifica(chiudiNelSaldo(next, next.conto.data).length > 0, 'Nessuna scadenza da chiudere.'); });
 }
-// Confronto con il saldo che si vede in banca (meglio il "disponibile").
-// differenzaCents > 0: in banca c'è di più; < 0: in banca c'è di meno (di solito spese non registrate).
-// Se i fondi stanno sullo stesso conto, il saldo nell'app comprende i fondi.
+// Categoria dei movimenti «differenza con la banca» delle versioni precedenti: esclusi dai suggerimenti.
 const CATEGORIA_DIFFERENZA = 'Non registrato';
-function confrontaConBanca(d, bancaCents, oggi) {
-  verifica(d.conto, 'Imposta prima il saldo del conto.');
-  verifica(centsConSegno(bancaCents), 'Saldo della banca non valido.');
-  const nelSaldo = scadenzeNelSaldo(d, d.conto.data);
-  const chiuso = nelSaldo.length ? conValidazione(d, oggi, next => { chiudiNelSaldo(next, next.conto.data); }) : d;
-  const appCents = saldoInBanca(chiuso);
-  return { appCents, bancaCents, differenzaCents: bancaCents - appCents, daConfermare: scadenzeAperte(d, oggi, oggi),
-    fondiSulConto: d.conto.fondiSulConto ?? null, fondiCents: totaleFondi(chiuso.movimenti), nelSaldo };
-}
-// modo: 'conferma' (coincide), 'differenza' (registra un movimento "Non registrato" pari alla differenza),
-// 'saldo' (riparte dal saldo della banca, senza movimento). In tutti i casi aggiorna la data del controllo.
-function allineaConBanca(d, bancaCents, modo, oggi, idMovimento) {
-  const { differenzaCents } = confrontaConBanca(d, bancaCents, oggi);
-  if (modo === 'saldo') return impostaConto(d, { saldoCents: bancaCents, data: oggi, sogliaCents: d.conto.sogliaCents, daBanca: true }, oggi);
-  verifica(modo === 'conferma' ? differenzaCents === 0 : modo === 'differenza' && differenzaCents !== 0, 'Allineamento non valido.');
-  return conValidazione(d, oggi, next => {
-    chiudiNelSaldo(next, next.conto.data);
-    if (modo === 'differenza') {
-      next.movimenti.push({ id: idMovimento, tipo: differenzaCents < 0 ? 'spesa' : 'entrata', importoCents: Math.abs(differenzaCents),
-        categoria: CATEGORIA_DIFFERENZA, data: oggi, nota: 'Differenza con il saldo della banca' });
-      // Se il saldo di riferimento è di oggi, il movimento deve contare: non va tra gli inclusi.
-      next.conto.inclusi = next.conto.inclusi.filter(id => id !== idMovimento);
-    }
-    next.conto.verificato = oggi;
-  });
-}
 function giorniTra(da, a) {
   return Math.round((Date.UTC(Number(a.slice(0, 4)), Number(a.slice(5, 7)) - 1, Number(a.slice(8, 10))) - Date.UTC(Number(da.slice(0, 4)), Number(da.slice(5, 7)) - 1, Number(da.slice(8, 10)))) / 86400000);
-}
-function impostaSoglia(d, sogliaCents, oggi) {
-  verifica(d.conto, 'Imposta prima il saldo del conto.');
-  return conValidazione(d, oggi, next => { next.conto.sogliaCents = sogliaCents; });
 }
 function aggiungiCategoria(d, gruppo, nome, oggi) {
   verifica(GRUPPI_CATEGORIE.includes(gruppo), 'Gruppo di categorie non valido.');
@@ -2658,9 +2579,9 @@ function giornoDelMese(mese, giorno) {
 
 function datiEsempio(oggi) {
   const mese = meseDi(oggi);
-  // Saldo di riferimento a fine del mese scorso: le scadenze del mese corrente fino a oggi risultano pagate.
-  const fineMeseScorso = giornoDelMese(spostaMese(mese, -1), 31);
-  let d = impostaConto(datiVuoti(), { saldoCents: 245000, data: fineMeseScorso, sogliaCents: 30000 }, oggi);
+  // Si parte dall'inizio del mese: le scadenze del mese corrente fino a oggi risultano pagate. Nessun conto
+  // in banca: conta solo quanto è messo da parte nel fondo.
+  let d = { ...datiVuoti(), avvio: `${mese}-01` };
   const ricorrenza = (id, tipo, titolo, importoCents, categoria, inizio, ogniMesi) =>
     ({ id: `esempio-${id}`, tipo, titolo, importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [] });
   for (const r of [
@@ -2671,7 +2592,7 @@ function datiEsempio(oggi) {
     ricorrenza('streaming', 'spesa', 'Streaming', 1399, 'Abbonamenti', giornoDelMese(mese, 3), 1),
     ricorrenza('palestra', 'spesa', 'Palestra', 3900, 'Svago', giornoDelMese(mese, 1), 1),
   ]) d = aggiungiRicorrenza(d, r, oggi);
-  // Spese grosse in arrivo, pianificate in «Acqua alla gola».
+  // Spese grosse in arrivo: le spese da preparare del Fondo.
   d = aggiungiImpegno(d, { id: 'esempio-assicurazione', titolo: 'Assicurazione auto', importoCents: 62000, categoria: 'Trasporti',
     inizio: giornoDelMese(spostaMese(mese, 5), 20), ogniMesi: 12, giaAccantonatoCents: 15000, idAccantonato: 'esempio-gia-assicurazione' }, oggi);
   d = aggiungiImpegno(d, { id: 'esempio-bollo', titolo: 'Bollo auto', importoCents: 21000, categoria: 'Trasporti',
@@ -2731,17 +2652,18 @@ function promemoriaDaProgrammare(d, oggi, adesso) {
     elenco.push({
       id: Number(`9${oggi.slice(0, 7).replace('-', '')}`),
       titolo: 'Da mettere da parte questo mese',
-      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi accantonare. Nell’app trovi «Accantona ora».`,
+      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi accantonare. Nell’app tocca «Versa» sul Fondo.`,
       quando: `${p.stipendio.data}T${ORA_PROMEMORIA_ACCANTONA}`,
-      vista: 'acqua',
+      vista: 'home',
     });
   }
   return elenco.filter(v => v.quando > adesso).sort((a, b) => a.quando.localeCompare(b.quando)).slice(0, MASSIMO_PROMEMORIA);
 }
 
 
-// Interfaccia: Home (saldo e scadenze), Scadenze, Risparmio (Acqua alla gola), Movimenti (Report), Impostazioni;
-// il «+» apre il foglio per registrare o modificare un movimento.
+// Interfaccia: Fondo (quanto hai messo da parte e le spese da preparare), Spese (promemoria e scadenze),
+// Storico (movimenti del mese), Impostazioni; il «+» apre il foglio per registrare o modificare un movimento.
+// Il conto in banca non entra mai nei conti: conta solo il saldo del fondo.
 // Regola: ogni valore inserito dall'utente o letto dai dati passa da escapeHtml prima di innerHTML.
 
 // Il bootstrap della shell sostituisce il body, non i metadati in head.
@@ -2763,31 +2685,30 @@ const archivio = creaArchivio({ storage: localStorage, locks: navigator.locks, s
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
 // Pagine. «registra» non è una pagina: apre il foglio «Nuovo movimento» sopra la pagina corrente
 // (resta accettato in ?vista= e in data-vista per le scorciatoie e i link già esistenti).
-const VISTE = ['home', 'acqua', 'scadenze', 'report', 'impostazioni'];
-// Barra di navigazione: 4 macro aree. «Home» apre subito il quadro con i dati chiave; le altre aprono un
-// sottomenu con le voci dell'area (pensato come foglio dal basso su telefono, come nelle app native).
+const VISTE = ['home', 'scadenze', 'report', 'impostazioni'];
+// Nomi delle versioni precedenti, ancora accettati in ?vista= e nei link: «acqua» era la pagina del piano.
+const ALIAS_VISTE = { acqua: 'home' };
+const vistaValida = nome => VISTE.includes(ALIAS_VISTE[nome] ?? nome) ? ALIAS_VISTE[nome] ?? nome : null;
+// Barra di navigazione: Fondo, Spese, «+», Storico, Altro. «Fondo» apre subito la carta dei risparmi; le altre
+// aprono un sottomenu con le voci dell'area (foglio dal basso su telefono, come nelle app native).
 // Una voce porta a una scheda, a una sua sezione (data-sezione) o avvia un'azione (es. registra una spesa).
 // Al centro il «+»: apre il foglio per registrare da qualsiasi pagina, sempre sotto il pollice.
 const AREE = [
-  { id: 'home', etichetta: 'Home', icona: 'home', viste: ['home'] },
-  { id: 'scadenze', etichetta: 'Scadenze', icona: 'scadenze', viste: ['scadenze'], voci: [
+  { id: 'home', etichetta: 'Fondo', icona: 'accantona', viste: ['home'] },
+  { id: 'scadenze', etichetta: 'Spese', icona: 'scadenze', viste: ['scadenze'], voci: [
     { testo: 'Prossimi pagamenti', azione: 'sezione', dati: { vista: 'scadenze', sezione: 'titolo-calendario' } },
-    { testo: 'Abbonamenti e ricorrenze', azione: 'sezione', dati: { vista: 'scadenze', sezione: 'titolo-attive' } },
-    { testo: '+ Nuova scadenza o abbonamento', azione: 'nuova-scadenza' },
+    { testo: 'Bollette, abbonamenti e ricorrenze', azione: 'sezione', dati: { vista: 'scadenze', sezione: 'titolo-attive' } },
+    { testo: '+ Nuovo promemoria di spesa', azione: 'nuova-scadenza' },
     { testo: '+ Nuova entrata ricorrente', azione: 'nuova-entrata' },
   ] },
   { id: 'nuovo', etichetta: 'Nuovo', icona: 'piu', viste: [] },
-  { id: 'risparmio', etichetta: 'Risparmio', icona: 'acqua', viste: ['acqua'], voci: [
-    { testo: 'Quanto mettere da parte questo mese', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-versare' } },
-    { testo: 'Le spese certe nel piano', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-impegni' } },
-    { testo: 'Fondo imprevisti', azione: 'sezione', dati: { vista: 'acqua', sezione: 'titolo-imprevisti' } },
-    { testo: '+ Nuova spesa futura', azione: 'nuova-spesa-futura' },
-  ] },
-  { id: 'movimenti', etichetta: 'Movimenti', icona: 'report', viste: ['report'], voci: [
-    { testo: 'Report del mese', azione: 'sezione', dati: { vista: 'report', sezione: 'titolo-categorie' } },
+  { id: 'movimenti', etichetta: 'Storico', icona: 'report', viste: ['report'], voci: [
+    { testo: 'Il mese in breve', azione: 'sezione', dati: { vista: 'report', sezione: 'titolo-categorie' } },
     { testo: 'Tutti i movimenti del mese', azione: 'sezione', dati: { vista: 'report', sezione: 'titolo-elenco' } },
-    { testo: 'Accantona in un fondo', azione: 'accantona' },
+    { testo: 'Versa o preleva dal fondo', azione: 'accantona' },
   ] },
+  // Impostazioni, backup, categorie e promemoria: quinta voce, così il «+» resta al centro.
+  { id: 'altro', etichetta: 'Altro', icona: 'impostazioni', viste: ['impostazioni'] },
 ];
 // Icone delle schede: SVG in linea (nessuna risorsa esterna), decorative: l'etichetta resta testo.
 const ICONE = {
@@ -2811,9 +2732,8 @@ const LIMITE_BACKUP = 5 * 1024 * 1024;
 let oggiMinimo = null;
 let dati = datiVuoti();
 let vista = 'home';
-// Area con il sottomenu aperto (id di AREE) oppure null; dettagli del saldo aperti in Home.
+// Area con il sottomenu aperto (id di AREE) oppure null.
 let areaAperta = null;
-let dettagliSaldoAperti = false;
 // Foglio «Nuovo movimento / Modifica»: si apre dal basso sopra la pagina corrente, che resta sotto.
 let foglio = null;             // null, 'movimento' (il «+») o 'impegno' (nuova spesa futura)
 let piuOpzioni = false;
@@ -2825,10 +2745,6 @@ let periodo = 3;
 let rigaAperta = null;          // scadenza in arrivo con le azioni secondarie aperte (Paga, Salta, Modifica)
 let meseReport = meseDi(todayIso());
 let filtroCategoria = null;
-let modificaConto = false;
-// Confronto con la banca: null, { fase: 'inserisci' } oppure { bancaCents }.
-let confronto = null;
-const GIORNI_PROMEMORIA_BANCA = 7;
 const CADENZE_IMPEGNO = [[0, 'Una volta'], [12, 'Ogni anno'], [6, 'Ogni 6 mesi'], [3, 'Ogni 3 mesi']];
 // Bozza del nuovo impegno: i campi sopravvivono ai re-render (chip) e possono arrivare da un QR code.
 const nuovaBozzaImpegno = () => ({ ripete: 12, categoria: null, nome: '', importo: '', data: '', gia: '', pagaCon: null });
@@ -2841,7 +2757,6 @@ let pagamentoAperto = null;
 const lettoreQrDisponibile = () => typeof window.BarcodeDetector === 'function';
 // Mese mostrato in «Quanto versare»: si riallinea da solo al mese corrente quando questo cambia.
 let meseAcqua = meseDi(todayIso());
-let contoNegativo = false;
 let annullaUltima = null;
 // Pagamento corretto con un importo diverso dal previsto: id del movimento da usare per le prossime scadenze.
 let propostaImporto = null;
@@ -3208,7 +3123,7 @@ function salvaMovimento() {
       return pagaSubito ? pagaScadenza(conFine, ricorrenza.id, data, oggi, idPagamento) : conFine;
     };
     messaggio = (bozza.ripete > 0 ? `Scadenza creata: ${ricorrenza.titolo} ${euro(cents)}, ${etichettaCadenza(bozza.ripete).toLowerCase()}` : `Programmata per il ${dataBreve(data)}: ${ricorrenza.titolo} ${euro(cents)}`)
-      + (nelPiano ? '. Nel piano: trovi la quota mensile in «Acqua alla gola».' : '');
+      + (nelPiano ? '. Tra le spese da preparare: trovi la quota mensile nel Fondo.' : '');
   } else {
     if (data > oggi) { erroreForm('Accantonamenti e prelievi non possono avere una data futura.', '#errore-movimento', '#data'); return; }
     const movimento = { id: nuovoId(), tipo, importoCents: cents, categoria, data };
@@ -3455,56 +3370,6 @@ function foglioMovimento() {
   </form>`;
 }
 
-// ---- Home -----------------------------------------------------------------
-// Dove stanno i soldi accantonati: decide se la banca li mostra nel saldo. Serve solo se ci sono fondi.
-function serveSceltaFondi() { return dati.conto !== null && totaleFondi(dati.movimenti) > 0; }
-function sceltaFondi() {
-  const v = dati.conto?.fondiSulConto;
-  return `<fieldset class="chips"><legend>I soldi accantonati nei fondi (${escapeHtml(euro(totaleFondi(dati.movimenti)))}) stanno</legend>
-    <button type="button" class="chip" data-action="fondi-sul-conto" data-valore="si" aria-pressed="${v === true}">Sullo stesso conto</button>
-    <button type="button" class="chip" data-action="fondi-sul-conto" data-valore="no" aria-pressed="${v === false}">Su un altro conto</button></fieldset>`;
-}
-function impostaSceltaFondi(valore) {
-  // I campi già scritti restano dopo il ridisegno (il saldo solo se l'utente l'ha cambiato).
-  const campi = ['#banca', '#soglia', '#saldo'].map(sel => [sel, document.querySelector(sel)]).filter(([, n]) => n && (n.id !== 'saldo' || n.value !== n.dataset.iniziale)).map(([sel, n]) => [sel, n.value]);
-  const ripristina = () => { for (const [sel, v] of campi) { const n = document.querySelector(sel); if (n) n.value = v; } };
-  const esito = commit(d => impostaFondiSulConto(d, valore, todayIso()));
-  if (esito?.then) esito.then(ripristina); else ripristina();
-}
-function formConto(oggi) {
-  const attuale = saldoInBanca(dati), sulConto = dati.conto?.fondiSulConto === true;
-  const valore = attuale === null ? '' : importoPerCampo(Math.abs(attuale));
-  return `<form id="form-conto" class="form-conto" novalidate autocomplete="off">
-    ${serveSceltaFondi() ? sceltaFondi() : ''}
-    <div class="riga-campi">
-      <label class="campo" for="saldo"><span>${sulConto ? 'Saldo in banca oggi, fondi compresi (€)' : 'Saldo del conto oggi (€)'}</span><input id="saldo" inputmode="decimal" placeholder="es. 1.250,00" value="${escapeHtml(valore)}" data-iniziale="${escapeHtml(valore)}" aria-describedby="errore-conto" required></label>
-      <label class="campo" for="soglia"><span>Soglia minima da non superare (€)</span><input id="soglia" inputmode="decimal" placeholder="0" value="${dati.conto?.sogliaCents ? escapeHtml(importoPerCampo(dati.conto.sogliaCents)) : ''}"></label>
-    </div>
-    <button type="button" class="chip" data-action="saldo-negativo" aria-pressed="${contoNegativo}">Conto in rosso (saldo negativo)</button>
-    <input id="saldo-data" type="hidden" value="${escapeHtml(oggi)}">
-    <p class="errore" id="errore-conto" role="alert"></p>
-    <div class="azioni"><button class="button primario" type="submit">Salva saldo</button>${dati.conto ? '<button class="button" type="button" data-action="annulla-conto">Annulla</button>' : ''}</div>
-  </form>`;
-}
-function salvaConto() {
-  const oggi = todayIso();
-  let saldo = leggiImportoConSegno(valoreCampo('#saldo'));
-  if (saldo === null) { erroreForm('Inserisci il saldo del conto, ad esempio 1.250,00.', '#errore-conto', '#saldo'); return; }
-  if (contoNegativo && saldo !== 0) saldo = -Math.abs(saldo);
-  const testoSoglia = valoreCampo('#soglia').trim();
-  const soglia = testoSoglia === '' || leggiImportoConSegno(testoSoglia) === 0 ? 0 : leggiImporto(testoSoglia);
-  if (soglia === null) { erroreForm('Soglia minima non valida: lascia vuoto o inserisci un importo.', '#errore-conto', '#soglia'); return; }
-  if (serveSceltaFondi() && dati.conto.fondiSulConto === undefined) { erroreForm('Indica dove stanno i soldi accantonati: sullo stesso conto o su un altro.', '#errore-conto', '#saldo'); return; }
-  commit(d => impostaConto(d, { saldoCents: saldo, data: oggi, sogliaCents: soglia, daBanca: true }, oggi), {
-    messaggio: `Saldo impostato: ${euro(saldo)} al ${dataBreve(oggi)}.${testoNelSaldo(scadenzeNelSaldo(dati, oggi))}`,
-    dopo: () => { modificaConto = false; contoNegativo = false; },
-    errore: m => erroreForm(m, '#errore-conto', '#saldo'),
-  });
-}
-// Scadenze di impegni che il nuovo saldo comprende già: diventano pagate usando il fondo.
-function testoNelSaldo(elenco) {
-  return elenco.length ? ` Già comprese nel saldo e pagate con il fondo: ${elenco.map(s => `${s.titolo} del ${dataBreve(s.chiave)}`).join(', ')}.` : '';
-}
 function idsNelSaldo(elenco) { return new Set(elenco.flatMap(s => [idNelSaldo(s.serieId, s.chiave), `${idNelSaldo(s.serieId, s.chiave)}:fondo`])); }
 function righeScadenze(elenco) {
   return `<ul class="righe">${elenco.map(s => `<li class="riga riga-scadenza${s.scaduta ? ' scaduta' : ''}">
@@ -3538,7 +3403,9 @@ function righeProssime(elenco) {
     <button type="button" class="button piccolo" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button>
   </li>`).join('')}</ul>`;
 }
-const PROSSIME_HOME = 5;
+const PROSSIME_HOME = 3;
+// Nelle righe una spesa che non si ripete è «Una volta» («Mai» resta solo come scelta di «Si ripete»).
+const cadenzaRiga = mesi => mesi === 0 ? 'Una volta' : etichettaCadenza(mesi);
 // Riquadro in evidenza in cima a ogni scheda: una cifra chiave, un anello facoltativo e fino a tre cifre di contorno.
 function heroScheda({ etichetta, cifra, negativo = false, nota = '', stat = [], anello = null, extra = '' }) {
   return `<section class="card hero hero-scheda" aria-label="${escapeHtml(etichetta)}">
@@ -3554,110 +3421,37 @@ function heroScheda({ etichetta, cifra, negativo = false, nota = '', stat = [], 
 // Home: un colpo d'occhio. Saldo in evidenza, quanto accantonare, cosa scade, come stanno le spese certe.
 // Registrare e modificare restano nelle schede dedicate.
 // La Home guarda sempre 3 mesi avanti: il periodo scelto in Scadenze vale solo per quel calendario.
-// Riepilogo compatto in cima a Scadenze e Acqua alla gola: tre cifre su una riga, non un riquadro a tutto schermo.
+// Riepilogo compatto in cima a Spese: tre cifre su una riga, non un riquadro a tutto schermo.
 function riepilogo(etichetta, voci) {
   return `<section class="card hero hero-compatta" aria-label="${escapeHtml(etichetta)}"><div class="hero-stat">${voci.map(([e, valore, sotto]) => `<div><span>${escapeHtml(e)}</span><strong>${escapeHtml(valore)}</strong>${sotto ? `<small>${escapeHtml(sotto)}</small>` : ''}</div>`).join('')}</div></section>`;
 }
-const MESI_HOME = 3;
-function vistaHome() {
-  const oggi = todayIso(), q = quadro(dati, oggi, MESI_HOME);
-  let saldo;
-  if (dati.conto && confronto && !modificaConto) {
-    saldo = pannelloConfronto(oggi);
-  } else if (primoAvvio()) {
-    saldo = benvenuto(oggi);
-  } else if (!dati.conto || modificaConto) {
-    saldo = `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">${dati.conto ? 'Correggi il saldo' : 'Saldo del conto'}</h1>
-      <p class="nota-piccola">${dati.conto ? 'Inserisci il saldo che vedi oggi in banca: i movimenti già registrati oggi sono considerati inclusi.' : 'Inserisci una volta il saldo attuale del conto: da qui l’app lo aggiorna con entrate, uscite e accantonamenti.'}</p>${formConto(oggi)}</section>`;
-  } else {
-    saldo = null; // il riquadro principale usa anche il piano: si costruisce sotto
-  }
-  const p = dati.conto && !modificaConto && !confronto ? pianoAccantonamenti(dati, oggi) : null;
-  if (saldo === null) saldo = heroSaldo(oggi, q, p);
-  return `${saldo}
-  ${rigaBackup(oggi)}
-  ${p ? cardAccantonaHome(oggi, p) : ''}
-  ${primoAvvio() ? '' : cardProssimiPagamenti(q)}
-  ${p ? cardSpeseCerte(p) : ''}`;
-}
-// I due dati chiave in cima alla Home, visibili appena si apre l'app: quanto mettere da parte
-// questo mese e la prossima spesa da pagare (prima quelle scadute da confermare).
-function quandoScade(oggi, data) {
-  const g = giorniTra(oggi, data);
-  return g < 0 ? (g === -1 ? 'scaduta ieri' : `scaduta da ${-g} giorni`) : g === 0 ? 'oggi' : g === 1 ? 'domani' : `fra ${g} giorni`;
-}
-function datiChiave(oggi, q, p) {
-  const attivi = p ? p.impegni.filter(v => v.stato !== 'concluso') : [];
-  let risparmio;
-  if (!p || (!attivi.length && !p.imprevisti)) {
-    risparmio = `<button type="button" class="chiave" data-action="nuova-spesa-futura"><span class="chiave-etichetta">Da mettere da parte</span><strong class="chiave-cifra">—</strong><small>Programma le spese certe ›</small></button>`;
-  } else if (p.soloSpese) {
-    risparmio = `<button type="button" class="chiave" data-action="sezione" data-vista="acqua" data-sezione="titolo-versare"><span class="chiave-etichetta">Da mettere da parte</span><strong class="chiave-cifra">0,00 €</strong><small>questo mese solo spese fisse ›</small></button>`;
-  } else if (p.daVersareCents > 0) {
-    risparmio = `<button type="button" class="chiave chiave-attenzione" data-action="sezione" data-vista="acqua" data-sezione="titolo-versare"><span class="chiave-etichetta">Da mettere da parte questo mese</span><strong class="chiave-cifra">${escapeHtml(euro(p.daVersareCents))}</strong><small>${p.versatoMeseCents > 0 ? `già messi ${escapeHtml(euro(p.versatoMeseCents))} ›` : 'vedi dove ›'}</small></button>`;
-  } else {
-    risparmio = `<button type="button" class="chiave chiave-ok" data-action="sezione" data-vista="acqua" data-sezione="titolo-versare"><span class="chiave-etichetta">Da mettere da parte questo mese</span><strong class="chiave-cifra">✓ Fatto</strong><small>messi ${escapeHtml(euro(p.versatoMeseCents))} ›</small></button>`;
-  }
-  const spese = q.scadenze.filter(s => s.tipo === 'spesa');
-  const prossima = spese.find(s => s.scaduta) ?? spese[0];
-  const scadenza = prossima
-    ? `<button type="button" class="chiave${prossima.scaduta ? ' chiave-attenzione' : ''}" data-action="vista" data-vista="scadenze"><span class="chiave-etichetta">${prossima.scaduta ? 'Da confermare' : 'Prossima scadenza'}</span><strong class="chiave-cifra">${escapeHtml(euro(prossima.importoCents))}</strong><small>${escapeHtml(prossima.titolo)} · ${escapeHtml(quandoScade(oggi, prossima.data))} ›</small></button>`
-    : `<button type="button" class="chiave" data-action="vista" data-vista="scadenze"><span class="chiave-etichetta">Prossima scadenza</span><strong class="chiave-cifra">—</strong><small>nessuna fino al ${escapeHtml(dataBreve(q.fine))} ›</small></button>`;
-  return `<div class="dati-chiave">${risparmio}${scadenza}</div>`;
-}
-function heroSaldo(oggi, q, p) {
-  const fine = escapeHtml(dataBreve(q.fine));
-  const avviso = q.sottoSogliaData ? `<p class="avviso-riga" role="note"><strong>! Attenzione:</strong> il saldo previsto scende sotto la soglia di ${escapeHtml(euro(q.sogliaCents))} il ${escapeHtml(dataBreve(q.sottoSogliaData))}.</p>` : '';
-  const rapida = (azione, icon, testo, extra = '') => `<button type="button" class="rapida" data-action="${azione}"${extra}><span class="rapida-cerchio">${icona(icon)}</span><span>${testo}</span></button>`;
-  return `<section class="card hero saldo-hero" aria-labelledby="titolo-saldo">
-    <h1 id="titolo-saldo" class="hero-etichetta">Saldo disponibile</h1>
-    <p class="saldo-grande hero-cifra${q.saldoCents < 0 ? ' negativo' : ''}">${escapeHtml(euro(q.saldoCents))}</p>
-    ${datiChiave(oggi, q, p)}
-    ${avviso}
-    ${giorniTra(dati.conto.verificato, oggi) > GIORNI_PROMEMORIA_BANCA ? rigaControlloBanca(oggi) : ''}
-    <nav class="azioni-rapide" aria-label="Azioni rapide">
-      ${rapida('registra-tipo', 'uscita', 'Spesa', ' data-tipo="spesa"')}
-      ${rapida('registra-tipo', 'entrata', 'Entrata', ' data-tipo="entrata"')}
-      ${rapida('accantona', 'accantona', 'Accantona')}
-      ${rapida('confronta-banca', 'banca', 'Banca')}
-    </nav>
-    <details class="dettagli-saldo" id="dettagli-saldo"${dettagliSaldoAperti ? ' open' : ''}><summary>Dettagli del saldo</summary>
-    <p class="nota-piccola">Dal saldo del ${escapeHtml(dataBreve(dati.conto.data))} più i movimenti registrati.</p>
-    ${giorniTra(dati.conto.verificato, oggi) > GIORNI_PROMEMORIA_BANCA ? '' : rigaControlloBanca(oggi)}
-    <div class="hero-stat">
-      <div><span>${dati.ricorrenze.some(r => r.fondo) ? 'Puoi accantonare ancora (oltre al piano)' : 'Puoi accantonare'}</span><strong>${escapeHtml(euro(q.accantonabileCents))}</strong><small>senza scendere sotto ${escapeHtml(euro(q.sogliaCents))} fino al ${fine}</small></div>
-      <div><span>Saldo previsto al ${fine}</span><strong>${escapeHtml(euro(q.saldoFineCents))}</strong><small>punto più basso ${escapeHtml(euro(q.minimoCents))} il ${escapeHtml(dataBreve(q.minimoData))}</small></div>
-      <div><span>Accantonato nei fondi</span><strong>${escapeHtml(euro(q.accantonatoCents))}</strong><small>${q.fondi.length ? q.fondi.map(f => `${escapeHtml(f.nome)} ${escapeHtml(euro(f.cents))}`).join(' · ') : 'nessun fondo'}</small></div>
-    </div>
-    </details>
-  </section>`;
-}
-// Prossimi pagamenti: prima quelli da confermare, poi i primi in arrivo. L'elenco completo è in Scadenze.
-function cardProssimiPagamenti(q) {
-  const scadute = q.scadenze.filter(s => s.scaduta), future = q.scadenze.filter(s => !s.scaduta);
-  const tutte = future.length > PROSSIME_HOME ? `Tutte le scadenze (${future.length})` : 'Tutte le scadenze';
+// Sul Fondo: solo i pagamenti da confermare (scaduti) e quelli dei prossimi 7 giorni. L'elenco completo è in Spese.
+const GIORNI_FONDO = 7;
+function prossimiDaConfermare(oggi) {
+  const scadenze = quadro(dati, oggi, 1).scadenze.filter(s => s.scaduta || giorniTra(oggi, s.data) <= GIORNI_FONDO);
+  if (!scadenze.length) return '';
+  const scadute = scadenze.filter(s => s.scaduta), future = scadenze.filter(s => !s.scaduta);
   return `<section class="card" aria-labelledby="titolo-scadenze">
-    <h2 id="titolo-scadenze">Prossimi pagamenti</h2>
+    <h2 id="titolo-scadenze">Da pagare questa settimana</h2>
     ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}${future.length ? '<h3>In arrivo</h3>' : ''}` : ''}
-    ${future.length ? righeProssime(future.slice(0, PROSSIME_HOME)) : scadute.length ? '' : statoVuoto(`Nessuna scadenza fino al ${dataBreve(q.fine)}.`)}
-    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="scadenze">${tutte}</button></div>
+    ${future.length ? righeProssime(future.slice(0, PROSSIME_HOME)) : ''}
+    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="scadenze">${future.length > PROSSIME_HOME ? `Tutte le spese (${future.length})` : 'Tutte le spese'}</button></div>
   </section>`;
 }
 // ---- Primo avvio e dati di esempio --------------------------------------
 function primoAvvio() {
-  return !dati.conto && !dati.movimenti.length && !dati.ricorrenze.length && dati.archivioV3 === null && !modificaConto;
+  return !dati.movimenti.length && !dati.ricorrenze.length && dati.archivioV3 === null;
 }
-function benvenuto(oggi) {
+function benvenuto() {
   return `<section class="card benvenuto" aria-labelledby="titolo-benvenuto">
     <h1 id="titolo-benvenuto">Benvenuto in Scadenzario</h1>
-    <p>Il saldo vero del conto, le scadenze in arrivo e un piano per non farti sorprendere dalle spese grosse. Tutto resta su questo dispositivo, anche offline.</p>
+    <p>Metti da parte un po’ ogni mese per le spese che sai che arriveranno: quando arrivano, i soldi ci sono. Il conto in banca non serve: conta solo quanto hai messo da parte. Tutto resta ${doveStannoIDati()}, anche offline.</p>
     <ol class="passi">
-      <li><strong>Inserisci il saldo del conto</strong> che vedi oggi in banca.</li>
-      <li><strong>Aggiungi scadenze e abbonamenti</strong>: affitto, bollette, stipendio.</li>
-      <li><strong>Pianifica le spese grosse</strong> in «Acqua alla gola»: assicurazione, tasse, bollo.</li>
+      <li><strong>Scegli le spese da preparare</strong>: assicurazione, bollo, tasse, manutenzioni.</li>
+      <li><strong>Versa ogni mese</strong> la cifra che ti indica l’app: ogni spesa ha la sua barra.</li>
+      <li><strong>Se vuoi</strong>, aggiungi bollette e abbonamenti come promemoria: non toccano i risparmi.</li>
     </ol>
-    <h2 class="etichetta">1. Saldo del conto</h2>
-    ${formConto(oggi)}
+    <div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Prima spesa da preparare</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button></div>
     <div class="azioni secondarie">
       <button class="button" type="button" data-action="carica-esempio">Prova con dati di esempio</button>
       <button class="button" type="button" data-action="scegli-backup">Ripristina un backup</button>
@@ -3670,7 +3464,7 @@ function caricaEsempio() {
 }
 function esciEsempio() {
   conferma({ titolo: 'Iniziare con i tuoi dati?', testo: 'I dati di esempio, e quello che hai aggiunto provando, vengono cancellati.', scelte: [{ etichetta: 'Cancella e inizia', valore: true }], distruttivo: true },
-    () => commit(() => datiVuoti(), { messaggio: 'Pronto: inserisci il saldo del tuo conto per iniziare.', dopo: () => { resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; } }));
+    () => commit(() => datiVuoti(), { messaggio: 'Pronto: aggiungi la prima spesa da preparare.', dopo: () => { resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; } }));
 }
 // Promemoria backup in Home: compare solo se ci sono modifiche non salvate in un backup da un po'.
 function rigaBackup(oggi) {
@@ -3686,134 +3480,26 @@ function testoUltimoBackup() {
   const n = giorniTra(u.data, todayIso());
   return `Ultimo backup: ${dataBreve(u.data)} (${n === 0 ? 'oggi' : n === 1 ? 'ieri' : `${n} giorni fa`})${archivio.revisione > u.revisione ? ', con modifiche successive' : ', nessuna modifica dopo'}.`;
 }
-function rigaControlloBanca(oggi) {
-  const giorni = giorniTra(dati.conto.verificato, oggi);
-  const quando = giorni === 0 ? 'oggi' : giorni === 1 ? 'ieri' : `${giorni} giorni fa`;
-  if (giorni > GIORNI_PROMEMORIA_BANCA) return `<p class="avviso-riga" role="note"><strong>Controllo consigliato:</strong> l’ultimo confronto con la banca è di ${escapeHtml(quando)}. <button class="text-button" type="button" data-action="confronta-banca">Confronta ora</button></p>`;
-  return `<p class="nota-piccola">Ultimo controllo con la banca: ${escapeHtml(quando)}.</p>`;
-}
-function pannelloConfronto(oggi) {
-  if (confronto.fase === 'inserisci') {
-    return `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">Confronta con la banca</h1>
-      <p class="nota-piccola">Apri l’app della banca e copia il <strong>saldo disponibile</strong> (non quello contabile). L’app ti dirà se coincide.${dati.conto.fondiSulConto && serveSceltaFondi() ? ` Al saldo dell’app si aggiungono i ${escapeHtml(euro(totaleFondi(dati.movimenti)))} accantonati, perché stanno sullo stesso conto.` : ''}</p>
-      <form id="form-banca" class="form-conto" novalidate autocomplete="off">
-        ${serveSceltaFondi() ? sceltaFondi() : ''}
-        <label class="campo" for="banca"><span>Saldo disponibile in banca oggi (€)</span><input id="banca" inputmode="decimal" placeholder="es. 1.250,00" aria-describedby="errore-banca" required></label>
-        <button type="button" class="chip" data-action="saldo-negativo" aria-pressed="${contoNegativo}">Conto in rosso (saldo negativo)</button>
-        <p class="errore" id="errore-banca" role="alert"></p>
-        <div class="azioni"><button class="button primario" type="submit">Confronta</button><button class="button" type="button" data-action="annulla-confronto">Annulla</button></div>
-      </form></section>`;
-  }
-  const c = confrontaConBanca(dati, confronto.bancaCents, oggi);
-  const intestazione = `<div class="cifre"><div><span>Saldo nell’app</span><strong>${escapeHtml(euro(c.appCents))}</strong>${c.fondiSulConto && c.fondiCents > 0 ? `<small>compresi ${escapeHtml(euro(c.fondiCents))} nei fondi</small>` : ''}</div><div><span>Saldo in banca</span><strong>${escapeHtml(euro(c.bancaCents))}</strong></div><div><span>Differenza</span><strong class="${c.differenzaCents < 0 ? 'negativo' : c.differenzaCents > 0 ? 'importo-entrata' : ''}">${c.differenzaCents > 0 ? '+' : ''}${escapeHtml(euro(c.differenzaCents))}</strong></div></div>`;
-  if (c.differenzaCents === 0) {
-    return `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">Il saldo coincide con la banca</h1>${intestazione}
-      ${notaNelSaldo(c.nelSaldo)}<div class="azioni"><button class="button primario" type="button" data-action="allinea" data-modo="conferma">Fatto</button></div></section>`;
-  }
-  const verso = c.differenzaCents < 0 ? `In banca ci sono ${euro(-c.differenzaCents)} in meno: di solito sono spese non registrate.` : `In banca ci sono ${euro(c.differenzaCents)} in più: di solito è un’entrata non registrata.`;
-  return `<section class="card saldo-card" aria-labelledby="titolo-saldo"><h1 id="titolo-saldo">Il saldo non coincide</h1>${intestazione}
-    <p>${escapeHtml(verso)}</p>
-    ${notaNelSaldo(c.nelSaldo)}
-    ${c.daConfermare.length ? `<h3 class="titolo-scadute">Prima controlla: scadenze non ancora confermate (${c.daConfermare.length})</h3>${righeScadenze(c.daConfermare)}` : ''}
-    <p class="nota-piccola">Se manca un movimento che ricordi, registralo da Registra e torna qui: la differenza si aggiorna.</p>
-    <div class="azioni">
-      <button class="button primario" type="button" data-action="allinea" data-modo="differenza">Registra la differenza come «Non registrato»</button>
-      <button class="button" type="button" data-action="allinea" data-modo="saldo">Imposta come nuovo saldo</button>
-      <button class="button" type="button" data-action="annulla-confronto">Annulla</button>
-    </div>
-    <p class="nota-piccola">«Non registrato» resta nel Report tra le spese (o le entrate), così vedi quanto ti sfugge ogni mese. «Nuovo saldo» riparte da oggi senza aggiungere movimenti.</p>
-  </section>`;
-}
-function notaNelSaldo(elenco) {
-  return elenco.length ? `<p class="nota-piccola">Già comprese nel saldo, quindi pagate con il loro fondo: ${elenco.map(s => `${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.chiave))}`).join(', ')}.</p>` : '';
-}
-function salvaBanca() {
-  let cents = leggiImportoConSegno(valoreCampo('#banca'));
-  if (cents === null) { erroreForm('Inserisci il saldo che vedi in banca, ad esempio 1.250,00.', '#errore-banca', '#banca'); return; }
-  if (serveSceltaFondi() && dati.conto.fondiSulConto === undefined) { erroreForm('Indica dove stanno i soldi accantonati: sullo stesso conto o su un altro.', '#errore-banca', '#banca'); return; }
-  if (contoNegativo && cents !== 0) cents = -Math.abs(cents);
-  confronto = { bancaCents: cents };
-  contoNegativo = false;
-  render();
-}
-function allinea(modo) {
-  if (typeof confronto?.bancaCents !== 'number') return;
-  const oggi = todayIso(), banca = confronto.bancaCents, id = nuovoId();
-  const contoPrima = JSON.parse(JSON.stringify(dati.conto));
-  // Annulla: ripristina solo il conto e toglie il movimento di differenza e le scadenze chiuse perché comprese nel saldo.
-  const chiuse = idsNelSaldo(scadenzeNelSaldo(dati, modo === 'saldo' ? oggi : dati.conto.data));
-  const annulla = d => ({ ...d, conto: contoPrima, movimenti: d.movimenti.filter(m => m.id !== id && !chiuse.has(m.id)) });
-  const messaggi = { conferma: 'Saldo verificato con la banca.', differenza: 'Differenza registrata: il saldo ora coincide con la banca.', saldo: `Nuovo saldo: ${euro(banca)} al ${dataBreve(oggi)}.` };
-  const fatto = () => { confronto = null; };
-  if (modo === 'conferma') commit(d => allineaConBanca(d, banca, 'conferma', oggi), { messaggio: messaggi.conferma, dopo: fatto });
-  else if (modo === 'differenza' || modo === 'saldo') commitAnnullabile(d => allineaConBanca(d, banca, modo, oggi, id), annulla, messaggi[modo], fatto);
-}
 function pagata(serieId, chiave) {
   const oggi = todayIso(), id = nuovoId();
   const r = dati.ricorrenze.find(x => x.id === serieId);
   if (!r) return;
   const pagamento = pagamentoDaScadenza(dati, serieId, chiave, oggi, id);
-  // Anteprima pura (nessun salvataggio) per dire subito quanto esce dal fondo e quanto dal saldo.
+  // Anteprima pura (nessun salvataggio) per dire subito quanto esce dal fondo e quanto resta da pagare a parte.
   let dalFondo = 0;
   try { dalFondo = pagaScadenza(dati, serieId, chiave, oggi, id).movimenti.find(m => m.id === `${id}:fondo`)?.importoCents ?? 0; } catch { /* l'errore lo mostra commit */ }
   commitAnnullabile(d => pagaScadenza(d, serieId, chiave, oggi, id), d => eliminaMovimento(d, id, todayIso()),
   r.fondo
-    ? `Pagata: ${r.titolo} ${euro(pagamento.importoCents)} · dal fondo ${euro(dalFondo)}, dal saldo ${euro(pagamento.importoCents - dalFondo)}.`
+    ? `Pagata: ${r.titolo} ${euro(pagamento.importoCents)} · dal fondo ${euro(dalFondo)}${pagamento.importoCents > dalFondo ? `, a parte ${euro(pagamento.importoCents - dalFondo)}` : ''}.`
     : `${r.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${r.titolo} ${euro(pagamento.importoCents)} il ${dataBreve(pagamento.data)}. Importo o data diversi? Tocca il movimento per correggerlo.`);
 }
 
-// ---- Acqua alla gola --------------------------------------------------------
-// Home, «Questo mese»: quanto accantonare, a che punto sei e se le entrate bastano.
-function cardAccantonaHome(oggi, p) {
-  const attivi = p.impegni.filter(v => v.stato !== 'concluso');
-  if (!attivi.length && !p.imprevisti) {
-    return `<section class="card accantona-home" aria-labelledby="titolo-accantona">
-      <h2 id="titolo-accantona">Programma le spese certe</h2>
-      <p>Assicurazione, tasse, bollo, manutenzioni: inseriscile una volta e l’app ti dice quanto mettere da parte ogni mese per avere i soldi pronti.${p.candidati.length ? ` Hai già ${p.candidati.length} ${p.candidati.length === 1 ? 'scadenza grossa da preparare' : 'scadenze grosse da preparare'}.` : ''}</p>
-      <div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Spesa futura</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button></div>
-    </section>`;
-  }
-  const ritardo = attivi.reduce((t, v) => t + (v.ritardoCents ?? 0), 0);
-  const titolo = p.soloSpese ? 'Questo mese: solo spese fisse' : p.daVersareCents > 0 ? (p.stipendio?.arrivato ? `Incasso «${p.stipendio.titolo}» arrivato: da accantonare` : 'Da accantonare questo mese') : 'Accantonamento del mese fatto';
-  // Promemoria: le quote si versano dopo l'incasso dello stipendio (entrata mensile più grande).
-  const attesa = p.stipendio && !p.stipendio.arrivato && p.daVersareCents > 0 && !p.soloSpese ? ` Incasso «${p.stipendio.titolo}» previsto il ${dataBreve(p.stipendio.data)}: accantona dopo l’incasso.` : '';
-  const cifra = p.soloSpese ? p.versatoMeseCents : p.daVersareCents > 0 ? p.daVersareCents : p.versatoMeseCents;
-  // Anello: quota del mese già messa da parte (testo equivalente nell'etichetta accessibile).
-  const fatto = p.quotaMeseCents > 0 ? Math.min(100, Math.round(p.versatoMeseCents / p.quotaMeseCents * 100)) : 100;
-  return `<section class="card mese-home accantona-home" aria-labelledby="titolo-accantona">
-    <div class="hero-testa">
-      <div>
-        <h2 id="titolo-accantona" class="hero-etichetta">${escapeHtml(titolo)}</h2>
-        <p class="hero-cifra">${escapeHtml(euro(cifra))}</p>
-      </div>
-      <div class="anello" style="--p:${fatto}" role="img" aria-label="Quota del mese messa da parte al ${fatto}%"><span aria-hidden="true">${fatto}%<small>del mese</small></span></div>
-    </div>
-    <p class="nota-piccola">${p.quoteCostanti ? 'Cifra costante del mese' : 'Quota del mese'} ${escapeHtml(euro(p.quotaMeseCents))}, già messi da parte ${escapeHtml(euro(p.versatoMeseCents))}.${escapeHtml(attesa)} Le spese di tutti i giorni non cambiano questa cifra.</p>
-    ${verdettoHome(oggi)}
-    ${ritardo > 0 ? `<p class="avviso-riga" role="note"><strong>In ritardo di ${escapeHtml(euro(ritardo))}</strong> rispetto a quote costanti: le prossime quote sono un po’ più alte per recuperare.</p>` : ''}
-    <div class="azioni">${p.daVersareCents > 0 && !p.soloSpese ? `<button class="button primario" type="button" data-action="accantona-piano">Accantona ${escapeHtml(euro(p.daVersareCents))} ora</button>` : ''}<button class="button" type="button" data-action="vista" data-vista="acqua">Piano completo</button></div>
-  </section>`;
-}
 // Verdetto in una riga: le entrate del mese bastano per spese fisse e quote? Testo + simbolo.
-function verdettoHome(oggi) {
+function verdettoMese(oggi) {
   const fa = fabbisognoMese(dati, oggi).fattibilita;
   if (fa.stato === 'senza-entrate') return '';
   if (fa.stato === 'fattibile') return `<p><span class="badge badge-ok">✓ Le entrate del mese bastano · restano ${escapeHtml(euro(fa.scartoCents))}</span></p>`;
   return `<p><span class="badge badge-ritardo">! ${fa.stato === 'solo-spese' ? 'Le entrate coprono solo le spese fisse' : 'Entrate del mese non sufficienti'} · mancano ${escapeHtml(euro(-fa.scartoCents))}</span></p>`;
-}
-// Home, spese certe: copertura delle prossime tre e del fondo imprevisti.
-function cardSpeseCerte(p) {
-  const attivi = p.impegni.filter(v => v.stato !== 'concluso');
-  if (!attivi.length && !p.imprevisti) return '';
-  const prossimi = attivi.slice(0, 3).map(v => `<li>
-      <div class="barra-testa"><span>${escapeHtml(v.ricorrenza.titolo)} <span class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))}</span></span><span class="barra-valore">${escapeHtml(euro(v.fondoCents))} / ${escapeHtml(euro(v.importoCents))}</span></div>
-      <div class="barra-traccia" role="img" aria-label="Coperto al ${v.coperturaPercento}%"><div class="barra barra-fondo" style="width:${Math.max(v.coperturaPercento ? 1 : 0, v.coperturaPercento)}%"></div></div>
-      <p class="riga-dettaglio">${statoCopertura(v)}</p></li>`).join('');
-  return `<section class="card" aria-labelledby="titolo-spese-certe">
-    ${attivi.length ? `<h2 id="titolo-spese-certe">Prossime spese certe</h2><ul class="barre">${prossimi}</ul>` : '<h2 id="titolo-spese-certe">Fondo imprevisti</h2>'}
-    ${p.imprevisti ? `<p class="riga-dettaglio">Fondo imprevisti ${escapeHtml(euro(p.imprevisti.fondoCents))} su ${escapeHtml(euro(p.imprevisti.obiettivoCents))} (${p.imprevisti.coperturaPercento}%).</p>` : ''}
-    <div class="azioni"><button class="button" type="button" data-action="vista" data-vista="acqua">Apri «Acqua alla gola»</button></div>
-  </section>`;
 }
 // Stato leggibile di un impegno: coperto, in ritardo, in linea. Testo + simbolo, mai solo colore.
 function statoCopertura(v) {
@@ -3849,8 +3535,44 @@ function confermaGiaNelSaldo() {
     d => ({ ...d, movimenti: d.movimenti.filter(m => !ids.has(m.id)), conto: { ...d.conto, inclusi: d.conto.inclusi.filter(x => !ids.has(x)) } }),
     'Scadenze segnate pagate: il fondo è stato usato.');
 }
-function vistaAcqua() {
-  const oggi = todayIso(), p = pianoAccantonamenti(dati, oggi), meseOggi = meseDi(oggi);
+// ---- Fondo: la schermata principale ------------------------------------------------------------------
+// In cima la carta del fondo: quanto hai messo da parte (un solo saldo, indipendente dalla banca), quanto
+// serve per le spese scelte e quanto versare questo mese. Sotto, ogni spesa scelta con la sua barra.
+// Spese ed entrate normali non toccano questo saldo.
+function cartaFondo(oggi, p, r) {
+  const attivi = p.impegni.filter(v => v.stato !== 'concluso');
+  const conPiano = attivi.length > 0 || Boolean(p.imprevisti);
+  const copertura = r.obiettivoCents
+    ? `<p class="nota-piccola">Per le spese scelte servono ${escapeHtml(euro(r.obiettivoCents))}: ${r.mancaCents ? `ne mancano ${escapeHtml(euro(r.mancaCents))}` : 'sono tutte coperte'}.</p>
+      <div class="barra-traccia" role="img" aria-label="Spese scelte coperte al ${r.coperturaPercento}%"><div class="barra barra-fondo" style="width:${Math.max(r.coperturaPercento ? 1 : 0, r.coperturaPercento)}%"></div></div>`
+    : '<p class="nota-piccola">Scegli le spese da preparare: l’app ti dice quanto versare ogni mese per averle coperte in tempo.</p>';
+  let mese = '';
+  if (conPiano) {
+    const ritardo = attivi.reduce((t, v) => t + (v.ritardoCents ?? 0), 0);
+    // Le quote si versano dopo l'incasso dello stipendio (entrata mensile più grande), se c'è.
+    const attesa = !p.stipendio || p.daVersareCents === 0 || p.soloSpese ? ''
+      : p.stipendio.arrivato ? ` «${escapeHtml(p.stipendio.titolo)}» è arrivato: è il momento di versare.`
+      : ` Arriva «${escapeHtml(p.stipendio.titolo)}» il ${escapeHtml(dataBreve(p.stipendio.data))}: versa dopo l’incasso.`;
+    const stato = p.soloSpese ? 'Questo mese hai scelto di non versare.'
+      : p.daVersareCents > 0 ? `Questo mese versa <strong>${escapeHtml(euro(p.daVersareCents))}</strong>${p.versatoMeseCents ? ` (già messi ${escapeHtml(euro(p.versatoMeseCents))})` : ''}.`
+      : `✓ Questo mese fatto: messi ${escapeHtml(euro(p.versatoMeseCents))}.`;
+    mese = `<p class="carta-mese">${stato}${attesa}</p>
+    ${ritardo > 0 ? `<p class="avviso-riga" role="note"><strong>In ritardo di ${escapeHtml(euro(ritardo))}</strong>: le prossime quote sono un po’ più alte per recuperare.</p>` : ''}
+    ${verdettoMese(oggi)}`;
+  }
+  const versa = conPiano && p.daVersareCents > 0 && !p.soloSpese ? `<button class="button primario" type="button" data-action="accantona-piano">Versa ${escapeHtml(euro(p.daVersareCents))}</button>` : '';
+  return `<section class="card hero carta-fondo" aria-labelledby="titolo-fondo">
+    <h1 id="titolo-fondo" class="hero-etichetta">Messo da parte</h1>
+    <p class="hero-cifra carta-cifra">${escapeHtml(euro(r.messoDaParteCents))}</p>
+    ${copertura}
+    ${mese}
+    <div class="azioni">${versa}<button class="button" type="button" data-action="accantona">Versa o preleva</button></div>
+  </section>`;
+}
+function vistaHome() {
+  const oggi = todayIso();
+  if (primoAvvio()) return benvenuto();
+  const p = pianoAccantonamenti(dati, oggi), meseOggi = meseDi(oggi);
   const attivi = p.impegni.filter(v => v.stato !== 'concluso');
   const fra = chiave => { const n = mesiTra(meseOggi, meseDi(chiave)); return chiave < oggi ? 'scaduta' : n <= 0 ? 'questo mese' : n === 1 ? 'il mese prossimo' : `fra ${n} mesi`; };
   const mese = cardVersamento(oggi, p);
@@ -3858,10 +3580,10 @@ function vistaAcqua() {
     const r = v.ricorrenza, percento = Math.min(100, Math.round(v.fondoCents / v.importoCents * 100));
     return `<li class="impegno impegno-${escapeHtml(v.stato)}">
       <button type="button" class="impegno-testa" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><strong>${escapeHtml(euro(v.importoCents))}</strong><span class="riga-freccia" aria-hidden="true">›</span></button>
-      <p class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))} · ${escapeHtml(fra(v.prossima))} · ${escapeHtml(etichettaCadenza(r.ogniMesi))} · <span class="stato">${escapeHtml(STATI_IMPEGNO[v.stato])}</span></p>
+      <p class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))} · ${escapeHtml(fra(v.prossima))} · ${escapeHtml(cadenzaRiga(r.ogniMesi))} · <span class="stato">${escapeHtml(STATI_IMPEGNO[v.stato])}</span></p>
       <div class="barra-traccia" role="img" aria-label="Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))}"><div class="barra barra-fondo" style="width:${Math.max(percento ? 1 : 0, percento)}%"></div></div>
       <p class="riga-dettaglio">Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))} · ${statoCopertura(v)}</p>
-      ${v.daVersareCents > 0 || r.pagaCon ? `<div class="riga-azioni">${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Accantona ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}${bottonePaga(r)}</div>` : ''}
+      ${v.daVersareCents > 0 || r.pagaCon ? `<div class="riga-azioni">${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Versa ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}${bottonePaga(r)}</div>` : ''}
     </li>`;
   }).join('');
   const pesanti = p.mesiPesanti.filter(m => m.cents > 0);
@@ -3870,42 +3592,37 @@ function vistaAcqua() {
       <ul class="barre">${pesanti.map(m => `<li><div class="barra-testa"><span>${escapeHtml(nomeMese(m.mese))}</span><span class="barra-valore">${escapeHtml(euro(m.cents))}</span></div>
         <div class="barra-traccia" aria-hidden="true"><div class="barra" style="width:${Math.max(1, m.cents / massimo * 100).toFixed(1)}%"></div></div>
         <p class="riga-dettaglio">${m.voci.map(escapeHtml).join(' · ')}</p></li>`).join('')}</ul>
-      <p class="nota-piccola">Con il piano, questi mesi non pesano sul saldo: li paghi con i fondi.</p>`, 'titolo-pesanti') : '';
+      <p class="nota-piccola">Con il piano questi mesi non ti prendono alla sprovvista: li paghi con quello che hai messo da parte.</p>`, 'titolo-pesanti') : '';
   // Da preparare: scadenze grosse o rare non nel piano, e spese che dai movimenti sembrano ripetersi.
   const suggerite = speseRicorrentiNonPianificate(dati, oggi);
   const righeSuggerite = suggerite.map(v => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(v.titolo)}</span><span class="riga-dettaglio">Dai tuoi movimenti: ${escapeHtml(etichettaCadenza(v.ogniMesi).toLowerCase())}, l’ultima il ${escapeHtml(dataBreve(v.ultima))} · prossima verso il ${escapeHtml(dataBreve(v.prossima))}</span></span><strong class="importo-spesa">${escapeHtml(euro(v.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="pianifica-suggerita" data-chiave="${escapeHtml(v.chiave)}">Metti nel piano</button><button type="button" class="button piccolo" data-action="ignora-suggerita" data-chiave="${escapeHtml(v.chiave)}">Non si ripete</button></span></li>`).join('');
   const candidati = p.candidati.length || suggerite.length ? `<section class="card" aria-labelledby="titolo-candidati"><h2 id="titolo-candidati">Da preparare</h2>
       <p class="nota-piccola">Queste scadenze sono grosse o rare: mettile nel piano per non farti trovare scoperto.</p>
-      <ul class="righe">${righeSuggerite}${p.candidati.map(r => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><span class="riga-dettaglio">${escapeHtml(etichettaCadenza(r.ogniMesi))} · prossima ${escapeHtml(dataBreve(prossimaData(dati, r, oggi)))}</span></span><strong class="importo-spesa">${escapeHtml(euro(r.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="prepara-impegno" data-id="${escapeHtml(r.id)}">Metti nel piano</button></span></li>`).join('')}</ul></section>` : '';
-  const totale = attivi.reduce((t, v) => t + v.importoCents, 0), pronti = attivi.reduce((t, v) => t + Math.min(v.fondoCents, v.importoCents), 0);
-  const copertura = totale ? Math.min(100, Math.floor(pronti / totale * 100)) : 0;
-  const spiegazione = 'Le spese grosse che sai che arriveranno. Metti da parte un po’ ogni mese: quando arrivano le paghi dal fondo e il saldo non ne risente.';
-  const nuovo = `<div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Nuova spesa futura</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button></div>`;
-  // Sul telefono la pagina risponde subito a «quanto metto da parte questo mese?»: riepilogo in una riga,
-  // poi il mese e gli impegni; le spiegazioni e le scelte di fondo sono chiuse in fondo.
-  return `<h1 class="titolo-pagina">Acqua alla gola</h1>
-  ${attivi.length ? riepilogo('Spese certe', [
-    ['Pronti nei fondi', euro(pronti), `coperto il ${copertura}%`],
-    ['Ancora da coprire', euro(totale - pronti), `su ${euro(totale)}`],
-    ['Impegni attivi', String(attivi.length), attivi[0] ? `prossimo: ${attivi[0].ricorrenza.titolo} ${dataBreve(attivi[0].prossima)}` : ''],
-  ]) : `<p class="nota-piccola">${escapeHtml(spiegazione)}</p>`}
+      <ul class="righe">${righeSuggerite}${p.candidati.map(r => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><span class="riga-dettaglio">${escapeHtml(cadenzaRiga(r.ogniMesi))} · prossima ${escapeHtml(dataBreve(prossimaData(dati, r, oggi)))}</span></span><strong class="importo-spesa">${escapeHtml(euro(r.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="prepara-impegno" data-id="${escapeHtml(r.id)}">Metti nel piano</button></span></li>`).join('')}</ul></section>` : '';
+  const spiegazione = 'Le spese grosse che sai che arriveranno. Metti da parte un po’ ogni mese: quando arrivano le paghi con quello che hai messo da parte.';
+  const nuovo = `<div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Nuova spesa da preparare</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button></div>`;
+  // Sul telefono la pagina risponde subito a «quanto ho messo da parte e quanto verso questo mese?»:
+  // la carta del fondo, poi le spese scelte; le spiegazioni e le scelte di fondo sono chiuse in fondo.
+  return `${cartaFondo(oggi, p, riepilogoRisparmi(dati, oggi))}
+  ${rigaBackup(oggi)}
+  ${prossimiDaConfermare(oggi)}
   ${giaNelSaldo(p)}
-  ${mese}
   ${avanzi(p)}
-  ${attivi.length ? `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">I tuoi impegni (${attivi.length})</h2><ul class="impegni">${righeImpegni}</ul>${nuovo}</section>` : `<section class="card"><p class="vuoto">Nessun impegno ancora. Aggiungi le spese grosse dell’anno: assicurazioni, tasse, bollo, manutenzioni, regali di Natale.</p>${nuovo}</section>`}
+  ${attivi.length ? `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">Le spese da preparare (${attivi.length})</h2><ul class="impegni">${righeImpegni}</ul>${nuovo}</section>` : `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">Le spese da preparare</h2><p class="vuoto">Nessuna spesa scelta ancora. Aggiungi le spese grosse dell’anno: assicurazioni, tasse, bollo, manutenzioni, regali di Natale.</p>${nuovo}</section>`}
+  ${attivi.length || p.imprevisti ? mese : ''}
   ${cardImprevisti(p, oggi)}
   ${candidati}
   ${attivi.length > 1 ? sceltaQuote(p) : ''}
   ${mesiPesanti}
   ${tabellaStorico(oggi)}
-  ${attivi.length ? piega('piega-come', 'Come funziona', `<p>${escapeHtml(spiegazione)}</p><p class="nota-piccola">Quando una spesa arriva, «Pagata» la prende prima dal suo fondo e solo il resto dal saldo.</p>`) : ''}`;
+  ${attivi.length ? piega('piega-come', 'Come funziona', `<p>${escapeHtml(spiegazione)}</p><p class="nota-piccola">Quando una spesa arriva, «Pagata» la prende dal suo fondo; se il fondo non basta, il resto lo paghi a parte. Le spese e le entrate di tutti i giorni non toccano mai quanto hai messo da parte.</p>`) : ''}`;
 }
-// Foglio «Nuova spesa futura»: un impegno del piano (assicurazione, tasse, bollo), anche da QR.
+// Foglio «Nuova spesa da preparare»: un impegno del piano (assicurazione, tasse, bollo), anche da QR.
 function foglioImpegno() {
   const categorie = dati.categorie.spesa, b = bozzaImpegno;
   const sceltaCat = b.categoria && categorie.includes(b.categoria) ? b.categoria : categorie.includes('Altro') ? 'Altro' : categorie[0];
   return `<form id="form-impegno" class="registra foglio-form" novalidate autocomplete="off">
-    <div class="foglio-testa"><h2 id="titolo-foglio">Nuova spesa futura</h2><button type="button" class="icon-button foglio-chiudi" data-action="chiudi-foglio" aria-label="Chiudi">×</button></div>
+    <div class="foglio-testa"><h2 id="titolo-foglio">Nuova spesa da preparare</h2><button type="button" class="icon-button foglio-chiudi" data-action="chiudi-foglio" aria-label="Chiudi">×</button></div>
     <div class="foglio-corpo">
       ${pannelloQr ? pannelloLetturaQr() : `<button type="button" class="button piccolo" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button>`}
       ${b.pagaCon ? datiPagamentoBozza(b.pagaCon) : ''}
@@ -3949,7 +3666,7 @@ function cardImprevisti(p, oggi) {
     <div class="barra-testa"><span>${escapeHtml(imp.fondo)}</span><span class="barra-valore">${escapeHtml(euro(imp.fondoCents))} / ${escapeHtml(euro(imp.obiettivoCents))}</span></div>
     <div class="barra-traccia" role="img" aria-label="Fondo imprevisti al ${imp.coperturaPercento}% dell’obiettivo"><div class="barra barra-fondo" style="width:${Math.max(imp.coperturaPercento ? 1 : 0, imp.coperturaPercento)}%"></div></div>
     <p class="riga-dettaglio">${escapeHtml(euro(imp.mensileCents))} al mese fino all’obiettivo · ${stato}</p>
-    ${formImprevisti ? form() : `<div class="azioni">${imp.daVersareCents > 0 ? `<button type="button" class="button primario" data-action="accantona-impegno" data-id="${ID_IMPREVISTI}">Accantona ${escapeHtml(euro(imp.daVersareCents))}</button>` : ''}<button type="button" class="button" data-action="apri-imprevisti">Modifica</button><button type="button" class="button" data-action="togli-imprevisti">Non alimentare più</button></div>`}
+    ${formImprevisti ? form() : `<div class="azioni">${imp.daVersareCents > 0 ? `<button type="button" class="button primario" data-action="accantona-impegno" data-id="${ID_IMPREVISTI}">Versa ${escapeHtml(euro(imp.daVersareCents))}</button>` : ''}<button type="button" class="button" data-action="apri-imprevisti">Modifica</button><button type="button" class="button" data-action="togli-imprevisti">Non alimentare più</button></div>`}
     <p class="nota-piccola">Per usarlo: da Registra, «Accantona» → «Preleva dal fondo» ${escapeHtml(imp.fondo)}.</p></section>`;
 }
 function salvaImprevisti() {
@@ -3964,11 +3681,11 @@ function salvaImprevisti() {
 }
 // Card «Quanto versare»: spese del mese + quote per le scadenze future, con la verifica sulle entrate.
 // Le entrate decidono solo il verdetto di fattibilità, mai l'importo da versare.
-// Spese una tantum già pagate con denaro avanzato nel fondo: si rimette nel saldo con un tocco.
+// Spese una tantum già pagate con denaro avanzato nel fondo: si ritira dal fondo con un tocco.
 function avanzi(p) {
   const voci = p.impegni.filter(v => v.stato === 'concluso' && v.avanzoCents > 0);
   if (!voci.length) return '';
-  return `<section class="card" aria-labelledby="titolo-avanzi"><h2 id="titolo-avanzi">Avanzi da rimettere nel saldo</h2><ul class="righe">${voci.map(v => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(v.ricorrenza.titolo)}</span><span class="riga-dettaglio">Pagata · avanzati nel fondo</span></span><strong class="importo-entrata">${escapeHtml(euro(v.avanzoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="libera-fondo" data-id="${escapeHtml(v.ricorrenza.id)}">Rimetti nel saldo</button></span></li>`).join('')}</ul></section>`;
+  return `<section class="card" aria-labelledby="titolo-avanzi"><h2 id="titolo-avanzi">Avanzi da ritirare dal fondo</h2><ul class="righe">${voci.map(v => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(v.ricorrenza.titolo)}</span><span class="riga-dettaglio">Pagata · avanzati nel fondo</span></span><strong class="importo-entrata">${escapeHtml(euro(v.avanzoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="libera-fondo" data-id="${escapeHtml(v.ricorrenza.id)}">Ritira dal fondo</button></span></li>`).join('')}</ul></section>`;
 }
 function cardVersamento(oggi, p) {
   const meseOggi = meseDi(oggi);
@@ -3994,10 +3711,10 @@ function cardVersamento(oggi, p) {
     : fa.stato === 'fattibile'
       ? `<p class="esito esito-ok" role="status"><strong>Fattibile</strong>: ${entrate.charAt(0).toLowerCase()}${entrate.slice(1)}, ti restano ${escapeHtml(euro(fa.scartoCents))}.</p>`
       : fa.stato === 'solo-spese'
-        ? `<p class="esito esito-ko" role="status"><strong>Attenzione: le entrate coprono solo le spese fisse</strong>. ${entrate}, per accantonare tutto mancano ${escapeHtml(euro(-fa.scartoCents))}. Puoi scegliere «Solo spese fisse» e recuperare nei mesi successivi.</p>`
+        ? `<p class="esito esito-ko" role="status"><strong>Attenzione: le entrate coprono solo le spese fisse</strong>. ${entrate}, per accantonare tutto mancano ${escapeHtml(euro(-fa.scartoCents))}. Puoi scegliere «Questo mese salto» e recuperare nei mesi successivi.</p>`
         : `<p class="esito esito-ko" role="status"><strong>Attenzione: non fattibile con le entrate attuali</strong>. ${entrate}, mancano ${escapeHtml(euro(-fa.scartoCents))}. Rivedi gli importi, sposta una scadenza o usa i risparmi.</p>`;
   const avanzamento = f.corrente
-    ? `<p class="nota-piccola">Già fatto: pagati ${escapeHtml(euro(f.spesePagateCents))}, accantonati ${escapeHtml(euro(f.accantonatoCents))}. <strong>Resta ${escapeHtml(euro(f.restaCents))}</strong>.</p>`
+    ? `<p class="nota-piccola">Già versati ${escapeHtml(euro(f.accantonatoCents))}. <strong>Resta da versare ${escapeHtml(euro(Math.max(0, f.accantonamentoCents - f.accantonatoCents)))}</strong>.</p>`
     : '<p class="nota-piccola">Previsione: presuppone che nei mesi precedenti tu segua il piano.</p>';
   const azione = f.corrente ? sceltaDelMese(oggi, f, p) : '';
   return `<section class="card saldo-card" aria-labelledby="titolo-versare">
@@ -4006,21 +3723,17 @@ function cardVersamento(oggi, p) {
       <h2 id="titolo-versare">Quanto versare a ${nome}</h2>
       <button class="icon-button" type="button" data-action="mese-acqua" data-delta="1" aria-label="Mese successivo" ${distanza >= MESI_FABBISOGNO - 1 ? 'disabled' : ''}>›</button>
     </div>
-    <p class="saldo-grande"><span class="visually-hidden">Totale da versare: </span>${escapeHtml(euro(f.totaleCents))}</p>
-    <div class="cifre">
-      <div><span>Spese del mese</span><strong>${escapeHtml(euro(f.speseCents))}</strong></div>
-      <div><span>Accantonamento per le scadenze future</span><strong class="importo-entrata">${escapeHtml(euro(f.accantonamentoCents))}</strong></div>
-    </div>
-    ${f.spese.length ? `<h3>Spese del mese</h3><ul class="dettaglio-voci">${f.spese.map(voceSpesa).join('')}</ul>` : ''}
+    <p class="saldo-grande"><span class="visually-hidden">Da mettere da parte: </span>${escapeHtml(euro(f.accantonamentoCents))}</p>
     ${f.accantonamenti.length ? `<h3>Da mettere da parte</h3><ul class="dettaglio-voci">${f.accantonamenti.map(voceQuota).join('')}</ul>
-      <p class="nota-piccola">Queste quote vanno nei fondi: quando arriva la scadenza la paghi dal fondo e il saldo resta coperto.</p>` : ''}
+      <p class="nota-piccola">Queste quote vanno nel fondo: quando arriva la scadenza la paghi con quello che hai messo da parte.</p>` : ''}
+    ${f.spese.length ? `<details class="dettagli-mese"><summary>Spese fisse del mese: ${escapeHtml(euro(f.speseCents))} (solo promemoria)</summary><ul class="dettaglio-voci">${f.spese.map(voceSpesa).join('')}</ul><p class="nota-piccola">Non toccano il fondo: servono solo a capire se con le entrate ce la fai.</p></details>` : ''}
     ${avanzamento}
     ${verdetto}
     ${azione}
     ${meseAcqua !== meseOggi ? '<p class="centrato"><button class="text-button" type="button" data-action="mese-acqua-corrente">Torna al mese corrente</button></p>' : ''}
   </section>`;
 }
-// Scelta del mese corrente: «Spese + accantonamento» oppure «Solo spese fisse». Mostra prima della scelta
+// Scelta del mese corrente: «Verso le quote» oppure «Questo mese salto». Mostra prima della scelta
 // quanto salirebbero le quote del mese prossimo, così la decisione è informata.
 // Impegni rimandati questo mese e, se il mese non è fattibile, la proposta di cosa rimandare.
 function nomeRimandato(id) { return id === ID_IMPREVISTI ? 'Fondo imprevisti' : dati.ricorrenze.find(r => r.id === id)?.titolo ?? id; }
@@ -4052,29 +3765,27 @@ function sceltaDelMese(oggi, f, p) {
   const prossimo = spostaMese(meseDi(oggi), 1);
   const pieno = f.soloSpese ? scegliSoloSpese(dati, oggi, false) : dati;
   const saltato = f.soloSpese ? dati : scegliSoloSpese(dati, oggi, true);
-  const completo = fabbisognoMese(pieno, oggi), soloSpese = fabbisognoMese(saltato, oggi);
+  const completo = fabbisognoMese(pieno, oggi);
   const dopoPieno = fabbisognoMese(pieno, oggi, prossimo).accantonamentoCents, dopoSalto = fabbisognoMese(saltato, oggi, prossimo).accantonamentoCents;
   const fondiCents = p.impegni.reduce((t, v) => t + v.fondoCents, 0);
   const effetto = `Il mese prossimo le quote passano da ${escapeHtml(euro(dopoPieno))} a ${escapeHtml(euro(dopoSalto))}.`;
   if (f.soloSpese) {
-    return `<p class="esito" role="status"><strong>Questo mese: solo spese fisse</strong> (${escapeHtml(euro(f.speseCents))}). Nei fondi restano ${escapeHtml(euro(fondiCents))}. ${effetto}</p>
-      <div class="azioni"><button class="button" type="button" data-action="scelta-mese" data-modo="accantona">Ho cambiato idea: spese + accantonamento (${escapeHtml(euro(completo.totaleCents))})</button></div>`;
+    return `<p class="esito" role="status"><strong>Questo mese non versi.</strong> Nel fondo restano ${escapeHtml(euro(fondiCents))}. ${effetto}</p>
+      <div class="azioni"><button class="button" type="button" data-action="scelta-mese" data-modo="accantona">Ho cambiato idea: verso ${escapeHtml(euro(completo.accantonamentoCents))}</button></div>`;
   }
   if (p.daVersareCents === 0) return `${bloccoRimandati(oggi)}${completo.accantonamentoCents ? '<p class="nota-piccola">✓ Quote di questo mese accantonate.</p>' : ''}`;
-  const libero = saldoAttuale(dati) === null ? null : saldoAttuale(dati) - dati.conto.sogliaCents;
   return `${bloccoRimandati(oggi)}${bloccoProposta(oggi)}<h3>Cosa fai questo mese?</h3>
-    ${libero !== null && p.daVersareCents > libero ? `<p class="avviso-riga" role="note"><strong>Acqua alla gola:</strong> oggi il saldo sopra la soglia è ${escapeHtml(euro(Math.max(0, libero)))}.</p>` : ''}
     <div class="scelta-mese">
-      <button class="button primario" type="button" data-action="scelta-mese" data-modo="accantona"><strong>Spese + accantonamento</strong><span>${escapeHtml(euro(completo.totaleCents))} · accantona ${escapeHtml(euro(p.daVersareCents))} ora</span></button>
-      <button class="button" type="button" data-action="scelta-mese" data-modo="solo-spese"><strong>Solo spese fisse</strong><span>${escapeHtml(euro(soloSpese.totaleCents))} · il fondo resta, quote dopo più alte</span></button>
+      <button class="button primario" type="button" data-action="scelta-mese" data-modo="accantona"><strong>Verso le quote</strong><span>metti da parte ${escapeHtml(euro(p.daVersareCents))} ora</span></button>
+      <button class="button" type="button" data-action="scelta-mese" data-modo="solo-spese"><strong>Questo mese salto</strong><span>il fondo resta, le prossime quote salgono</span></button>
     </div>
-    <p class="nota-piccola">Se scegli solo le spese fisse: ${effetto}</p>`;
+    <p class="nota-piccola">Se salti: ${effetto}</p>`;
 }
 function sceltaMese(modo) {
   const oggi = todayIso();
   if (modo === 'solo-spese') {
     commitAnnullabile(d => scegliSoloSpese(d, oggi, true), d => scegliSoloSpese(d, todayIso(), false),
-      'Questo mese solo spese fisse: il fondo resta, le quote si ridistribuiscono sui mesi successivi.');
+      'Questo mese salti il versamento: il fondo resta, le quote si ridistribuiscono sui mesi successivi.');
     return;
   }
   const eraSaltato = (dati.soloSpese ?? []).includes(meseDi(oggi));
@@ -4089,10 +3800,10 @@ function sceltaMese(modo) {
   const totale = pianoAccantonamenti(eraSaltato ? scegliSoloSpese(dati, oggi, false) : dati, oggi).daVersareCents;
   commitAnnullabile(d => accantonaQuote(eraSaltato ? scegliSoloSpese(d, oggi, false) : d, oggi, prefisso),
     d => { const senza = { ...d, movimenti: d.movimenti.filter(m => !m.id.startsWith(`${prefisso}:`)) }; return eraSaltato ? scegliSoloSpese(senza, todayIso(), true) : senza; },
-    `Accantonati ${euro(totale)} nei fondi del piano.`);
+    `Versati ${euro(totale)} nel fondo.`);
 }
 // Storico come nello schema: per ogni mese la scelta fatta e il saldo dei fondi a fine mese.
-const SCELTE = { 'in-parte': 'Accantonamento in parte (alcuni rimandati)', accantonato: 'Spese + accantonamento', 'solo-spese': 'Solo spese fisse', nessuno: 'Nessun accantonamento', 'da-fare': 'Da scegliere' };
+const SCELTE = { 'in-parte': 'Accantonamento in parte (alcuni rimandati)', accantonato: 'Versato', 'solo-spese': 'Saltato', nessuno: 'Nessun accantonamento', 'da-fare': 'Da scegliere' };
 function tabellaStorico(oggi) {
   const righe = storicoPiano(dati, oggi);
   if (righe.length < 2 && !righe.some(r => r.versatoCents || r.scelta === 'solo-spese')) return '';
@@ -4215,7 +3926,7 @@ function accantonaPiano(soloId = null) {
   const totale = soloId === null ? prima.daVersareCents : soloId === ID_IMPREVISTI ? prima.imprevisti?.daVersareCents ?? 0
     : prima.impegni.filter(v => v.ricorrenza.id === soloId).reduce((t, v) => t + v.daVersareCents, 0);
   commitAnnullabile(d => accantonaQuote(d, oggi, prefisso, soloId), d => ({ ...d, movimenti: d.movimenti.filter(m => !m.id.startsWith(`${prefisso}:`)) }),
-    `Accantonati ${euro(totale)} nei fondi del piano.`);
+    `Versati ${euro(totale)} nel fondo.`);
 }
 function salta(serieId, chiave) {
   const r = dati.ricorrenze.find(x => x.id === serieId);
@@ -4235,7 +3946,7 @@ function vistaScadenze() {
   const riga = ({ r, prossima, arretrata }) => `<li class="riga riga-ricorrenza">
     <button type="button" class="riga-apri" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}">
       <span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span>
-        <span class="riga-dettaglio">${r.fondo ? 'Nel piano · ' : ''}${escapeHtml(r.categoria)} · ${escapeHtml(etichettaCadenza(r.ogniMesi))}${prossima ? ` · prossima ${escapeHtml(dataBreve(prossima))}` : ''}${arretrata ? ' · da confermare' : ''}${r.fine ? ` · fino al ${escapeHtml(dataBreve(r.fine))}` : ''}</span></span>
+        <span class="riga-dettaglio">${r.fondo ? 'Nel piano · ' : ''}${escapeHtml(r.categoria)} · ${escapeHtml(cadenzaRiga(r.ogniMesi))}${prossima ? ` · prossima ${escapeHtml(dataBreve(prossima))}` : ''}${arretrata ? ' · da confermare' : ''}${r.fine ? ` · fino al ${escapeHtml(dataBreve(r.fine))}` : ''}</span></span>
       <strong class="importo-${escapeHtml(r.tipo)}">${segnoTipo[r.tipo]}${escapeHtml(euro(r.importoCents))}</strong><span class="riga-freccia" aria-hidden="true">›</span>
     </button>
   </li>`;
@@ -4297,14 +4008,14 @@ function graficoMesi(andamento) {
     const centro = sinistra + gruppo * i + gruppo / 2;
     const spese = percorsoBarra(centro - w - 1, w, zero, y(m.speseCents));
     const saldo = percorsoBarra(centro + 1, w, zero, y(m.saldoCents));
-    const etichetta = `${nomeMese(m.mese)}: spese ${euro(m.speseCents)}, saldo del mese ${euro(m.saldoCents)}`;
+    const etichetta = `${nomeMese(m.mese)}: spese ${euro(m.speseCents)}, bilancio ${euro(m.saldoCents)}`;
     return `<g><title>${escapeHtml(etichetta)}</title>${spese ? `<path class="serie-spese" d="${spese}"/>` : ''}${saldo ? `<path class="serie-saldo" d="${saldo}"/>` : ''}
       <rect class="area-tocco" x="${arrotonda(centro - gruppo / 2)}" y="0" width="${arrotonda(gruppo)}" height="${H}"/>
       <text class="asse-testo${i === andamento.length - 1 ? ' corrente' : ''}" x="${arrotonda(centro)}" y="${H - 6}" text-anchor="middle">${escapeHtml(nomeMeseBreve(m.mese))}</text></g>`;
   }).join('');
-  const tabella = `<details class="tabella-valori"><summary>Mostra i valori</summary><table><thead><tr><th scope="col">Mese</th><th scope="col">Spese</th><th scope="col">Saldo del mese</th></tr></thead><tbody>${andamento.map(m => `<tr><th scope="row">${escapeHtml(nomeMese(m.mese))}</th><td>${escapeHtml(euro(m.speseCents))}</td><td>${escapeHtml(euro(m.saldoCents))}</td></tr>`).join('')}</tbody></table></details>`;
-  return `<div class="legenda"><span><i class="campione serie-spese"></i>Spese</span><span><i class="campione serie-saldo"></i>Saldo del mese</span></div>
-  <svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spese e saldo del mese negli ultimi 6 mesi; i valori sono nella tabella sotto">
+  const tabella = `<details class="tabella-valori"><summary>Mostra i valori</summary><table><thead><tr><th scope="col">Mese</th><th scope="col">Spese</th><th scope="col">Bilancio del mese</th></tr></thead><tbody>${andamento.map(m => `<tr><th scope="row">${escapeHtml(nomeMese(m.mese))}</th><td>${escapeHtml(euro(m.speseCents))}</td><td>${escapeHtml(euro(m.saldoCents))}</td></tr>`).join('')}</tbody></table></details>`;
+  return `<div class="legenda"><span><i class="campione serie-spese"></i>Spese</span><span><i class="campione serie-saldo"></i>Bilancio del mese</span></div>
+  <svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spese e bilancio del mese negli ultimi 6 mesi; i valori sono nella tabella sotto">
     <text class="asse-testo" x="${sinistra}" y="10">${escapeHtml(euro(max))}</text>
     <line class="asse-zero" x1="0" x2="${W}" y1="${arrotonda(zero)}" y2="${arrotonda(zero)}"/>${barre}
   </svg>${tabella}`;
@@ -4325,15 +4036,15 @@ function vistaReport() {
   ${meseReport !== corrente ? '<p class="centrato"><button class="text-button" type="button" data-action="mese-corrente">Torna al mese corrente</button></p>' : ''}
   <div class="report-griglia">
     <div class="kpi">${heroScheda({
-      etichetta: 'Saldo del mese', cifra: euro(r.saldoCents), negativo: r.saldoCents < 0, nota: escapeHtml(quota),
+      etichetta: 'Bilancio del mese', cifra: euro(r.saldoCents), negativo: r.saldoCents < 0, nota: escapeHtml(quota),
       stat: [
         ['Entrate', euro(r.entrateCents)],
         ['Spese', euro(r.speseCents)],
-        ['Accantonati', euro(r.versatiCents), r.prelieviCents ? `prelevati ${euro(r.prelieviCents)}` : ''],
+        ['Versati nel fondo', euro(r.versatiCents), r.prelieviCents ? `usati o ritirati ${euro(r.prelieviCents)}` : ''],
       ],
     })}</div>
     <section class="card" aria-labelledby="titolo-categorie"><h2 id="titolo-categorie">Spese per categoria</h2>${barreCategorie(r)}</section>
-    <section class="card" aria-labelledby="titolo-andamento"><h2 id="titolo-andamento">Spese e saldo, ultimi 6 mesi</h2>${graficoMesi(andamentoMesi(dati.movimenti, meseReport))}</section>
+    <section class="card" aria-labelledby="titolo-andamento"><h2 id="titolo-andamento">Spese e bilancio, ultimi 6 mesi</h2>${graficoMesi(andamentoMesi(dati.movimenti, meseReport))}</section>
     <section class="card" aria-labelledby="titolo-elenco"><h2 id="titolo-elenco">Movimenti del mese</h2>
       ${categorieMese.length > 1 ? `<div class="chips filtro" role="group" aria-label="Filtra per categoria"><button type="button" class="chip" data-action="filtra" data-categoria="" aria-pressed="${filtroCategoria === null}">Tutte</button>${categorieMese.map(c => `<button type="button" class="chip" data-action="filtra" data-categoria="${escapeHtml(c)}" aria-pressed="${c === filtroCategoria}">${escapeHtml(c)}</button>`).join('')}</div>` : ''}
       ${listaMovimenti(elenco, 'Nessun movimento in questo mese.')}
@@ -4346,11 +4057,6 @@ function vistaImpostazioni() {
   const archivio = riepilogoArchivio(dati.archivioV3);
   const titoli = { spesa: 'Spese', entrata: 'Entrate', risparmio: 'Fondi di accantonamento' };
   return `<h1 class="titolo-pagina">Impostazioni</h1>
-  <section class="card" aria-labelledby="titolo-conto"><h2 id="titolo-conto">Saldo del conto</h2>
-    ${dati.conto ? `<p>Saldo di riferimento ${escapeHtml(euro(dati.conto.saldoCents))} al ${escapeHtml(dataBreve(dati.conto.data))}, soglia minima ${escapeHtml(euro(dati.conto.sogliaCents))}.</p>` : '<p>Saldo non ancora impostato.</p>'}
-    ${dati.conto ? `${sceltaFondi()}<p class="nota-piccola">Serve al confronto con la banca: se i fondi stanno sullo stesso conto, la banca mostra saldo e fondi insieme.</p>` : ''}
-    <div class="azioni"><button class="button" type="button" data-action="correggi-saldo">${dati.conto ? 'Correggi saldo o soglia' : 'Imposta il saldo'}</button></div>
-  </section>
   <section class="card" aria-labelledby="titolo-profilo"><h2 id="titolo-profilo">Profilo</h2>
     <form id="form-profilo" class="riga-form" novalidate><label class="campo" for="profilo-nome"><span>Nome (facoltativo)</span><input id="profilo-nome" maxlength="60" autocomplete="name" value="${escapeHtml(dati.profilo?.nome ?? '')}"></label><button class="button" type="submit">Salva nome</button></form>
   </section>
@@ -4368,7 +4074,7 @@ function vistaImpostazioni() {
   ${!nativa() && !deferredInstallPrompt && suIosNonInstallato() ? '<section class="card"><h2>Installa su iPhone o iPad</h2><p>In Safari tocca <strong>Condividi</strong> e poi <strong>Aggiungi alla schermata Home</strong>: l’app si apre a tutto schermo, funziona offline e i dati sono meglio protetti.</p></section>' : ''}
   ${!nativa() && deferredInstallPrompt ? '<section class="card"><h2>Installa</h2><p>Aggiungi Scadenzario alla schermata iniziale per usarlo anche offline.</p><button class="button" type="button" data-action="installa">Installa l’app</button></section>' : ''}
   <section class="card pericolo" aria-labelledby="titolo-reset"><h2 id="titolo-reset">Cancella tutti i dati</h2>
-    <p>Elimina movimenti, scadenze, saldo e archivio da questo browser. Ti verrà chiesta una doppia conferma.</p>
+    <p>Elimina movimenti, scadenze, fondo e archivio da questo browser. Ti verrà chiesta una doppia conferma.</p>
     <button class="button distruttivo" type="button" data-action="cancella-tutto">Cancella tutti i dati</button>
   </section>
   <p class="nota-piccola centrato">Versione ${escapeHtml(CLIENT_SHELL)}</p>`;
@@ -4431,10 +4137,10 @@ function chiudiArea({ fuoco = true } = {}) {
 function render() {
   const fuoco = focusDaRicordare(), cambioVista = vistaMostrata !== null && vistaMostrata !== vista;
   vistaMostrata = vista;
-  const contenuto = { home: vistaHome, acqua: vistaAcqua, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
+  const contenuto = { home: vistaHome, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
   // Col foglio o una domanda aperti il resto della pagina è inerte: tastiera e lettore di schermo restano lì.
   const inerte = foglio || dialogo ? ' inert' : '';
-  app.innerHTML = `<header class="testata"${inerte}><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}<button type="button" class="icon-button impostazioni" data-action="vista" data-vista="impostazioni" aria-label="Impostazioni"${vista === 'impostazioni' ? ' aria-current="page"' : ''}>${icona('impostazioni')}</button></header>
+  app.innerHTML = `<header class="testata"${inerte}><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}</header>
   <div class="barra-aree"${inerte}>${barraAree()}</div>
   ${dati.esempio ? `<p class="banner-esempio" role="note"${inerte}><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>` : ''}
   <main class="contenuto vista-${vista}"${inerte}>${pagamentoAperto ? pannelloPagamento() : ''}${contenuto}</main>
@@ -4478,6 +4184,7 @@ function esportaGrezzi() {
 const oggettoSemplice = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 function vai(destinazione) {
   if (destinazione === 'registra') { apriFoglio(); return; }
+  destinazione = vistaValida(destinazione) ?? 'home';
   if (destinazione !== vista) storiaAggiungi({ vista: destinazione });
   vista = destinazione;
   render();
@@ -4527,10 +4234,10 @@ async function attivaPromemoria(attivi) {
 }
 function avviaApp() {
   const notifiche = pluginNativo('LocalNotifications');
-  // Tocco su un promemoria: si apre la pagina giusta (Scadenze o Acqua alla gola).
+  // Tocco su un promemoria: si apre la pagina giusta (Spese o Fondo).
   notifiche?.addListener?.('localNotificationActionPerformed', evento => {
     const destinazione = evento?.notification?.extra?.vista;
-    if (VISTE.includes(destinazione)) { areaAperta = null; if (foglio) { resetBozza(); chiudiFoglioStato(); } vai(destinazione); }
+    if (vistaValida(destinazione)) { areaAperta = null; if (foglio) { resetBozza(); chiudiFoglioStato(); } vai(destinazione); }
   });
   programmaPromemoria();
   // Ritorno all'app (anche il giorno dopo): data, quadro e promemoria si aggiornano.
@@ -4570,7 +4277,7 @@ function suIndietro(event) {
   }
   if (foglio) { chiudiFoglio(); return; }
   if (areaAperta) { chiudiArea(); return; }
-  const destinazione = VISTE.includes(event.state?.vista) ? event.state.vista : 'home';
+  const destinazione = vistaValida(event.state?.vista) ?? 'home';
   if (destinazione === vista) return;
   if (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null) resetBozza();
   vista = destinazione;
@@ -4609,7 +4316,7 @@ function handleClick(event) {
     case 'data-rapida': bozza.data = button.dataset.giorni === '1' ? ieri(todayIso()) : todayIso(); render(); break;
     case 'piu-opzioni': piuOpzioni = true; fuocoForzato = '[id="nota"]'; render(); break;
     case 'sezione':
-      if (VISTE.includes(destinazione)) {
+      if (vistaValida(destinazione)) {
         if (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null) resetBozza();
         vai(destinazione);
         const titolo = /^titolo-[a-z-]+$/.test(button.dataset.sezione ?? '') ? document.querySelector(`#${button.dataset.sezione}`) : null;
@@ -4618,7 +4325,7 @@ function handleClick(event) {
       break;
     case 'vista':
       if (destinazione === 'registra') apriFoglio();
-      else if (VISTE.includes(destinazione)) {
+      else if (vistaValida(destinazione)) {
         if (bozza.modificaId !== null || bozza.modificaRicorrenzaId !== null) resetBozza();
         vai(destinazione);
       }
@@ -4637,7 +4344,7 @@ function handleClick(event) {
     case 'nuova-spesa-futura': apriFoglio('impegno'); break;
     case 'libera-fondo': {
       const r = dati.ricorrenze.find(x => x.id === id);
-      if (r) { const idMov = nuovoId(); commitAnnullabile(d => liberaFondo(d, id, todayIso(), idMov), d => eliminaMovimento(d, idMov, todayIso()), `Rimesso nel saldo l’avanzo di ${r.titolo}.`); }
+      if (r) { const idMov = nuovoId(); commitAnnullabile(d => liberaFondo(d, id, todayIso(), idMov), d => eliminaMovimento(d, idMov, todayIso()), `Ritirato dal fondo l’avanzo di ${r.titolo}.`); }
       break;
     }
     case 'nuova-categoria': nuovaCategoria(GRUPPI_CATEGORIE.includes(gruppo) ? gruppo : gruppoCategoria(bozza.tipo)); break;
@@ -4678,10 +4385,6 @@ function handleClick(event) {
       break;
     }
     case 'salta': salta(id, chiave); break;
-    case 'correggi-saldo': confronto = null; modificaConto = true; contoNegativo = (saldoInBanca(dati) ?? 0) < 0; vai('home'); document.querySelector('#saldo')?.focus(); break;
-    case 'annulla-conto': modificaConto = false; contoNegativo = false; render(); break;
-    case 'saldo-negativo': contoNegativo = !contoNegativo; render(); break;
-    case 'fondi-sul-conto': if (['si', 'no'].includes(button.dataset.valore)) impostaSceltaFondi(button.dataset.valore === 'si'); break;
     case 'chiudi-nel-saldo': confermaGiaNelSaldo(); break;
     case 'usa-importo': usaImporto(); break;
     case 'rimanda': rimanda(); break;
@@ -4726,21 +4429,18 @@ function handleClick(event) {
       const nelFondo = fondoDi(dati, id);
       const togli = libera => {
         const idPrelievo = libera ? nuovoId() : null;
-        return commit(d => togliImpegno(d, id, todayIso(), idPrelievo), { messaggio: `Tolto dal piano: ${r.titolo}.${libera ? ` ${euro(nelFondo)} tornati nel saldo.` : nelFondo > 0 ? ` ${euro(nelFondo)} restano nel fondo.` : ''}`, dopo: chiudiSerieInModifica });
+        return commit(d => togliImpegno(d, id, todayIso(), idPrelievo), { messaggio: `Tolto dal piano: ${r.titolo}.${libera ? ` ${euro(nelFondo)} ritirati dal fondo.` : nelFondo > 0 ? ` ${euro(nelFondo)} restano nel fondo.` : ''}`, dopo: chiudiSerieInModifica });
       };
-      // Con denaro nel fondo si sceglie esplicitamente: rimetterlo nel saldo oppure lasciarlo nel fondo.
+      // Con denaro nel fondo si sceglie esplicitamente: ritirarlo oppure lasciarlo nel fondo.
       conferma({ titolo: `Togliere «${r.titolo}» dal piano?`, testo: 'Resta una scadenza normale, senza quota da accantonare.', scelte: [{ etichetta: 'Togli dal piano', valore: true }] }, () => {
         if (nelFondo <= 0) return togli(false);
-        chiedi({ titolo: `Cosa fare dei ${euro(nelFondo)} messi da parte?`, scelte: [{ etichetta: 'Rimettili nel saldo', valore: 'libera' }, { etichetta: 'Lasciali nel fondo', valore: 'tieni' }], annulla: 'Non togliere' },
+        chiedi({ titolo: `Cosa fare dei ${euro(nelFondo)} messi da parte?`, scelte: [{ etichetta: 'Ritirali dal fondo', valore: 'libera' }, { etichetta: 'Lasciali nel fondo', valore: 'tieni' }], annulla: 'Non togliere' },
           scelta => { if (scelta) togli(scelta === 'libera'); });
       });
       break;
     }
     case 'ripete-impegno': if (CADENZE_IMPEGNO.some(([n]) => n === Number(mesi))) { bozzaImpegno.ripete = Number(mesi); render(); } break;
     case 'categoria-impegno': bozzaImpegno.categoria = categoria; render(); break;
-    case 'confronta-banca': confronto = { fase: 'inserisci' }; modificaConto = false; contoNegativo = (saldoAttuale(dati) ?? 0) < 0; vai('home'); document.querySelector('#banca')?.focus(); break;
-    case 'annulla-confronto': confronto = null; contoNegativo = false; render(); break;
-    case 'allinea': if (['conferma', 'differenza', 'saldo'].includes(button.dataset.modo)) allinea(button.dataset.modo); break;
     case 'modifica-ricorrenza': apriModificaRicorrenza(id); break;
     case 'termina-ricorrenza': {
       const r = dati.ricorrenze.find(x => x.id === id);
@@ -4781,8 +4481,6 @@ function handleSubmit(event) {
   event.preventDefault();
   if (event.target.id === 'form-dialogo') { if (dialogo?.campo) rispondiDialogo(valoreCampo('#dialogo-campo')); return; }
   if (event.target.id === 'form-movimento') salvaMovimento();
-  else if (event.target.id === 'form-conto') salvaConto();
-  else if (event.target.id === 'form-banca') salvaBanca();
   else if (event.target.id === 'form-impegno') salvaImpegno();
   else if (event.target.id === 'form-imprevisti') salvaImprevisti();
   else if (event.target.id === 'form-profilo') salvaProfilo();
@@ -4848,8 +4546,7 @@ window.visualViewport?.addEventListener('scroll', aggiornaTastiera);
 // <details> non fa bubbling di «toggle»: si ascolta in cattura, così l'apertura resta dopo un ridisegno.
 document.addEventListener('toggle', event => {
   const id = event.target?.id ?? '';
-  if (id === 'dettagli-saldo') dettagliSaldoAperti = event.target.open;
-  else if (id.startsWith('piega-')) { if (event.target.open) piegheAperte.add(id); else piegheAperte.delete(id); }
+  if (id.startsWith('piega-')) { if (event.target.open) piegheAperte.add(id); else piegheAperte.delete(id); }
 }, true);
 document.addEventListener('submit', handleSubmit);
 document.addEventListener('input', handleInput);
@@ -4868,11 +4565,11 @@ window.addEventListener('storage', event => {
   } catch (error) { showStorageProblem(`Archivio non leggibile: ${error.message}`); }
 });
 
-// Scorciatoie dell'app installata (manifest): ./?vista=acqua apre direttamente quella scheda.
+// Scorciatoie dell'app installata (manifest): ./?vista=scadenze apre direttamente quella scheda (?vista=acqua apre il Fondo).
 function vistaIniziale() {
   try {
     const richiesta = new URLSearchParams(window.location?.search ?? '').get('vista');
-    if (VISTE.includes(richiesta)) vista = richiesta;
+    if (vistaValida(richiesta)) vista = vistaValida(richiesta);
     else if (richiesta === 'registra') { foglio = 'movimento'; focusImporto = true; }
   } catch { /* indirizzo non leggibile: si resta sulla Home */ }
 }

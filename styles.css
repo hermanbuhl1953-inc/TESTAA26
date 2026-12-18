@@ -148,10 +148,6 @@ body:has(> .toast:not([hidden])) .app { padding-bottom: calc(var(--barra) + 6rem
 .marchio { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--hero-da), var(--hero-a)); color: var(--su-hero); font-size: var(--t-s); font-weight: 700; }
 .nome-app { font-size: var(--t-l); font-weight: 700; letter-spacing: -.01em; }
 .profilo { margin-left: auto; max-width: 40%; overflow: hidden; color: var(--testo-2); font-size: var(--t-s); text-overflow: ellipsis; white-space: nowrap; }
-.testata .impostazioni { margin-left: auto; display: grid; place-items: center; }
-.profilo + .impostazioni { margin-left: 0; }
-.testata .impostazioni .icona { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.testata .impostazioni[aria-current="page"] { background: var(--primario); color: var(--su-primario); }
 .contenuto { display: grid; gap: var(--s-4); padding: 0 calc(var(--sa-destra) + var(--margine)) var(--s-4) calc(var(--sa-sinistra) + var(--margine)); }
 .titolo-pagina { margin-top: var(--s-1); font-size: var(--t-2xl); font-weight: 700; letter-spacing: -.025em; line-height: 1.15; }
 .banner-esempio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); max-width: 720px; margin: var(--s-2) var(--margine); padding: .55rem .9rem; border-radius: var(--r-m); background: var(--info-sfondo); color: var(--info); font-size: var(--t-s); }
@@ -401,53 +397,27 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
   .hero-compatta .hero-stat strong { font-size: .95rem; }
 }
 
-/* Home: saldo, dati chiave toccabili, azioni rapide, questo mese */
+/* Fondo: carta con quanto è messo da parte, quanto serve e quanto versare questo mese */
 .saldo-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
 .saldo-card h3 { margin: .9rem 0 .3rem; font-size: .95rem; }
 .etichetta { color: var(--testo-2); font-size: .95rem; font-weight: 600; }
 .saldo-grande { font-size: var(--t-cifra); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.saldo-hero { gap: var(--s-2); padding: 1.4rem var(--s-5) 1.1rem; border-radius: var(--r-xl); }
-.saldo-hero h1.hero-etichetta { font-size: .95rem; }
-.saldo-hero .saldo-grande { margin: 0; color: var(--su-hero); font-size: 2.6rem; font-weight: 700; letter-spacing: -.02em; }
-.saldo-hero .saldo-grande.negativo { color: var(--hero-negativo); }
-.saldo-hero .text-button { color: var(--su-hero); }
-.saldo-hero :focus-visible { outline-color: var(--su-hero); }
+.carta-fondo { gap: var(--s-2); padding: 1.4rem var(--s-5) 1.1rem; border-radius: var(--r-xl); }
+.carta-fondo .carta-cifra { margin: 0; font-size: 2.6rem; }
+.carta-fondo .nota-piccola { margin: 0; }
+.carta-fondo .barra-traccia { height: 10px; }
+.carta-mese { margin: .3rem 0 0; font-size: var(--t-m); line-height: 1.4; }
+.carta-mese strong { font-variant-numeric: tabular-nums; }
 .cifre { display: grid; gap: var(--s-3); }
 .cifre > div { display: grid; }
 .cifre span { color: var(--testo-2); font-size: var(--t-s); }
 .cifre strong { font-size: var(--t-xl); font-variant-numeric: tabular-nums; }
 .cifre small { color: var(--testo-2); font-size: var(--t-xs); }
 .cifre .evidenza { color: var(--risparmio); }
-.dati-chiave { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
-.chiave { display: grid; align-content: start; gap: .2rem; min-width: 0; min-height: 96px; padding: .8rem .85rem; border: 1px solid var(--hero-linea); border-radius: 16px; background: var(--hero-velo); color: var(--su-hero); font: inherit; text-align: left; cursor: pointer; }
-.chiave:hover { background: rgb(255 255 255 / .22); }
-.chiave-etichetta { color: var(--su-hero-2); font-size: var(--t-xs); font-weight: 600; line-height: 1.2; }
-.chiave-cifra { font-size: var(--t-xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; overflow-wrap: anywhere; }
-.chiave small { color: var(--su-hero-2); font-size: var(--t-xs); line-height: 1.25; overflow-wrap: anywhere; }
-.chiave-attenzione { border-color: transparent; background: var(--attenzione-sfondo); color: var(--attenzione); }
-.chiave-attenzione:hover { background: var(--attenzione-sfondo); filter: brightness(1.04); }
-.chiave-attenzione .chiave-etichetta, .chiave-attenzione small { color: var(--attenzione); }
-.chiave-attenzione:focus-visible { outline-color: var(--attenzione); }
-.azioni-rapide { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-1); margin-top: .6rem; }
-.rapida { display: grid; justify-items: center; gap: .3rem; min-height: var(--tocco); padding: .2rem 0; border: 0; background: none; color: var(--su-hero); font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
-.rapida-cerchio { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid rgb(255 255 255 / .3); border-radius: 50%; background: rgb(255 255 255 / .16); }
-.rapida:hover .rapida-cerchio { background: rgb(255 255 255 / .26); }
-.rapida .icona { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.dettagli-saldo { padding-top: .2rem; border-top: 1px solid rgb(255 255 255 / .2); }
-.dettagli-saldo > summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--su-hero-2); font-size: var(--t-s); font-weight: 600; cursor: pointer; }
-.dettagli-saldo[open] > summary { margin-bottom: .3rem; }
-.mese-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
-.mese-home .hero-etichetta { margin: 0; color: var(--testo-2); }
-.mese-home .hero-cifra { font-size: 2.2rem; }
-.mese-home .anello { background: conic-gradient(var(--primario) calc(var(--p) * 1%), var(--info-sfondo) 0); }
-.mese-home .anello span { background: var(--superficie); color: var(--testo); font-size: .82rem; }
-.mese-home .anello small { color: var(--testo-2); }
-.mese-home .azioni { margin-top: .2rem; }
-.accantona-home h3 { margin: var(--s-4) 0 .4rem; font-size: .95rem; }
-.accantona-home .barre .riga-dettaglio { margin: .2rem 0 0; }
+.dettagli-mese { margin-top: var(--s-2); border-top: 1px solid var(--linea); }
+.dettagli-mese > summary { display: flex; align-items: center; min-height: var(--tocco); color: var(--testo-2); font-size: var(--t-s); font-weight: 600; cursor: pointer; }
+.dettagli-mese[open] > summary { margin-bottom: .3rem; }
 .totali { margin-bottom: var(--s-1); color: var(--testo-2); font-size: var(--t-s); }
-.form-conto { display: grid; gap: var(--s-3); }
-.form-conto .azioni { margin-top: 0; }
 .passi { display: grid; gap: .35rem; margin: var(--s-3) 0 var(--s-4); padding-left: 1.3rem; }
 
 /* Acqua alla gola: impegni con fondo e barra di copertura, quanto versare, scelta del mese */
@@ -551,21 +521,16 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
   .dialogo { left: 50%; right: auto; bottom: auto; top: 20vh; width: min(440px, 92vw); max-height: 70vh; padding: var(--s-6); border-radius: var(--r-l); transform: translateX(-50%); }
   .foglio::before { display: none; }
   .toast { bottom: var(--s-6); }
-  .vista-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  .vista-home > .saldo-hero, .vista-home > .promemoria-backup, .vista-home > .saldo-card, .vista-home > .benvenuto { grid-column: 1 / -1; }
-  .vista-home .hero-stat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .vista-home .saldo-card .cifre { grid-template-columns: 1fr; }
-  .azioni-rapide { max-width: 420px; }
-  .saldo-hero .saldo-grande { font-size: 3.3rem; }
+  .carta-fondo .carta-cifra { font-size: 3.3rem; }
   .report-griglia { grid-template-columns: 1fr 1fr; align-items: start; }
   .report-griglia .kpi { grid-column: 1 / -1; }
 }
 
 /* ---- 7. Movimento: risposta al tocco e fogli che salgono (spento con «Riduci movimento») ------------- */
 @media (prefers-reduced-motion: no-preference) {
-  .button, .chip, .chiave, .rapida-cerchio, .tipo, .segmento, .icon-button, .nuovo-cerchio { transition: transform .12s ease, background-color .15s ease; }
-  .button:active, .chip:active, .chiave:active, .tipo:active, .segmento:active, .icon-button:active { transform: scale(.96); }
-  .rapida:active .rapida-cerchio, .scheda-nuovo:active .nuovo-cerchio { transform: scale(.92); }
+  .button, .chip, .tipo, .segmento, .icon-button, .nuovo-cerchio { transition: transform .12s ease, background-color .15s ease; }
+  .button:active, .chip:active, .tipo:active, .segmento:active, .icon-button:active { transform: scale(.96); }
+  .scheda-nuovo:active .nuovo-cerchio { transform: scale(.92); }
   .foglio-sfondo, .sottomenu-sfondo, .dialogo-sfondo { animation: dissolvenza .2s ease; }
   .toast { animation: entra-dal-basso .22s var(--curva); }
   .scheletro { animation: pulsa 1.2s ease-in-out infinite alternate; }

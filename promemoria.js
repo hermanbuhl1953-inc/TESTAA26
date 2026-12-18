@@ -40,9 +40,9 @@ export function promemoriaDaProgrammare(d, oggi, adesso) {
     elenco.push({
       id: Number(`9${oggi.slice(0, 7).replace('-', '')}`),
       titolo: 'Da mettere da parte questo mese',
-      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi accantonare. Nell’app trovi «Accantona ora».`,
+      testo: `${euro(p.daVersareCents)}: con l’incasso di «${p.stipendio.titolo}» puoi accantonare. Nell’app tocca «Versa» sul Fondo.`,
       quando: `${p.stipendio.data}T${ORA_PROMEMORIA_ACCANTONA}`,
-      vista: 'acqua',
+      vista: 'home',
     });
   }
   return elenco.filter(v => v.quando > adesso).sort((a, b) => a.quando.localeCompare(b.quando)).slice(0, MASSIMO_PROMEMORIA);

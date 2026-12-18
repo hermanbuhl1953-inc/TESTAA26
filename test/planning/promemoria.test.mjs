@@ -35,11 +35,11 @@ test('promemoria: accantonamento la sera dello stipendio se il mese non è fatto
   let d = conConto();
   d = aggiungiRicorrenza(d, ric({ id: 'stip', tipo: 'entrata', titolo: 'Stipendio', categoria: 'Stipendio', importoCents: 150000, inizio: '2026-11-27' }), oggi);
   d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2027-01-27', ogniMesi: 12 }, oggi);
-  const accantona = promemoriaDaProgrammare(d, oggi, adesso).find(v => v.vista === 'acqua');
+  const accantona = promemoriaDaProgrammare(d, oggi, adesso).find(v => v.vista === 'home');
   assert.equal(accantona.id, 9202611); assert.equal(accantona.quando, '2026-11-27T18:00');
   assert.match(accantona.testo, /con l’incasso di «Stipendio» puoi accantonare/);
   // Dopo la sera dello stipendio non si riprogramma.
-  assert.equal(promemoriaDaProgrammare(d, oggi, '2026-11-27T18:00').some(v => v.vista === 'acqua'), false);
+  assert.equal(promemoriaDaProgrammare(d, oggi, '2026-11-27T18:00').some(v => v.vista === 'home'), false);
 });
 
 test('promemoria: al massimo 60 in attesa (limite di iPhone: 64)', () => {

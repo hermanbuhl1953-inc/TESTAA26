@@ -535,7 +535,8 @@ export function pagamentoDaScadenza(d, id, chiave, oggi, idMovimento) {
   const r = trovaRicorrenza(d, id);
   return { id: idMovimento, tipo: r.tipo, importoCents: importoOccorrenza(r, chiave), categoria: r.categoria, data: chiave <= oggi ? chiave : oggi, nota: r.titolo, serieId: r.id, chiave };
 }
-// Il saldo del conto vale a fine giornata: i movimenti già registrati con quella data sono considerati inclusi.
+// Solo per i dati delle versioni precedenti (e per i test che li riproducono): l'app non chiede più il saldo
+// del conto. Il saldo vale a fine giornata: i movimenti già registrati con quella data sono considerati inclusi.
 // Le scadenze degli impegni comprese nel nuovo saldo diventano pagate (con il fondo), vedi chiudiNelSaldo.
 // daBanca: saldoCents è la cifra della banca; se i fondi stanno sullo stesso conto, il disponibile è banca − fondi.
 export function impostaConto(d, { saldoCents, data, sogliaCents, daBanca = false }, oggi) {
@@ -547,20 +548,7 @@ export function impostaConto(d, { saldoCents, data, sogliaCents, daBanca = false
       ...(fondiSulConto === undefined ? {} : { fondiSulConto }) };
   });
 }
-// Dove stanno i soldi accantonati: true = sullo stesso conto (la banca li mostra nel saldo), false = altrove.
-export function impostaFondiSulConto(d, valore, oggi) {
-  verifica(typeof valore === 'boolean', 'Scelta non valida.');
-  return conValidazione(d, oggi, next => {
-    verifica(next.conto, 'Imposta prima il saldo del conto.');
-    next.conto.fondiSulConto = valore;
-  });
-}
 export function totaleFondi(movimenti) { return fondi(movimenti).reduce((t, f) => somma(t, f.cents), 0); }
-// Saldo che la banca dovrebbe mostrare: il disponibile, più i fondi se restano sullo stesso conto.
-export function saldoInBanca(d) {
-  const saldo = saldoAttuale(d);
-  return saldo === null || !d.conto.fondiSulConto ? saldo : somma(saldo, totaleFondi(d.movimenti));
-}
 // Scadenze di impegni che cadono entro `data` (dal giorno in cui sono entrate nel piano), non pagate né saltate.
 // Un saldo inserito dopo la scadenza la comprende già: va chiusa usando il fondo, altrimenti il fondo resta
 // pieno e il ciclo successivo risulta coperto senza esserlo.
@@ -596,42 +584,10 @@ export function chiudiScadenzeNelSaldo(d, oggi) {
   verifica(d.conto, 'Imposta prima il saldo del conto.');
   return conValidazione(d, oggi, next => { verifica(chiudiNelSaldo(next, next.conto.data).length > 0, 'Nessuna scadenza da chiudere.'); });
 }
-// Confronto con il saldo che si vede in banca (meglio il "disponibile").
-// differenzaCents > 0: in banca c'è di più; < 0: in banca c'è di meno (di solito spese non registrate).
-// Se i fondi stanno sullo stesso conto, il saldo nell'app comprende i fondi.
+// Categoria dei movimenti «differenza con la banca» delle versioni precedenti: esclusi dai suggerimenti.
 export const CATEGORIA_DIFFERENZA = 'Non registrato';
-export function confrontaConBanca(d, bancaCents, oggi) {
-  verifica(d.conto, 'Imposta prima il saldo del conto.');
-  verifica(centsConSegno(bancaCents), 'Saldo della banca non valido.');
-  const nelSaldo = scadenzeNelSaldo(d, d.conto.data);
-  const chiuso = nelSaldo.length ? conValidazione(d, oggi, next => { chiudiNelSaldo(next, next.conto.data); }) : d;
-  const appCents = saldoInBanca(chiuso);
-  return { appCents, bancaCents, differenzaCents: bancaCents - appCents, daConfermare: scadenzeAperte(d, oggi, oggi),
-    fondiSulConto: d.conto.fondiSulConto ?? null, fondiCents: totaleFondi(chiuso.movimenti), nelSaldo };
-}
-// modo: 'conferma' (coincide), 'differenza' (registra un movimento "Non registrato" pari alla differenza),
-// 'saldo' (riparte dal saldo della banca, senza movimento). In tutti i casi aggiorna la data del controllo.
-export function allineaConBanca(d, bancaCents, modo, oggi, idMovimento) {
-  const { differenzaCents } = confrontaConBanca(d, bancaCents, oggi);
-  if (modo === 'saldo') return impostaConto(d, { saldoCents: bancaCents, data: oggi, sogliaCents: d.conto.sogliaCents, daBanca: true }, oggi);
-  verifica(modo === 'conferma' ? differenzaCents === 0 : modo === 'differenza' && differenzaCents !== 0, 'Allineamento non valido.');
-  return conValidazione(d, oggi, next => {
-    chiudiNelSaldo(next, next.conto.data);
-    if (modo === 'differenza') {
-      next.movimenti.push({ id: idMovimento, tipo: differenzaCents < 0 ? 'spesa' : 'entrata', importoCents: Math.abs(differenzaCents),
-        categoria: CATEGORIA_DIFFERENZA, data: oggi, nota: 'Differenza con il saldo della banca' });
-      // Se il saldo di riferimento è di oggi, il movimento deve contare: non va tra gli inclusi.
-      next.conto.inclusi = next.conto.inclusi.filter(id => id !== idMovimento);
-    }
-    next.conto.verificato = oggi;
-  });
-}
 export function giorniTra(da, a) {
   return Math.round((Date.UTC(Number(a.slice(0, 4)), Number(a.slice(5, 7)) - 1, Number(a.slice(8, 10))) - Date.UTC(Number(da.slice(0, 4)), Number(da.slice(5, 7)) - 1, Number(da.slice(8, 10)))) / 86400000);
-}
-export function impostaSoglia(d, sogliaCents, oggi) {
-  verifica(d.conto, 'Imposta prima il saldo del conto.');
-  return conValidazione(d, oggi, next => { next.conto.sogliaCents = sogliaCents; });
 }
 export function aggiungiCategoria(d, gruppo, nome, oggi) {
   verifica(GRUPPI_CATEGORIE.includes(gruppo), 'Gruppo di categorie non valido.');

@@ -1,6 +1,6 @@
 // Dati di esempio per provare l'app senza inserire nulla. Costruiti con le stesse funzioni del modello,
 // quindi sempre validi; le date sono relative a oggi. Il campo esempio: true li distingue dai dati reali.
-import { datiVuoti, impostaConto, aggiungiRicorrenza, aggiungiImpegno, aggiungiMovimento, pagaScadenza, scadenzeAperte, spostaMese, meseDi } from './movimenti.js';
+import { datiVuoti, aggiungiRicorrenza, aggiungiImpegno, aggiungiMovimento, pagaScadenza, scadenzeAperte, spostaMese, meseDi } from './movimenti.js';
 
 function giornoDelMese(mese, giorno) {
   const ultimo = new Date(Date.UTC(Number(mese.slice(0, 4)), Number(mese.slice(5, 7)), 0)).getUTCDate();
@@ -9,9 +9,9 @@ function giornoDelMese(mese, giorno) {
 
 export function datiEsempio(oggi) {
   const mese = meseDi(oggi);
-  // Saldo di riferimento a fine del mese scorso: le scadenze del mese corrente fino a oggi risultano pagate.
-  const fineMeseScorso = giornoDelMese(spostaMese(mese, -1), 31);
-  let d = impostaConto(datiVuoti(), { saldoCents: 245000, data: fineMeseScorso, sogliaCents: 30000 }, oggi);
+  // Si parte dall'inizio del mese: le scadenze del mese corrente fino a oggi risultano pagate. Nessun conto
+  // in banca: conta solo quanto è messo da parte nel fondo.
+  let d = { ...datiVuoti(), avvio: `${mese}-01` };
   const ricorrenza = (id, tipo, titolo, importoCents, categoria, inizio, ogniMesi) =>
     ({ id: `esempio-${id}`, tipo, titolo, importoCents, categoria, inizio, ogniMesi, fine: null, saltate: [] });
   for (const r of [
@@ -22,7 +22,7 @@ export function datiEsempio(oggi) {
     ricorrenza('streaming', 'spesa', 'Streaming', 1399, 'Abbonamenti', giornoDelMese(mese, 3), 1),
     ricorrenza('palestra', 'spesa', 'Palestra', 3900, 'Svago', giornoDelMese(mese, 1), 1),
   ]) d = aggiungiRicorrenza(d, r, oggi);
-  // Spese grosse in arrivo, pianificate in «Acqua alla gola».
+  // Spese grosse in arrivo: le spese da preparare del Fondo.
   d = aggiungiImpegno(d, { id: 'esempio-assicurazione', titolo: 'Assicurazione auto', importoCents: 62000, categoria: 'Trasporti',
     inizio: giornoDelMese(spostaMese(mese, 5), 20), ogniMesi: 12, giaAccantonatoCents: 15000, idAccantonato: 'esempio-gia-assicurazione' }, oggi);
   d = aggiungiImpegno(d, { id: 'esempio-bollo', titolo: 'Bollo auto', importoCents: 21000, categoria: 'Trasporti',

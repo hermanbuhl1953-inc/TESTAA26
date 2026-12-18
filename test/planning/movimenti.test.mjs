@@ -11,9 +11,9 @@ import {
   aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, leggiImportoConSegno, importoPerCampo, riepilogoMese, andamentoMesi,
   movimentiDelMese, spostaMese, nomeMese, riepilogoArchivio, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza,
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
-  prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
+  prossimaData, dateRicorrenza, giorniTra, CATEGORIA_DIFFERENZA,
   aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, impostaImportoScadenza, prossimeScadenze, calendarioQuote, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, simulaImprevisti, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, chiaveSuggerimento,
-  inizioAperte, riepilogoRisparmi, impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, CAMPI_FACOLTATIVI, ripristinaEliminato, impostaPromemoria, serieDi, ultimaDataNeiDati,
+  inizioAperte, riepilogoRisparmi, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, CAMPI_FACOLTATIVI, ripristinaEliminato, impostaPromemoria, serieDi, ultimaDataNeiDati,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -272,34 +272,6 @@ test('report mese: entrate, spese, saldo del mese (dopo accantonamenti e preliev
   const sei = andamentoMesi(movimenti, '2026-11');
   assert.deepEqual(sei.map(m => m.mese), ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
   assert.deepEqual(sei.at(-2), { mese: '2026-10', speseCents: 99999, saldoCents: -99999 });
-});
-
-test('confronto con la banca: differenza, scadenze da confermare, tre modi di allineare', () => {
-  let d = conConto(100000);
-  d = aggiungiMovimento(d, mov({ id: 'caffe', importoCents: 250, data: '2026-11-16' }), oggi);
-  d = aggiungiRicorrenza(d, ric({ id: 'gas', titolo: 'Gas', importoCents: 6000, categoria: 'Bollette', inizio: '2026-11-17', ogniMesi: 2 }), oggi);
-  const c = confrontaConBanca(d, 90000, oggi);
-  assert.equal(c.appCents, 99750); assert.equal(c.differenzaCents, -9750);
-  assert.deepEqual(c.daConfermare.map(s => s.serieId), ['gas'], 'prima di registrare la differenza si vedono le scadute');
-  // Registrare la differenza: il saldo dell'app coincide con la banca e la spesa resta visibile nel Report.
-  const conDifferenza = allineaConBanca(d, 90000, 'differenza', oggi, 'diff1');
-  assert.equal(saldoAttuale(conDifferenza), 90000);
-  assert.deepEqual(conDifferenza.movimenti.at(-1), { id: 'diff1', tipo: 'spesa', importoCents: 9750, categoria: CATEGORIA_DIFFERENZA, data: oggi, nota: 'Differenza con il saldo della banca' });
-  assert.equal(conDifferenza.conto.verificato, oggi);
-  assert.equal(conDifferenza.conto.data, '2026-11-15', 'il saldo di riferimento non cambia');
-  assert.equal(saldoAttuale(allineaConBanca(d, 100500, 'differenza', oggi, 'diff2')), 100500, 'in banca di più: entrata non registrata');
-  // Nuovo saldo: riparte da oggi, i movimenti di oggi già registrati sono inclusi.
-  const nuovo = allineaConBanca(d, 90000, 'saldo', oggi);
-  assert.deepEqual([nuovo.conto.saldoCents, nuovo.conto.data, nuovo.conto.sogliaCents, nuovo.conto.verificato], [90000, oggi, 20000, oggi]);
-  assert.equal(saldoAttuale(nuovo), 90000);
-  assert.equal(allineaConBanca(d, 99750, 'conferma', oggi).conto.verificato, oggi);
-  assert.throws(() => allineaConBanca(d, 90000, 'conferma', oggi), /non valido/);
-  assert.throws(() => allineaConBanca(d, 99750, 'differenza', oggi, 'x'), /non valido/);
-  assert.throws(() => confrontaConBanca(datiVuoti(), 1, oggi), /Imposta prima/);
-  // Saldo di riferimento impostato oggi: la differenza registrata oggi conta comunque.
-  const diOggi = impostaConto(datiVuoti(), { saldoCents: 5000, data: oggi, sogliaCents: 0 }, oggi);
-  assert.equal(saldoAttuale(allineaConBanca(diOggi, 4000, 'differenza', oggi, 'd')), 4000);
-  assert.equal(giorniTra('2026-11-01', oggi), 17); assert.equal(giorniTra('2026-03-28', '2026-03-30'), 2, 'cambio ora legale');
 });
 
 test('dati v5 salvati prima del controllo banca: verificato = data del saldo', () => {
@@ -653,30 +625,6 @@ test('limiti chiusi: una tantum con data passata rifiutata; togliere dal piano p
   assert.equal(libero.ricorrenze[0].fondo, undefined); assert.equal(libero.ricorrenze[0].pianoDal, undefined);
 });
 
-// Fix audit 1: i fondi possono restare sullo stesso conto della banca.
-test('fondi sullo stesso conto: il confronto con la banca e il nuovo saldo li comprendono', () => {
-  let d = aggiungiMovimento(conConto(100000), mov({ id: 'q', tipo: 'risparmio', importoCents: 8000, categoria: 'Auto', data: '2026-11-16' }), oggi);
-  assert.equal(saldoAttuale(d), 92000);
-  assert.equal(d.conto.fondiSulConto, undefined, 'dati esistenti: scelta non ancora fatta');
-  assert.equal(confrontaConBanca(d, 100000, oggi).differenzaCents, 8000, 'senza scelta: comportamento precedente (fondi altrove)');
-  d = impostaFondiSulConto(d, true, oggi);
-  const c = confrontaConBanca(d, 100000, oggi);
-  assert.deepEqual([c.appCents, c.differenzaCents, c.fondiCents, c.fondiSulConto], [100000, 0, 8000, true], 'la banca mostra saldo + fondi: coincide');
-  assert.equal(saldoInBanca(d), 100000);
-  assert.equal(allineaConBanca(d, 100000, 'conferma', oggi).conto.verificato, oggi);
-  const nuovo = allineaConBanca(d, 90000, 'saldo', oggi);
-  assert.deepEqual([nuovo.conto.saldoCents, saldoAttuale(nuovo), nuovo.conto.fondiSulConto], [82000, 82000, true], 'nuovo saldo = banca − fondi; la scelta resta');
-  const corretto = impostaConto(d, { saldoCents: 95000, data: oggi, sogliaCents: 0, daBanca: true }, oggi);
-  assert.equal(saldoAttuale(corretto), 87000, 'Correggi il saldo: la cifra della banca comprende i fondi');
-  assert.equal(saldoAttuale(impostaConto(d, { saldoCents: 95000, data: oggi, sogliaCents: 0 }, oggi)), 95000, 'senza daBanca: saldo disponibile così com’è');
-  const altrove = impostaFondiSulConto(d, false, oggi);
-  assert.equal(confrontaConBanca(altrove, 92000, oggi).differenzaCents, 0, 'fondi su un altro conto: la banca mostra solo il disponibile');
-  assert.equal(totaleFondi(d.movimenti), 8000);
-  assert.throws(() => impostaFondiSulConto(datiVuoti(), true, oggi), /Imposta prima/);
-  assert.throws(() => validaDati({ ...d, conto: { ...d.conto, fondiSulConto: 'si' } }, oggi), /fondi non valida/);
-  assert.throws(() => validaDati({ ...d, conto: { ...d.conto, altro: 1 } }, oggi), /Saldo del conto non valido/);
-});
-
 // Fix audit 2: una scadenza di un impegno compresa nel saldo inserito deve usare il fondo.
 test('impegno pagato fuori dall’app e compreso nel nuovo saldo: il fondo viene usato e il ciclo dopo riparte', () => {
   let d = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-10-01', sogliaCents: 0 }, '2026-10-01');
@@ -700,7 +648,7 @@ test('impegno pagato fuori dall’app e compreso nel nuovo saldo: il fondo viene
   assert.equal(impostaConto(nuovo, { saldoCents: 70000, data: oggi, sogliaCents: 0 }, oggi).movimenti.length, nuovo.movimenti.length);
 });
 
-test('scadenze già nel saldo da versioni precedenti: segnalate, chiuse con il fondo, confronto con la banca coerente', () => {
+test('scadenze già nel saldo da versioni precedenti: segnalate e chiuse con il fondo', () => {
   let d = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-10-01', sogliaCents: 0 }, '2026-10-01');
   d = aggiungiImpegno(d, { id: 'rata', titolo: 'Rata', importoCents: 12000, categoria: 'Altro', inizio: '2026-11-15', ogniMesi: 12, giaAccantonatoCents: 12000, idAccantonato: 'g' }, '2026-10-01');
   // Stato prodotto dalla versione precedente: saldo spostato oltre la scadenza senza chiuderla.
@@ -709,17 +657,12 @@ test('scadenze già nel saldo da versioni precedenti: segnalate, chiuse con il f
   const piano = pianoAccantonamenti(vecchio, oggi);
   assert.deepEqual(piano.nelSaldo.map(s => s.chiave), ['2026-11-15']);
   assert.equal(piano.impegni[0].stato, 'coperto', 'prima della correzione: coperto senza esserlo');
-  const c = confrontaConBanca(vecchio, 70000, oggi);
-  assert.equal(c.differenzaCents, 0, 'il confronto considera già il fondo usato');
-  assert.equal(c.nelSaldo.length, 1);
   const chiuso = chiudiScadenzeNelSaldo(vecchio, oggi);
   assert.equal(fondoDi(chiuso, 'rata'), 0);
   assert.equal(saldoAttuale(chiuso), 70000);
   const id = idNelSaldo('rata', '2026-11-15');
   assert.ok(chiuso.conto.inclusi.includes(id) && chiuso.conto.inclusi.includes(`${id}:fondo`), 'movimenti del giorno del saldo: già compresi');
   assert.throws(() => chiudiScadenzeNelSaldo(chiuso, oggi), /Nessuna scadenza/);
-  const allineato = allineaConBanca(vecchio, 70000, 'conferma', oggi);
-  assert.equal(fondoDi(allineato, 'rata'), 0, 'anche confermando il confronto la scadenza viene chiusa');
   // Scadenze prima dell'ingresso nel piano non toccano il fondo.
   let r = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-09-01', sogliaCents: 0 }, '2026-09-01');
   r = aggiungiImpegno(r, { id: 'ass', titolo: 'Assicurazione', importoCents: 50000, categoria: 'Altro', inizio: '2025-11-05', ogniMesi: 12 }, '2026-11-10');
@@ -1078,7 +1021,7 @@ test('dati v5: ogni campo facoltativo resta uguale alla riapertura e nel backup'
   d = impostaImprevisti(d, { obiettivoCents: 300000, mensileCents: 10000 }, oggi);
   d = { ...d, soloSpese: ['2026-10'], esempio: true, quoteCostanti: false, rimandati: { '2026-11': ['bollo'] }, ignorati: ['Casa|caldaia'], avvio: '2026-11-01' };
   d = impostaPromemoria(d, true, oggi);
-  d = impostaFondiSulConto(d, true, oggi);
+  d = { ...d, conto: { ...d.conto, fondiSulConto: true } };
   assert.deepEqual([...CAMPI_FACOLTATIVI].sort(), ['avvio', 'esempio', 'ignorati', 'imprevisti', 'promemoria', 'quoteCostanti', 'rimandati', 'soloSpese'], 'un campo nuovo va aggiunto anche qui sopra');
   for (const campo of CAMPI_FACOLTATIVI) assert.notEqual(d[campo], undefined, `fixture senza ${campo}`);
   validaDati(d, oggi);
@@ -1173,4 +1116,12 @@ test('saldo dei risparmi: solo i fondi contano, spese ed entrate normali non lo 
   d = aggiungiMovimento(d, mov({ id: 'stip', tipo: 'entrata', categoria: 'Stipendio', importoCents: 180000, data: '2026-11-17' }), oggi);
   assert.equal(riepilogoRisparmi(d, oggi).messoDaParteCents, 15000, 'spese ed entrate non toccano i risparmi');
   assert.equal(riepilogoRisparmi(datiVuoti(), oggi).coperturaPercento, null);
+});
+
+test('giorni tra due date e conto delle versioni precedenti ancora validato', () => {
+  assert.equal(giorniTra('2026-11-01', oggi), 17); assert.equal(giorniTra('2026-03-28', '2026-03-30'), 2, 'cambio ora legale');
+  const d = conConto(100000);
+  validaDati({ ...d, conto: { ...d.conto, fondiSulConto: true } }, oggi);
+  assert.throws(() => validaDati({ ...d, conto: { ...d.conto, fondiSulConto: 'si' } }, oggi), /fondi non valida/);
+  assert.throws(() => validaDati({ ...d, conto: { ...d.conto, altro: 1 } }, oggi), /Saldo del conto non valido/);
 });
