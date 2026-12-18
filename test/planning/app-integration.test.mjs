@@ -732,16 +732,20 @@ test('togli dal piano: con denaro nel fondo si sceglie se ritirarlo o lasciarlo 
   h.node('#impegno-nome').value = 'Bollo'; h.node('#impegno-importo').value = '200'; h.node('#impegno-data').value = '2027-03-10'; h.node('#impegno-gia').value = '50';
   h.invia('form-impegno');
   const id = h.api.dati.ricorrenze[0].id;
-  // Prima conferma sì, seconda («Ritirali dal fondo») no: il fondo resta.
-  risposte = [true, false];
+  // Una sola domanda: «Togli e lasciali nel fondo» (seconda scelta) tiene il denaro.
+  risposte = [false];
   h.click('togli-impegno', { id });
   assert.match(h.toast(), /restano nel fondo/);
   assert.equal(modello.riepilogoRisparmi(h.api.dati, OGGI).messoDaParteCents, 5000);
   h.click('prepara-impegno', { id });
-  risposte = [true, true];
+  risposte = [true];
   h.click('togli-impegno', { id });
   assert.match(testoPiano(h.toast()), /50,00 € ritirati dal fondo/);
   assert.equal(modello.riepilogoRisparmi(h.api.dati, OGGI).messoDaParteCents, 0);
+  // Annulla: torna nel piano e il prelievo sparisce.
+  h.click('annulla');
+  assert.ok(h.api.dati.ricorrenze[0].fondo);
+  assert.equal(modello.riepilogoRisparmi(h.api.dati, OGGI).messoDaParteCents, 5000);
 });
 
 test('acqua alla gola: nome impegno con HTML escapato', () => {
@@ -779,6 +783,12 @@ test('scadenze: modifica importo, termina ed elimina con annullamento', () => {
   h.node('#importo').value = '50'; h.node('#nota').value = 'Corso'; h.node('#data').value = '2027-02-15';
   h.invia('form-movimento');
   assert.equal(h.api.dati.ricorrenze[1].inizio, '2027-02-15');
+  // Termina senza conferma: si annulla dal messaggio.
+  h.click('termina-ricorrenza', { id: palestra.id });
+  assert.equal(h.api.dati.ricorrenze[0].fine, OGGI);
+  assert.match(h.toast(), /Terminata: Palestra/);
+  h.click('annulla');
+  assert.equal(h.api.dati.ricorrenze[0].fine, null);
   h.click('termina-ricorrenza', { id: palestra.id });
   assert.equal(h.api.dati.ricorrenze[0].fine, OGGI);
   h.click('elimina-ricorrenza', { id: corso.id });
@@ -1174,9 +1184,10 @@ test('Paga: dati da copiare, link ufficiale pagoPA, «Ho pagato» registra il pa
   assert.match(h.html(), new RegExp(`data-action="paga" data-id="${r.id}"`));
   h.click('chiudi-foglio');
   h.click('vista', { vista: 'scadenze' });
-  // In Scadenze «Paga» sta fra le azioni del «⋯» della riga.
-  const riga = h.html().match(new RegExp(`data-action="azioni-riga" data-riga="(${r.id}\\|[^"]+)"`))[1];
-  h.click('azioni-riga', { riga });
+  // In Spese il tocco sulla riga apre il foglio con quella scadenza: Pagata, Paga, Salta.
+  const chiave = h.html().match(new RegExp(`data-action="modifica-ricorrenza" data-id="${r.id}" data-chiave="([^"]+)"`))[1];
+  h.click('modifica-ricorrenza', { id: r.id, chiave });
+  assert.match(h.testo(), /Multa × 20 dic \(fra 1 mese\) −123,50 € Pagata Paga Salta 0,00 € di 123,50 €/);
   assert.match(h.html(), new RegExp(`data-action="paga" data-id="${r.id}"`));
   h.click('paga', { id: r.id });
   const html = h.html(), testo = h.testo();
@@ -1211,13 +1222,12 @@ test('Paga senza appunti disponibili: messaggio per copiare a mano; dati rimovib
   assert.doesNotMatch(h.html(), /class="card pagamento"/);
   h.click('modifica-ricorrenza', { id: r.id });
   assert.match(h.testo(), /Dati per pagare: Avviso pagoPA/);
-  h.risposte.confirm = false;
-  h.click('rimuovi-pagacon', { id: r.id });
-  assert.ok(h.api.dati.ricorrenze.find(x => x.id === r.id).pagaCon);
-  h.risposte.confirm = true;
+  // Niente conferma: si toglie subito e si annulla dal messaggio.
   h.click('rimuovi-pagacon', { id: r.id });
   assert.equal(h.api.dati.ricorrenze.find(x => x.id === r.id).pagaCon, undefined);
   assert.match(h.toast(), /Dati di pagamento rimossi/);
+  h.click('annulla');
+  assert.ok(h.api.dati.ricorrenze.find(x => x.id === r.id).pagaCon);
 });
 
 test('foto del QR con BarcodeDetector (Android): lettura riuscita, foto senza QR, errore del browser', async () => {
@@ -1264,7 +1274,7 @@ test('barra a macro aree: Fondo, Spese, «+», Storico; il sottomenu si apre al 
   assert.match(h.testo(), /Fondo Spese Storico Altro/);
   assert.doesNotMatch(h.testo(), /Risparmio|Movimenti Home/);
   assert.match(h.html(), /data-action="vista" data-vista="impostazioni"><svg[^>]*>.*?<\/svg><span>Altro<\/span>/, 'le impostazioni sono la quinta voce, il «+» resta al centro');
-  assert.match(h.html(), /class="scheda scheda-nuovo" data-action="nuovo" aria-label="Nuovo movimento"/);
+  assert.match(h.html(), /class="scheda scheda-nuovo" data-action="piu" aria-label="Nuovo: spesa, versamento, spesa da preparare"/);
   assert.match(h.html(), /data-action="vista" data-vista="home" aria-current="page" aria-label="Fondo, da versare questo mese">.*<span class="pallino" aria-hidden="true">/, 'pallino: questo mese c’è da versare');
   assert.doesNotMatch(h.html(), /class="sottomenu"/);
   assert.match(h.html(), /data-area="scadenze" aria-expanded="false" aria-controls="sottomenu"/);
@@ -1374,7 +1384,7 @@ test('tasto Indietro: chiude prima il foglio o il sottomenu, poi torna alla pagi
   assert.ok(h.node('main.contenuto h1').focused || h.node('main.contenuto').focused);
 });
 
-test('Scadenze compatte: riepilogo in una riga, mesi con totale, «⋯» per Pagata/Salta/Modifica, serie da toccare', () => {
+test('Scadenze compatte: riepilogo in una riga, mesi con totale, il tocco sulla riga apre Pagata/Salta, serie da toccare', () => {
   let dati = modello.impostaConto(modello.datiVuoti(), { saldoCents: 100000, data: OGGI, sogliaCents: 0 }, OGGI);
   dati = modello.aggiungiRicorrenza(dati, { id: 'luce', tipo: 'spesa', titolo: 'Luce', importoCents: 8000, categoria: 'Bollette', inizio: '2026-11-25', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
   dati = modello.aggiungiRicorrenza(dati, { id: 'corso', tipo: 'spesa', titolo: 'Corso', importoCents: 5000, categoria: 'Svago', inizio: '2027-01-10', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
@@ -1383,14 +1393,24 @@ test('Scadenze compatte: riepilogo in una riga, mesi con totale, «⋯» per Pag
   const testo = h.testo();
   assert.match(testo, /Uscite ricorrenti 130,00 € in media al mese Entrate ricorrenti 0,00 € in media al mese Da confermare 0/);
   assert.match(testo, /1 mese 3 mesi 6 mesi 1 anno/);
-  assert.match(testo, /Novembre 2026 −80,00 € 25 nov Luce Bollette · ricorrente −80,00 € ⋯ Dicembre 2026 −80,00 €/);
+  assert.match(testo, /Novembre 2026 −80,00 € 25 nov Luce Bollette · ricorrente −80,00 € › Dicembre 2026 −80,00 €/);
   assert.match(h.html(), /<h3 class="mese-gruppo">/);
-  assert.doesNotMatch(h.html().split('titolo-attive')[0], /data-action="pagata"/, 'Pagata solo dopo «⋯»');
-  h.click('azioni-riga', { riga: 'luce|2026-11-25' });
-  assert.match(h.html(), /data-riga="luce\|2026-11-25" aria-expanded="true"/);
-  assert.match(h.testo(), /25 nov Luce Bollette · ricorrente −80,00 € ⋯ Pagata Salta Modifica/);
-  h.click('azioni-riga', { riga: 'luce|2026-11-25' });
-  assert.doesNotMatch(h.testo(), /⋯ Pagata/);
+  assert.doesNotMatch(h.html().split('titolo-attive')[0], /data-action="pagata"/, 'Pagata solo nel foglio della riga');
+  assert.match(h.html(), /aria-label="Luce del 25 nov, −80,00\s€"/);
+  h.click('modifica-ricorrenza', { id: 'luce', chiave: '2026-11-25' });
+  assert.equal(h.api.foglio, 'movimento');
+  assert.match(h.testo(), /Luce × 25 nov \(fra 7 gg\) −80,00 € Pagata Salta/);
+  assert.ok(h.node('#titolo-foglio').focused, 'foglio da consultare: niente tastiera, fuoco sul titolo');
+  assert.ok(!h.node('#importo').focused);
+  // Salta dal foglio: il foglio si chiude, la scadenza è saltata, si annulla dal messaggio.
+  h.click('salta', { id: 'luce', chiave: '2026-11-25' });
+  assert.equal(h.api.foglio, null);
+  assert.match(h.toast(), /Saltata: Luce del 25 nov/);
+  h.click('annulla');
+  // Una chiave che non è più aperta non mostra il blocco.
+  h.click('modifica-ricorrenza', { id: 'luce', chiave: '2020-01-01' });
+  assert.doesNotMatch(h.testo(), /Pagata/);
+  h.click('chiudi-foglio');
   // Abbonamenti e ricorrenze: la riga apre il foglio della serie, con Termina (iniziata) o Elimina (mai iniziata).
   assert.match(h.testo(), /Bollette, abbonamenti e ricorrenze \(2\) Luce Bollette · Ogni mese · prossima 25 nov −80,00 € ›/);
   h.click('modifica-ricorrenza', { id: 'corso' });
@@ -1545,4 +1565,88 @@ test('domande dell’app al posto delle finestre del browser: Annulla, Esc e Ind
   assert.equal(h.api.dialogo, null);
   assert.ok(h.api.dati.categorie.spesa.includes('Animali'));
   assert.equal(h.api.foglio, 'movimento', 'il foglio sotto resta aperto');
+});
+
+test('«+»: tre scelte grandi, versa il mese con un tocco, spese recenti da rifare oggi con un tocco', () => {
+  let dati = modello.aggiungiMovimento(modello.datiVuoti(), { id: 'caffe', tipo: 'spesa', importoCents: 150, categoria: 'Svago', data: '2026-11-17', nota: 'Caffè' }, OGGI);
+  dati = modello.aggiungiMovimento(dati, { id: 'caffe2', tipo: 'spesa', importoCents: 150, categoria: 'Svago', data: '2026-11-10', nota: 'Caffè' }, OGGI);
+  dati = modello.aggiungiMovimento(dati, { id: 'spesa', tipo: 'spesa', importoCents: 4230, categoria: 'Alimentari', data: '2026-11-12' }, OGGI);
+  dati = modello.aggiungiMovimento(dati, { id: 'vecchia', tipo: 'spesa', importoCents: 999, categoria: 'Casa', data: '2026-08-01' }, OGGI);
+  dati = modello.aggiungiImpegno(dati, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Altro', inizio: '2027-01-18', ogniMesi: 12 }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  h.click('piu');
+  assert.equal(h.api.foglio, 'scelta');
+  assert.ok(h.node('.scelta-piu').focused, 'il fuoco sulla prima scelta');
+  // Doppioni uniti, spese più vecchie di 60 giorni escluse, le ricorrenze mai.
+  assert.match(h.testo(), /Nuovo × Spesa di oggi Versa 100,00 € quote del mese Da preparare spesa futura Entrata Altra cifra nel fondo Preleva dal fondo Di nuovo, oggi Caffè 1,50 € Alimentari 42,30 €/);
+  assert.doesNotMatch(h.testo(), /Caffè 1,50 € Caffè|9,99/);
+  // Ripeti: registra subito, il foglio si chiude, si annulla dal messaggio.
+  h.click('ripeti', { id: 'caffe' });
+  assert.equal(h.api.foglio, null);
+  const nuovo = h.api.dati.movimenti.at(-1);
+  assert.deepEqual({ ...nuovo, id: 'x' }, { id: 'x', tipo: 'spesa', importoCents: 150, categoria: 'Svago', data: OGGI, nota: 'Caffè' });
+  assert.match(testoPiano(h.toast()), /Salvato: Caffè 1,50 € oggi/);
+  h.click('annulla');
+  assert.equal(h.api.dati.movimenti.length, 4);
+  // Versa il mese dal «+»: un tocco.
+  h.click('piu');
+  h.click('accantona-piano');
+  assert.equal(h.api.foglio, null);
+  assert.equal(modello.riepilogoRisparmi(h.api.dati, OGGI).messoDaParteCents, 10000);
+  h.click('piu');
+  assert.match(h.testo(), /Spesa di oggi Versa nel fondo Da preparare/, 'mese fatto: «Versa» apre il foglio');
+  // Le scelte aprono i fogli giusti; Indietro/× chiude.
+  h.click('nuovo');
+  assert.equal(h.api.foglio, 'movimento'); assert.equal(h.api.bozza.tipo, 'spesa');
+  h.click('chiudi-foglio');
+  h.click('piu'); h.click('preleva');
+  assert.equal(h.api.foglio, 'movimento'); assert.equal(h.api.bozza.tipo, 'prelievo');
+  h.click('chiudi-foglio');
+  h.click('piu'); h.click('nuova-spesa-futura');
+  assert.equal(h.api.foglio, 'impegno');
+  h.click('chiudi-foglio');
+  h.click('ripeti', { id: 'inesistente' });
+  assert.equal(h.api.dati.movimenti.length, 5);
+});
+
+test('Pagata dal foglio: usa l’importo corretto nel campo solo per quel pagamento; importo vuoto non paga', () => {
+  let dati = modello.aggiungiRicorrenza(modello.datiVuoti(), { id: 'luce', tipo: 'spesa', titolo: 'Luce', importoCents: 8000, categoria: 'Bollette', inizio: '2026-11-25', ogniMesi: 1, fine: null, saltate: [], importi: { '2026-12-25': 9000 } }, OGGI);
+  dati = modello.aggiungiImpegno(dati, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Altro', inizio: '2027-01-18', ogniMesi: 12, giaAccantonatoCents: 10000, idAccantonato: 'g' }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  const scrivi = value => h.api.handleInput({ target: { id: 'importo', value } });
+  const paga = (id, chiave, importo) => { h.click('modifica-ricorrenza', { id, chiave }); if (importo !== undefined) scrivi(importo); h.click('pagata', { id, chiave }); };
+  paga('luce', '2026-11-25', '');
+  assert.equal(h.api.foglio, 'movimento', 'importo vuoto: resta aperto');
+  assert.equal(h.api.dati.movimenti.length, 1);
+  assert.match(h.node('#errore-movimento').textContent, /importo maggiore di zero/);
+  paga('luce', '2026-11-25', '95');
+  assert.equal(h.api.dati.movimenti.at(-1).importoCents, 9500);
+  assert.match(testoPiano(h.toast()), /Pagata: Luce 95,00 €/);
+  assert.equal(h.api.dati.ricorrenze[0].importoCents, 8000, 'la serie non cambia');
+  h.click('annulla');
+  assert.equal(h.api.dati.movimenti.length, 1);
+  // Campo non toccato: vale il previsto di quella scadenza, anche se ha un importo proprio.
+  paga('luce', '2026-12-25');
+  assert.equal(h.api.dati.movimenti.at(-1).importoCents, 9000);
+  // Spesa da preparare: dal fondo esce al massimo quanto si è pagato davvero.
+  paga('bollo', '2027-01-18', '70');
+  assert.match(testoPiano(h.toast()), /Pagata: Bollo 70,00 € · dal fondo 70,00 €\./);
+  assert.equal(modello.riepilogoRisparmi(h.api.dati, OGGI).messoDaParteCents, 3000);
+});
+
+test('«Di nuovo, oggi»: dalla spesa più recente anche nello stesso giorno, senza «Non registrato»', () => {
+  let dati = modello.datiVuoti();
+  for (const nota of ['Uno', 'Due', 'Tre', 'Quattro', 'Cinque']) dati = modello.aggiungiMovimento(dati, { id: nota, tipo: 'spesa', importoCents: 100, categoria: 'Svago', data: OGGI, nota }, OGGI);
+  dati = modello.aggiungiMovimento(dati, { id: 'diff', tipo: 'spesa', importoCents: 33333, categoria: modello.CATEGORIA_DIFFERENZA, data: OGGI }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  h.click('piu');
+  assert.match(h.testo(), /Di nuovo, oggi Cinque 1,00 € Quattro 1,00 € Tre 1,00 € Due 1,00 €/);
+  assert.doesNotMatch(h.testo(), /333,33|Uno/);
+});
+
+test('il messaggio con «Annulla» sta sopra il foglio aperto', async () => {
+  const css = await readFile(new URL('styles.css', radice), 'utf8');
+  const livello = selettore => Number(css.split('\n').find(r => r.startsWith(`${selettore} {`)).match(/z-index: (\d+)/)[1]);
+  assert.ok(livello('.con-foglio .toast') > livello('.foglio'));
+  assert.ok(livello('.con-foglio .toast') < livello('.dialogo-sfondo'));
 });

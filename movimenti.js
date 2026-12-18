@@ -1408,8 +1408,10 @@ export function storicoPiano(d, oggi, n = 12) {
   return righe;
 }
 // Conferma del pagamento di qualsiasi scadenza; per un impegno preleva dal fondo quanto serve (fino al disponibile nel fondo).
-export function pagaScadenza(d, id, chiave, oggi, idMovimento) {
+// importoCents: quanto si è pagato davvero, se diverso dal previsto.
+export function pagaScadenza(d, id, chiave, oggi, idMovimento, importoCents = null) {
   const pagamento = pagamentoDaScadenza(d, id, chiave, oggi, idMovimento);
+  if (importoCents !== null) pagamento.importoCents = importoCents;
   const r = trovaRicorrenza(d, id);
   return conValidazione(d, oggi, next => {
     next.movimenti.push(pagamento);

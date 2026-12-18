@@ -1,4 +1,4 @@
-import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi, scadenzaConStessoPagamento, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, impostaQuoteCostanti, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, AUMENTO_MASSIMO, impostaImportoScadenza, prossimeScadenze, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, ID_IMPREVISTI, MESI_IMPREVISTI, fondi, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, ripristinaEliminato, ultimaDataNeiDati, impostaPromemoria, riepilogoRisparmi } from './movimenti.js';
+import { SCHEMA_MOVIMENTI, TIPI, TIPI_RICORRENZA, GRUPPI_CATEGORIE, ETICHETTE_TIPO, CADENZE, PERIODI, gruppoCategoria, datiVuoti, migraDati, validaDati, aggiungiMovimento, modificaMovimento, eliminaMovimento, aggiungiRicorrenza, modificaRicorrenza, terminaRicorrenza, eliminaRicorrenza, saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, aggiungiCategoria, rimuoviCategoria, impostaProfilo, leggiImporto, importoPerCampo, euro, meseDi, spostaMese, nomeMese, nomeMeseBreve, riepilogoMese, andamentoMesi, movimentiDelMese, riepilogoArchivio, quadro, scadenzeAperte, costoMensile, prossimaData, etichettaCadenza, giorniTra, pianoAccantonamenti, aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, storicoPiano, liberaFondo, fondoDi, scadenzaConStessoPagamento, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, impostaQuoteCostanti, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, AUMENTO_MASSIMO, impostaImportoScadenza, prossimeScadenze, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, ID_IMPREVISTI, MESI_IMPREVISTI, fondi, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, ripristinaEliminato, ultimaDataNeiDati, impostaPromemoria, riepilogoRisparmi, CATEGORIA_DIFFERENZA } from './movimenti.js';
 import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
 import { datiEsempio } from './esempio.js';
 import { leggiQr, ErroreQr, codiceAvvisoValido, codiceFiscaleEnteValido } from './qr.js';
@@ -86,7 +86,8 @@ let fuocoForzato = null;       // selettore da mettere a fuoco al prossimo rende
 let dialogo = null;            // domanda aperta (finestra dell'app al posto di confirm/prompt del browser)
 let focusDialogo = false;
 let periodo = 3;
-let rigaAperta = null;          // scadenza in arrivo con le azioni secondarie aperte (Paga, Salta, Modifica)
+let chiaveInFoglio = null;      // scadenza aperta dalla riga di Spese: in cima al foglio della serie Pagata, Paga, Salta
+let importoAperto = null;       // importo nel campo all'apertura della serie: se cambia, «Pagata» usa quello scritto
 let meseReport = meseDi(todayIso());
 let filtroCategoria = null;
 const CADENZE_IMPEGNO = [[0, 'Una volta'], [12, 'Ogni anno'], [6, 'Ogni 6 mesi'], [3, 'Ogni 3 mesi']];
@@ -271,6 +272,8 @@ function commit(cambia, { messaggio = null, azione = null, dopo = () => {}, erro
 function commitAnnullabile(cambia, annulla, messaggio, dopo = () => {}) {
   return commit(cambia, { messaggio, azione: { action: 'annulla', label: 'Annulla' }, dopo: () => { annullaUltima = annulla; dopo(); } });
 }
+// Per l'annulla: la scadenza torna com'era prima della modifica.
+function rimettiSerie(d, r) { return { ...d, ricorrenze: d.ricorrenze.map(x => x.id === r.id ? r : x) }; }
 function loadSavedState() {
   const { grezzo, chiave } = archivio.carica();
   if (grezzo === null) return;
@@ -493,7 +496,7 @@ function listaProssime(r, oggi) {
 function importoScadenza(id, chiave, ripristina) {
   const r = dati.ricorrenze.find(x => x.id === id), oggi = todayIso();
   if (!r) return;
-  const applica = cents => commitAnnullabile(d => impostaImportoScadenza(d, id, chiave, cents, oggi), d => ({ ...d, ricorrenze: d.ricorrenze.map(x => x.id === id ? r : x) }),
+  const applica = cents => commitAnnullabile(d => impostaImportoScadenza(d, id, chiave, cents, oggi), d => rimettiSerie(d, r),
     ripristina ? `Scadenza del ${dataBreve(chiave)}: torna all’importo della serie.` : `Scadenza del ${dataBreve(chiave)}: ${euro(cents)} solo per questa.`);
   if (ripristina) { applica(null); return; }
   const attuale = importoOccorrenza(r, chiave);
@@ -535,15 +538,21 @@ function apriModifica(id) {
   bozza.categoria[gruppoCategoria(m.tipo)] = m.categoria;
   apriFoglio();
 }
-function apriModificaRicorrenza(id) {
+function apriModificaRicorrenza(id, chiave = null) {
   const r = dati.ricorrenze.find(x => x.id === id);
   if (!r) return;
   resetBozza({ tieniTipo: false });
+  chiaveInFoglio = null;
+  // Solo una scadenza ancora aperta (non pagata né saltata): una chiave vecchia o inventata si ignora.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(chiave ?? '')) {
+    try { if (scadenzeAperte(dati, todayIso(), chiave).some(s => s.serieId === id && s.chiave === chiave)) chiaveInFoglio = chiave; } catch { /* intervallo non valido: niente blocco */ }
+  }
   // Con l'aumento annuo l'importo mostrato è quello della prossima scadenza.
   const importo = r.aumentoAnnuo ? importoOccorrenza(r, prossimaData(dati, r, todayIso()) ?? r.inizio) : r.importoCents;
   Object.assign(bozza, { tipo: r.tipo, importo: importoPerCampo(importo), data: r.inizio, nota: r.titolo, fine: r.fine ?? '', ripete: r.ogniMesi, modificaRicorrenzaId: r.id, aumento: r.aumentoAnnuo ? String(r.aumentoAnnuo) : '' });
   bozza.categoria[r.tipo] = r.categoria;
-  apriFoglio();
+  importoAperto = importo;
+  apriFoglio('movimento', { tastiera: !chiaveInFoglio && !r.fondo });
 }
 function elimina(id) {
   const m = dati.movimenti.find(x => x.id === id);
@@ -625,15 +634,17 @@ function finestraDialogo() {
   </form>`;
 }
 
-function apriFoglio(tipo = 'movimento') {
+function apriFoglio(tipo = 'movimento', { tastiera = true } = {}) {
   if (!foglio) { fuocoPrimaFoglio = focusDaRicordare()?.selettore ?? null; storiaAggiungi({ foglio: true }); }
-  foglio = tipo; areaAperta = null; piuOpzioni = false; focusImporto = true;
+  foglio = tipo; areaAperta = null; piuOpzioni = false; focusImporto = tastiera;
+  // Senza tastiera (foglio da consultare: una scadenza, una spesa da preparare) il fuoco va al titolo.
+  if (!tastiera) fuocoForzato = '#titolo-foglio';
   render();
 }
 // Chiude il foglio senza ridisegnare (lo fa chi chiama, es. commit): il focus torna al controllo di partenza.
 function chiudiFoglioStato() {
   if (!foglio) return;
-  foglio = null; piuOpzioni = false; pannelloQr = false;
+  foglio = null; piuOpzioni = false; pannelloQr = false; chiaveInFoglio = null;
   fuocoForzato = fuocoPrimaFoglio ?? '';
   fuocoPrimaFoglio = null;
   storiaTogli('foglio');
@@ -668,7 +679,16 @@ function riepilogoImpegno(r) {
     <p class="spesa-testa"><span class="spesa-nome">${escapeHtml(euro(v.fondoCents))} di ${escapeHtml(euro(v.importoCents))}</span><strong class="spesa-perc">${percento}%</strong></p>
     <div class="barra-traccia" aria-hidden="true"><div class="barra barra-fondo" style="width:${Math.max(percento ? 1 : 0, percento)}%"></div></div>
     <p class="riga-dettaglio">Scade il ${escapeHtml(dataBreve(v.prossima))} (${escapeHtml(traQuanto(v.prossima, oggi))}) · ${statoCopertura(v)}</p>
-    ${versa || r.pagaCon ? `<div class="azioni">${versa}${bottonePaga(r)}</div>` : ''}
+    ${versa || r.pagaCon && !chiaveInFoglio ? `<div class="azioni">${versa}${chiaveInFoglio ? '' : bottonePaga(r)}</div>` : ''}
+  </div>`;
+}
+// In cima al foglio aperto da una riga di Spese: quella scadenza, con Pagata, Paga e Salta.
+function scadenzaInFoglio(r, oggi) {
+  if (!chiaveInFoglio) return '';
+  const chiave = chiaveInFoglio, quando = `${dataBreve(chiave)} (${traQuanto(chiave, oggi)})`, entrata = r.tipo === 'entrata';
+  return `<div class="riepilogo-impegno scadenza-foglio">
+    <p class="spesa-testa"><span class="spesa-nome">${escapeHtml(quando)}</span><strong class="importo-${escapeHtml(r.tipo)}">${segnoTipo[r.tipo]}${escapeHtml(euro(importoOccorrenza(r, chiave)))}</strong></p>
+    <div class="azioni"><button type="button" class="button primario" data-action="pagata" data-id="${escapeHtml(r.id)}" data-chiave="${escapeHtml(chiave)}">${entrata ? 'Incassata' : 'Pagata'}</button>${entrata ? '' : bottonePaga(r)}<button type="button" class="button" data-action="salta" data-id="${escapeHtml(r.id)}" data-chiave="${escapeHtml(chiave)}">Salta</button></div>
   </div>`;
 }
 function foglioMovimento() {
@@ -713,8 +733,9 @@ function foglioMovimento() {
         <button type="button" class="text-button" data-action="rimuovi-pagacon" data-id="${escapeHtml(ricorrenzaInModifica.id)}">Rimuovi i dati di pagamento</button></div>` : ''}
       ${ricorrenzaInModifica?.fondo ? `<button type="button" class="text-button" data-action="togli-impegno" data-id="${escapeHtml(ricorrenzaInModifica.id)}">Togli dal piano di accantonamento</button>` : ''}`;
   return `<form id="form-movimento" class="registra foglio-form" novalidate autocomplete="off">
-    <div class="foglio-testa"><h2 id="titolo-foglio">${ricorrenzaInModifica?.fondo ? escapeHtml(ricorrenzaInModifica.titolo) : titolo}</h2><button type="button" class="icon-button foglio-chiudi" data-action="chiudi-foglio" aria-label="Chiudi">×</button></div>
+    <div class="foglio-testa"><h2 id="titolo-foglio">${ricorrenzaInModifica?.fondo || ricorrenzaInModifica && chiaveInFoglio ? escapeHtml(ricorrenzaInModifica.titolo) : titolo}</h2><button type="button" class="icon-button foglio-chiudi" data-action="chiudi-foglio" aria-label="Chiudi">×</button></div>
     <div class="foglio-corpo">
+      ${ricorrenzaInModifica ? scadenzaInFoglio(ricorrenzaInModifica, oggi) : ''}
       ${ricorrenzaInModifica?.fondo ? riepilogoImpegno(ricorrenzaInModifica) : ''}
       ${toggle}
       <label class="campo-importo" for="importo"><span>Importo in €</span>
@@ -729,6 +750,40 @@ function foglioMovimento() {
 }
 
 function idsNelSaldo(elenco) { return new Set(elenco.flatMap(s => [idNelSaldo(s.serieId, s.chiave), `${idNelSaldo(s.serieId, s.chiave)}:fondo`])); }
+// Il «+»: tre scelte grandi, poi le spese recenti da rifare con un tocco (oggi, stesso importo).
+function speseDaRipetere() {
+  const viste = new Set(), oggi = todayIso();
+  // Dal più recente, anche nello stesso giorno; «Non registrato» era una differenza con la banca, non una spesa.
+  return [...dati.movimenti].reverse().filter(m => m.tipo === 'spesa' && !m.serieId && m.categoria !== CATEGORIA_DIFFERENZA && m.data <= oggi && giorniTra(m.data, oggi) <= 60)
+    .sort((a, b) => b.data.localeCompare(a.data))
+    .filter(m => { const k = `${m.categoria}|${m.importoCents}|${m.nota ?? ''}`; if (viste.has(k)) return false; viste.add(k); return true; })
+    .slice(0, 4);
+}
+function foglioScelta() {
+  const daVersare = daVersareOra() ? pianoAccantonamenti(dati, todayIso()).daVersareCents : 0, recenti = speseDaRipetere();
+  const scelta = (azione, testo, sotto) => `<button type="button" class="scelta-piu" data-action="${azione}"><span>${testo}</span><small>${sotto}</small></button>`;
+  return `<div class="foglio-form">
+    <div class="foglio-testa"><h2 id="titolo-foglio">Nuovo</h2><button type="button" class="icon-button foglio-chiudi" data-action="chiudi-foglio" aria-label="Chiudi">×</button></div>
+    <div class="foglio-corpo">
+      <div class="scelte-piu">
+        ${scelta('nuovo', 'Spesa', 'di oggi')}
+        ${daVersare ? scelta('accantona-piano', `Versa ${escapeHtml(euro(daVersare))}`, 'quote del mese') : scelta('accantona', 'Versa', 'nel fondo')}
+        ${scelta('nuova-spesa-futura', 'Da preparare', 'spesa futura')}
+      </div>
+      <p class="scelte-altre"><button type="button" class="text-button" data-action="registra-tipo" data-tipo="entrata">Entrata</button>${daVersare ? '<button type="button" class="text-button" data-action="accantona">Altra cifra nel fondo</button>' : ''}<button type="button" class="text-button" data-action="preleva">Preleva dal fondo</button></p>
+      ${recenti.length ? `<h3 class="di-nuovo">Di nuovo, oggi</h3><div class="chips ripeti">${recenti.map(m => `<button type="button" class="chip" data-action="ripeti" data-id="${escapeHtml(m.id)}">${escapeHtml(m.nota || m.categoria)} ${escapeHtml(euro(m.importoCents))}</button>`).join('')}</div>` : ''}
+    </div>
+  </div>`;
+}
+function ripeti(id) {
+  const m = dati.movimenti.find(x => x.id === id && x.tipo === 'spesa' && !x.serieId);
+  if (!m) return;
+  const oggi = todayIso(), nuovo = { id: nuovoId(), tipo: 'spesa', importoCents: m.importoCents, categoria: m.categoria, data: oggi };
+  if (m.nota) nuovo.nota = m.nota;
+  chiudiFoglioStato();
+  commitAnnullabile(d => aggiungiMovimento(d, nuovo, oggi), d => eliminaMovimento(d, nuovo.id, todayIso()), `Salvato: ${m.nota || m.categoria} ${euro(m.importoCents)} oggi.`);
+  vibra();
+}
 function righeScadenze(elenco) {
   return `<ul class="righe">${elenco.map(s => `<li class="riga riga-scadenza${s.scaduta ? ' scaduta' : ''}">
     <span class="riga-data">${escapeHtml(dataBreve(s.data))}</span>
@@ -737,20 +792,16 @@ function righeScadenze(elenco) {
     <span class="riga-azioni">${s.tipo === 'spesa' ? bottonePaga(dati.ricorrenze.find(r => r.id === s.serieId) ?? {}) : ''}<button type="button" class="button piccolo primario" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button><button type="button" class="button piccolo" data-action="salta" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="Salta: ${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}">Salta</button></span>
   </li>`).join('')}</ul>`;
 }
-// Righe in arrivo in Scadenze: data, nome e importo su una riga; «⋯» apre Pagata, Paga, Salta e Modifica
-// (i pagamenti dei prossimi giorni si confermano già dalla Home). La data è senza anno: lo dice il mese.
+// Righe in arrivo in Spese: data, nome e importo su una riga; il tocco apre il foglio della serie
+// con in cima quella scadenza (Pagata, Paga, Salta). La data è senza anno: lo dice il mese.
 function righeInArrivo(elenco) {
-  return `<ul class="righe righe-prossime">${elenco.map(s => {
-    const chiaveRiga = `${s.serieId}|${s.chiave}`, aperta = rigaAperta === chiaveRiga, r = dati.ricorrenze.find(x => x.id === s.serieId) ?? {};
-    const etichetta = `${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}`;
-    return `<li class="riga riga-prossima${aperta ? ' aperta' : ''}">
-    <span class="riga-data data-pillola">${escapeHtml(formatoGiorno.format(utc(s.data)))}</span>
-    <span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span><span class="riga-dettaglio">${escapeHtml(s.categoria)}${s.ricorrente ? ' · ricorrente' : ''}</span></span>
-    <strong class="importo-${escapeHtml(s.tipo)}">${segnoTipo[s.tipo]}${escapeHtml(euro(s.importoCents))}</strong>
-    <button type="button" class="icon-button altro" data-action="azioni-riga" data-riga="${escapeHtml(chiaveRiga)}" aria-expanded="${aperta}" aria-label="Azioni: ${etichetta}">⋯</button>
-    ${aperta ? `<span class="riga-azioni riga-extra"><button type="button" class="button piccolo primario" data-action="pagata" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${etichetta}">${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}</button>${s.tipo === 'spesa' ? bottonePaga(r) : ''}<button type="button" class="button piccolo" data-action="salta" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="Salta: ${etichetta}">Salta</button>${r.id ? `<button type="button" class="button piccolo" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(s.titolo)}">Modifica</button>` : ''}</span>` : ''}
-  </li>`;
-  }).join('')}</ul>`;
+  return `<ul class="righe righe-prossime">${elenco.map(s => `<li class="riga riga-prossima">
+    <button type="button" class="riga-apri" data-action="modifica-ricorrenza" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}, ${segnoTipo[s.tipo]}${escapeHtml(euro(s.importoCents))}">
+      <span class="riga-data data-pillola">${escapeHtml(formatoGiorno.format(utc(s.data)))}</span>
+      <span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span><span class="riga-dettaglio">${escapeHtml(s.categoria)}${s.ricorrente ? ' · ricorrente' : ''}</span></span>
+      <strong class="importo-${escapeHtml(s.tipo)}">${segnoTipo[s.tipo]}${escapeHtml(euro(s.importoCents))}</strong><span class="riga-freccia" aria-hidden="true">›</span>
+    </button>
+  </li>`).join('')}</ul>`;
 }
 // Righe compatte per la Home: data, titolo, importo e un solo pulsante (Pagata/Incassata).
 function righeProssime(elenco) {
@@ -838,18 +889,19 @@ function testoUltimoBackup() {
   const n = giorniTra(u.data, todayIso());
   return `Ultimo backup: ${dataBreve(u.data)} (${n === 0 ? 'oggi' : n === 1 ? 'ieri' : `${n} giorni fa`})${archivio.revisione > u.revisione ? ', con modifiche successive' : ', nessuna modifica dopo'}.`;
 }
-function pagata(serieId, chiave) {
+// importoCents: l'importo corretto nel foglio prima di toccare «Pagata»; null = quello previsto.
+function pagata(serieId, chiave, importoCents = null) {
   const oggi = todayIso(), id = nuovoId();
   const r = dati.ricorrenze.find(x => x.id === serieId);
   if (!r) return;
-  const pagamento = pagamentoDaScadenza(dati, serieId, chiave, oggi, id);
+  const pagatoCents = importoCents ?? pagamentoDaScadenza(dati, serieId, chiave, oggi, id).importoCents;
   // Anteprima pura (nessun salvataggio) per dire subito quanto esce dal fondo e quanto resta da pagare a parte.
   let dalFondo = 0;
-  try { dalFondo = pagaScadenza(dati, serieId, chiave, oggi, id).movimenti.find(m => m.id === `${id}:fondo`)?.importoCents ?? 0; } catch { /* l'errore lo mostra commit */ }
-  commitAnnullabile(d => pagaScadenza(d, serieId, chiave, oggi, id), d => eliminaMovimento(d, id, todayIso()),
+  try { dalFondo = pagaScadenza(dati, serieId, chiave, oggi, id, importoCents).movimenti.find(m => m.id === `${id}:fondo`)?.importoCents ?? 0; } catch { /* l'errore lo mostra commit */ }
+  commitAnnullabile(d => pagaScadenza(d, serieId, chiave, oggi, id, importoCents), d => eliminaMovimento(d, id, todayIso()),
   r.fondo
-    ? `Pagata: ${r.titolo} ${euro(pagamento.importoCents)} · dal fondo ${euro(dalFondo)}${pagamento.importoCents > dalFondo ? `, a parte ${euro(pagamento.importoCents - dalFondo)}` : ''}.`
-    : `${r.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${r.titolo} ${euro(pagamento.importoCents)} il ${dataBreve(pagamento.data)}. Importo o data diversi? Tocca il movimento per correggerlo.`);
+    ? `Pagata: ${r.titolo} ${euro(pagatoCents)} · dal fondo ${euro(dalFondo)}${pagatoCents > dalFondo ? `, a parte ${euro(pagatoCents - dalFondo)}` : ''}.`
+    : `${r.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${r.titolo} ${euro(pagatoCents)} il ${dataBreve(chiave <= oggi ? chiave : oggi)}. Importo o data diversi? Tocca il movimento per correggerlo.`);
 }
 
 // Verdetto in poche parole: le entrate del mese bastano per spese fisse e quote? Il dettaglio è nel Piano.
@@ -1516,7 +1568,7 @@ function barraAree() {
   const bottoni = AREE.map(a => {
     const corrente = a.id === attiva ? ' aria-current="page"' : '';
     if (a.id === 'home') return `<button type="button" class="scheda" data-action="vista" data-vista="home"${corrente}${pallino ? ' aria-label="Fondo, da versare questo mese"' : ''}><span class="icona-con-pallino">${icona(a.icona)}${pallino ? '<span class="pallino" aria-hidden="true"></span>' : ''}</span><span>${a.etichetta}</span></button>`;
-    if (a.id === 'nuovo') return `<button type="button" class="scheda scheda-nuovo" data-action="nuovo" aria-label="Nuovo movimento" aria-haspopup="dialog"><span class="nuovo-cerchio">${icona(a.icona)}</span></button>`;
+    if (a.id === 'nuovo') return `<button type="button" class="scheda scheda-nuovo" data-action="piu" aria-label="Nuovo: spesa, versamento, spesa da preparare" aria-haspopup="dialog"><span class="nuovo-cerchio">${icona(a.icona)}</span></button>`;
     return a.voci
       ? `<button type="button" class="scheda" data-action="area" data-area="${a.id}" aria-expanded="${areaAperta === a.id}" aria-controls="sottomenu"${corrente}>${icona(a.icona)}<span>${a.etichetta}</span></button>`
       : `<button type="button" class="scheda" data-action="vista" data-vista="${a.viste[0]}"${corrente}>${icona(a.icona)}<span>${a.etichetta}</span></button>`;
@@ -1546,12 +1598,12 @@ function render() {
   <div class="barra-aree"${inerte}>${barraAree()}</div>
   ${dati.esempio ? `<p class="banner-esempio" role="note"${inerte}><span>Stai usando <strong>dati di esempio</strong>.</span> <button class="text-button" type="button" data-action="esci-esempio">Inizia con i tuoi dati</button></p>` : ''}
   <main class="contenuto vista-${vista}"${inerte}>${pagamentoAperto ? pannelloPagamento() : ''}${contenuto}</main>
-  ${foglio ? `<div class="foglio-sfondo" data-action="chiudi-foglio" aria-hidden="true"${dialogo ? ' inert' : ''}></div><div class="foglio" role="dialog" aria-modal="true" aria-labelledby="titolo-foglio"${dialogo ? ' inert' : ''}>${foglio === 'impegno' ? foglioImpegno() : foglioMovimento()}</div>` : ''}
+  ${foglio ? `<div class="foglio-sfondo" data-action="chiudi-foglio" aria-hidden="true"${dialogo ? ' inert' : ''}></div><div class="foglio" role="dialog" aria-modal="true" aria-labelledby="titolo-foglio"${dialogo ? ' inert' : ''}>${foglio === 'impegno' ? foglioImpegno() : foglio === 'scelta' ? foglioScelta() : foglioMovimento()}</div>` : ''}
   ${dialogo ? finestraDialogo() : ''}`;
   document.documentElement?.classList?.toggle('con-foglio', Boolean(foglio || dialogo));
   if (foglio) document.querySelector('.chips-riga [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   if (dialogo && focusDialogo) metti(document.querySelector('#dialogo-campo') ?? document.querySelector(dialogo.distruttivo ? '#dialogo-annulla' : '#dialogo-scelta-0'));
-  else if (foglio && focusImporto) document.querySelector(foglio === 'impegno' ? '#impegno-nome' : '#importo')?.focus();
+  else if (foglio && focusImporto) document.querySelector({ impegno: '#impegno-nome', scelta: '.scelta-piu' }[foglio] ?? '#importo')?.focus();
   else if (fuocoForzato !== null) metti((fuocoForzato && document.querySelector(fuocoForzato)) || document.querySelector('main.contenuto'));
   else if (foglio && fuoco && !fuoco.selettore) metti(document.querySelector('#titolo-foglio'));
   else if (cambioVista) metti(document.querySelector('main.contenuto h1') ?? document.querySelector('main.contenuto'));
@@ -1710,6 +1762,8 @@ function handleClick(event) {
   // Qualsiasi voce o altra azione chiude il sottomenu (il render dell'azione lo toglie).
   areaAperta = null;
   switch (action) {
+    case 'piu': apriFoglio('scelta'); break;
+    case 'ripeti': ripeti(id); break;
     case 'nuovo':
       // Nuovo movimento: sempre una spesa di oggi (il caso più frequente); l'ultima categoria resta proposta.
       resetBozza({ tieniTipo: false }); apriFoglio();
@@ -1765,8 +1819,18 @@ function handleClick(event) {
       }
       break;
     case 'periodo': if (PERIODI.includes(Number(mesi))) { periodo = Number(mesi); render(); } break;
-    case 'azioni-riga': rigaAperta = rigaAperta === button.dataset.riga ? null : button.dataset.riga; render(); break;
-    case 'pagata': pagamentoAperto = null; pagata(id, chiave); vibra(); break;
+    case 'pagata': {
+      let importo = null;
+      if (chiaveInFoglio) {
+        importo = leggiImporto(bozza.importo);
+        if (importo === null) { erroreForm('Inserisci un importo maggiore di zero, ad esempio 12,50.'); break; }
+        if (importo === importoAperto) importo = null;
+      }
+      pagamentoAperto = null;
+      if (foglio) { resetBozza(); chiudiFoglioStato(); }
+      pagata(id, chiave, importo); vibra();
+      break;
+    }
     case 'promemoria': attivaPromemoria(dati.promemoria !== true); break;
     case 'paga': if (dati.ricorrenze.some(r => r.id === id && r.pagaCon)) { if (foglio) { resetBozza(); chiudiFoglioStato(); } pagamentoAperto = id; render(); window.scrollTo?.(0, 0); } break;
     case 'chiudi-pagamento': pagamentoAperto = null; render(); break;
@@ -1782,11 +1846,10 @@ function handleClick(event) {
     case 'togli-pagacon': bozzaImpegno.pagaCon = null; render(); break;
     case 'rimuovi-pagacon': {
       const r = dati.ricorrenze.find(x => x.id === id);
-      if (r?.pagaCon) conferma({ titolo: 'Rimuovere i dati di pagamento?', testo: `La scadenza «${r.titolo}» resta; spariscono solo i codici per pagare.`, scelte: [{ etichetta: 'Rimuovi', valore: true }], distruttivo: true },
-        () => commit(d => modificaRicorrenza(d, id, { pagaCon: null }, todayIso()), { messaggio: `Dati di pagamento rimossi da ${r.titolo}.` }));
+      if (r?.pagaCon) commitAnnullabile(d => modificaRicorrenza(d, id, { pagaCon: null }, todayIso()), d => rimettiSerie(d, r), `Dati di pagamento rimossi da ${r.titolo}.`);
       break;
     }
-    case 'salta': salta(id, chiave); break;
+    case 'salta': if (foglio) { resetBozza(); chiudiFoglioStato(); } salta(id, chiave); break;
     case 'chiudi-nel-saldo': confermaGiaNelSaldo(); break;
     case 'usa-importo': usaImporto(); break;
     case 'rimanda': rimanda(); break;
@@ -1802,8 +1865,8 @@ function handleClick(event) {
     }
     case 'importo-scadenza': case 'importo-serie': if (button.dataset.chiave) importoScadenza(id, button.dataset.chiave, button.dataset.action === 'importo-serie'); break;
     case 'quote-costanti': if (['si', 'no'].includes(button.dataset.valore)) commit(d => impostaQuoteCostanti(d, button.dataset.valore === 'si', todayIso()), { messaggio: button.dataset.valore === 'si' ? 'Cifra costante: una sola quota al mese per tutti gli impegni.' : 'Quote per scadenza.' }); break;
-    case 'accantona':
-      resetBozza({ tieniTipo: false }); bozza.tipo = 'risparmio'; vai('registra');
+    case 'accantona': case 'preleva':
+      resetBozza({ tieniTipo: false }); bozza.tipo = action === 'preleva' ? 'prelievo' : 'risparmio'; vai('registra');
       break;
     case 'registra-tipo':
       if (['spesa', 'entrata'].includes(tipo)) { resetBozza({ tieniTipo: false }); bozza.tipo = tipo; vai('registra'); }
@@ -1819,7 +1882,7 @@ function handleClick(event) {
     }
     case 'scelta-mese': if (['accantona', 'solo-spese'].includes(button.dataset.modo)) sceltaMese(button.dataset.modo); break;
     case 'mese-acqua-corrente': meseAcqua = meseDi(todayIso()); render(); break;
-    case 'accantona-piano': accantonaPiano(); break;
+    case 'accantona-piano': if (foglio === 'scelta') chiudiFoglioStato(); accantonaPiano(); vibra(); break;
     case 'accantona-impegno': accantonaPiano(id); break;
     case 'prepara-impegno': {
       const r = dati.ricorrenze.find(x => x.id === id);
@@ -1832,23 +1895,23 @@ function handleClick(event) {
       const nelFondo = fondoDi(dati, id);
       const togli = libera => {
         const idPrelievo = libera ? nuovoId() : null;
-        return commit(d => togliImpegno(d, id, todayIso(), idPrelievo), { messaggio: `Tolto dal piano: ${r.titolo}.${libera ? ` ${euro(nelFondo)} ritirati dal fondo.` : nelFondo > 0 ? ` ${euro(nelFondo)} restano nel fondo.` : ''}`, dopo: chiudiSerieInModifica });
+        return commitAnnullabile(d => togliImpegno(d, id, todayIso(), idPrelievo),
+          d => ({ ...rimettiSerie(d, r), movimenti: d.movimenti.filter(m => m.id !== idPrelievo) }),
+          `Tolto dal piano: ${r.titolo}.${libera ? ` ${euro(nelFondo)} ritirati dal fondo.` : nelFondo > 0 ? ` ${euro(nelFondo)} restano nel fondo.` : ''}`, chiudiSerieInModifica);
       };
-      // Con denaro nel fondo si sceglie esplicitamente: ritirarlo oppure lasciarlo nel fondo.
-      conferma({ titolo: `Togliere «${r.titolo}» dal piano?`, testo: 'Resta una scadenza normale, senza quota da accantonare.', scelte: [{ etichetta: 'Togli dal piano', valore: true }] }, () => {
-        if (nelFondo <= 0) return togli(false);
-        chiedi({ titolo: `Cosa fare dei ${euro(nelFondo)} messi da parte?`, scelte: [{ etichetta: 'Ritirali dal fondo', valore: 'libera' }, { etichetta: 'Lasciali nel fondo', valore: 'tieni' }], annulla: 'Non togliere' },
-          scelta => { if (scelta) togli(scelta === 'libera'); });
-      });
+      // Senza denaro nel fondo si toglie subito (annullabile); altrimenti una sola domanda: ritirarlo o lasciarlo.
+      if (nelFondo <= 0) togli(false);
+      else chiedi({ titolo: `Togliere «${r.titolo}» dal piano?`, testo: `Resta una scadenza normale. Nel suo fondo ci sono ${euro(nelFondo)}.`, scelte: [{ etichetta: 'Togli e ritira i soldi', valore: 'libera' }, { etichetta: 'Togli e lasciali nel fondo', valore: 'tieni' }], annulla: 'Non togliere' },
+        scelta => { if (scelta) togli(scelta === 'libera'); });
       break;
     }
     case 'ripete-impegno': if (CADENZE_IMPEGNO.some(([n]) => n === Number(mesi))) { bozzaImpegno.ripete = Number(mesi); render(); } break;
     case 'categoria-impegno': bozzaImpegno.categoria = categoria; render(); break;
-    case 'modifica-ricorrenza': apriModificaRicorrenza(id); break;
+    case 'modifica-ricorrenza': apriModificaRicorrenza(id, chiave ?? null); break;
     case 'termina-ricorrenza': {
       const r = dati.ricorrenze.find(x => x.id === id);
-      if (r) conferma({ titolo: `Terminare «${r.titolo}»?`, testo: 'Le scadenze future spariscono; pagamenti e storico restano.', scelte: [{ etichetta: 'Termina', valore: true }], distruttivo: true },
-        () => commit(d => terminaRicorrenza(d, id, todayIso()), { messaggio: `Terminata: ${r.titolo}.`, dopo: chiudiSerieInModifica }));
+      // Niente conferma: si annulla dal messaggio.
+      if (r) commitAnnullabile(d => terminaRicorrenza(d, id, todayIso()), d => rimettiSerie(d, r), `Terminata: ${r.titolo}.`, chiudiSerieInModifica);
       break;
     }
     case 'elimina-ricorrenza': {
