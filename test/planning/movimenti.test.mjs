@@ -13,7 +13,7 @@ import {
   saltaScadenza, ripristinaScadenza, pagamentoDaScadenza, impostaConto, saldoAttuale, fondi, scadenzeAperte, quadro, costoMensile,
   prossimaData, dateRicorrenza, confrontaConBanca, allineaConBanca, giorniTra, CATEGORIA_DIFFERENZA,
   aggiungiImpegno, preparaImpegno, togliImpegno, accantonaQuote, pagaScadenza, pianoAccantonamenti, simulaImpegno, mesiTra, fabbisognoMese, MESI_FABBISOGNO, scegliSoloSpese, meseSoloSpese, storicoPiano, liberaFondo, fondoDi, speseCorrentiMedie, impostaQuoteCostanti, simulaCostante, importoOccorrenza, propostaNuovoImporto, usaImportoPagato, impostaImportoScadenza, prossimeScadenze, calendarioQuote, suggerimentoImprevisti, impostaImprevisti, togliImprevisti, simulaImprevisti, propostaRimando, rimandaImpegni, speseRicorrentiNonPianificate, ignoraSuggerimento, chiaveSuggerimento,
-  impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, CAMPI_FACOLTATIVI, ripristinaEliminato, impostaPromemoria, serieDi, ultimaDataNeiDati,
+  inizioAperte, riepilogoRisparmi, impostaFondiSulConto, saldoInBanca, totaleFondi, scadenzeNelSaldo, chiudiScadenzeNelSaldo, idNelSaldo, CAMPI_FACOLTATIVI, ripristinaEliminato, impostaPromemoria, serieDi, ultimaDataNeiDati,
 } from '../../movimenti.js';
 
 const oggi = '2026-11-18';
@@ -1076,10 +1076,10 @@ test('dati v5: ogni campo facoltativo resta uguale alla riapertura e nel backup'
   let d = impostaConto(datiVuoti(), { saldoCents: 100000, data: '2026-11-15', sogliaCents: 0 }, oggi);
   d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2027-03-10', ogniMesi: 12 }, oggi);
   d = impostaImprevisti(d, { obiettivoCents: 300000, mensileCents: 10000 }, oggi);
-  d = { ...d, soloSpese: ['2026-10'], esempio: true, quoteCostanti: false, rimandati: { '2026-11': ['bollo'] }, ignorati: ['Casa|caldaia'] };
+  d = { ...d, soloSpese: ['2026-10'], esempio: true, quoteCostanti: false, rimandati: { '2026-11': ['bollo'] }, ignorati: ['Casa|caldaia'], avvio: '2026-11-01' };
   d = impostaPromemoria(d, true, oggi);
   d = impostaFondiSulConto(d, true, oggi);
-  assert.deepEqual([...CAMPI_FACOLTATIVI].sort(), ['esempio', 'ignorati', 'imprevisti', 'promemoria', 'quoteCostanti', 'rimandati', 'soloSpese'], 'un campo nuovo va aggiunto anche qui sopra');
+  assert.deepEqual([...CAMPI_FACOLTATIVI].sort(), ['avvio', 'esempio', 'ignorati', 'imprevisti', 'promemoria', 'quoteCostanti', 'rimandati', 'soloSpese'], 'un campo nuovo va aggiunto anche qui sopra');
   for (const campo of CAMPI_FACOLTATIVI) assert.notEqual(d[campo], undefined, `fixture senza ${campo}`);
   validaDati(d, oggi);
   const salvato = JSON.parse(JSON.stringify({ ...d, storageRevision: 7 }));
@@ -1143,4 +1143,34 @@ test('ultima data nei dati: movimenti, saldo, controllo banca e mesi scelti; nul
   assert.equal(ultimaDataNeiDati({ schemaVersion: 4, movimenti: [mov({ data: '2030-01-01' })] }), null);
   assert.equal(ultimaDataNeiDati({ schemaVersion: 5, movimenti: 'x', conto: { data: '<b>' } }), null);
   assert.equal(ultimaDataNeiDati(null), null);
+});
+
+test('senza saldo del conto: la partenza è il primo giorno in cui si inserisce qualcosa, da lì le scadenze non pagate restano da confermare', () => {
+  assert.equal(inizioAperte(datiVuoti(), oggi), oggi, 'app vuota: da oggi');
+  let d = aggiungiRicorrenza(datiVuoti(), ric({ id: 'affitto', titolo: 'Affitto', importoCents: 75000, categoria: 'Casa', inizio: '2026-10-01' }), '2026-11-01');
+  assert.equal(d.avvio, '2026-11-01');
+  assert.equal(d.conto, null);
+  // Dopo, la partenza non si sposta più.
+  d = aggiungiMovimento(d, mov({ id: 'pane', data: '2026-11-10' }), oggi);
+  assert.equal(d.avvio, '2026-11-01');
+  const aperte = scadenzeAperte(d, oggi, '2026-12-31').map(s => [s.chiave, s.scaduta]);
+  assert.deepEqual(aperte, [['2026-11-01', true], ['2026-12-01', false]], 'ottobre è prima dell’inizio, novembre resta da confermare');
+  // Con il saldo del conto (dati delle versioni precedenti) la partenza resta il giorno dopo il saldo e avvio non si aggiunge.
+  const legacy = aggiungiRicorrenza(conConto(), ric({ id: 'affitto', titolo: 'Affitto', importoCents: 75000, categoria: 'Casa', inizio: '2026-10-01' }), oggi);
+  assert.equal(legacy.avvio, undefined);
+  assert.equal(inizioAperte(legacy, oggi), '2026-11-16');
+  assert.throws(() => validaDati({ ...d, avvio: '2026-12-01' }, oggi), /Data di inizio non valida/);
+});
+
+test('saldo dei risparmi: solo i fondi contano, spese ed entrate normali non lo toccano; ogni spesa scelta ha la sua barra', () => {
+  let d = aggiungiImpegno(datiVuoti(), { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2027-03-10', ogniMesi: 12, giaAccantonatoCents: 10000, idAccantonato: 'acc' }, oggi);
+  d = aggiungiImpegno(d, { id: 'tari', titolo: 'TARI', importoCents: 12000, categoria: 'Casa', inizio: '2027-01-31', ogniMesi: 0 }, oggi);
+  d = aggiungiMovimento(d, mov({ id: 'vac', tipo: 'risparmio', categoria: 'Vacanze', importoCents: 5000, data: '2026-11-10' }), oggi);
+  const prima = riepilogoRisparmi(d, oggi);
+  assert.deepEqual({ ...prima, spese: undefined }, { messoDaParteCents: 15000, obiettivoCents: 42000, mancaCents: 32000, coperturaPercento: 23, spese: undefined });
+  assert.deepEqual(prima.spese.map(v => [v.id, v.fondoCents, v.importoCents, v.coperturaPercento]), [['tari', 0, 12000, 0], ['bollo', 10000, 30000, 33]], 'la più vicina per prima');
+  d = aggiungiMovimento(d, mov({ id: 'spesa', importoCents: 9000, data: '2026-11-17' }), oggi);
+  d = aggiungiMovimento(d, mov({ id: 'stip', tipo: 'entrata', categoria: 'Stipendio', importoCents: 180000, data: '2026-11-17' }), oggi);
+  assert.equal(riepilogoRisparmi(d, oggi).messoDaParteCents, 15000, 'spese ed entrate non toccano i risparmi');
+  assert.equal(riepilogoRisparmi(datiVuoti(), oggi).coperturaPercento, null);
 });

@@ -1,11 +1,13 @@
-// Modello puro: conto, movimenti, ricorrenze e fondi. Importi interi in centesimi, date civili ISO.
+// Modello puro: movimenti, ricorrenze e fondi. Importi interi in centesimi, date civili ISO.
+// Il saldo che conta è quello dei risparmi (i fondi): il conto in banca non entra nei calcoli. `conto` resta
+// solo per i dati delle versioni precedenti, dove la sua data segna da quando le scadenze vanno confermate.
 // Nessun accesso al browser. Le occorrenze delle ricorrenze sono generate dal motore collaudato di planning.js.
 // I nomi interni non devono coincidere con quelli di planning.js: il bundle concatena i due moduli.
 import { validDate, shiftMonth, migrate, occurrences, validateSeries } from './planning.js';
 import { pagaConValido } from './pagamenti.js';
 
 export const SCHEMA_MOVIMENTI = 5;
-// risparmio = versamento in un fondo di accantonamento; prelievo = ritorno dal fondo al saldo.
+// risparmio = versamento in un fondo di accantonamento; prelievo = uscita dal fondo (per pagare o ritirare).
 export const TIPI = ['spesa', 'entrata', 'risparmio', 'prelievo'];
 export const TIPI_RICORRENZA = ['spesa', 'entrata'];
 export const GRUPPI_CATEGORIE = ['spesa', 'entrata', 'risparmio'];
@@ -22,7 +24,7 @@ const MAX_ELEMENTI = 100000;
 const MAX_CATEGORIE = 50;
 // Campi dei dati v5 oltre a quelli sempre presenti. Unica fonte per validaDati e migraDati: un campo
 // aggiunto qui viene sia accettato sia conservato alla riapertura e al ripristino di un backup.
-export const CAMPI_FACOLTATIVI = Object.freeze(['soloSpese', 'esempio', 'quoteCostanti', 'imprevisti', 'rimandati', 'ignorati', 'promemoria']);
+export const CAMPI_FACOLTATIVI = Object.freeze(['soloSpese', 'esempio', 'quoteCostanti', 'imprevisti', 'rimandati', 'ignorati', 'promemoria', 'avvio']);
 const CAMPI_DATI = Object.freeze(['schemaVersion', 'profilo', 'categorie', 'conto', 'movimenti', 'ricorrenze', 'archivioV3', ...CAMPI_FACOLTATIVI]);
 // Categorie del vecchio Scadenzario (chiavi v1–v3) verso le etichette nuove.
 const CATEGORIE_V3 = {
@@ -167,6 +169,8 @@ export function validaDati(d, oggi) {
   // Assente: scelta non ancora fatta (per scadenza); false: «per scadenza» scelto esplicitamente.
   verifica(d.quoteCostanti === undefined || typeof d.quoteCostanti === 'boolean', 'Modo delle quote non valido.');
   verifica(d.promemoria === undefined || d.promemoria === true, 'Scelta dei promemoria non valida.');
+  // Facoltativo: giorno in cui si è iniziato a usare l'app senza saldo del conto (vedi inizioAperte).
+  verifica(d.avvio === undefined || validDate(d.avvio) && d.avvio <= oggi, 'Data di inizio non valida: non può essere futura.');
   verifica(d.esempio === undefined || d.esempio === true, 'Indicatore dei dati di esempio non valido.');
   // Facoltativo: mesi (AAAA-MM) in cui si è scelto di pagare solo le spese fisse, senza accantonare.
   verifica(d.soloSpese === undefined || Array.isArray(d.soloSpese) && d.soloSpese.length <= MAX_ELEMENTI && new Set(d.soloSpese).size === d.soloSpese.length
@@ -372,6 +376,8 @@ export function riepilogoArchivio(archivio) {
 function conValidazione(d, oggi, cambia) {
   const next = copia(d);
   cambia(next);
+  // Senza saldo del conto il punto di partenza è il primo giorno in cui si inserisce qualcosa.
+  if (next.conto === null && next.avvio === undefined && (next.ricorrenze.length > 0 || next.movimenti.length > 0)) next.avvio = oggi;
   validaDati(next, oggi);
   return next;
 }
@@ -488,7 +494,7 @@ export function usaImportoPagato(d, idMovimento, oggi) {
     const r = trovaRicorrenza(next, m.serieId);
     verifica(r.ogniMesi > 0, 'Solo per le scadenze che si ripetono.');
     const pagate = new Set(next.movimenti.filter(x => x.serieId === r.id).map(x => x.chiave));
-    const da = next.conto ? giornoDopo(next.conto.data) : oggi;
+    const da = inizioAperte(next, oggi);
     const importi = { ...r.importi };
     for (const chiave of da < m.chiave ? dateRicorrenza(r, da, m.chiave) : []) {
       if (chiave < m.chiave && !pagate.has(chiave) && !r.saltate.includes(chiave) && importi[chiave] === undefined) importi[chiave] = importoOccorrenza(r, chiave);
@@ -711,10 +717,16 @@ export function fondi(movimenti) {
   }
   return [...perFondo].filter(([, cents]) => cents > 0).map(([nome, cents]) => ({ nome, cents })).sort((a, b) => b.cents - a.cents || a.nome.localeCompare(b.nome, 'it'));
 }
-// Scadenze da confermare: dal giorno successivo al saldo (o da oggi, senza saldo) fino a fine.
-// Le date precedenti al saldo sono già comprese nel saldo inserito.
+// Da quando una scadenza non pagata resta «da confermare»: dal giorno in cui si è iniziato (`avvio`).
+// Dati delle versioni precedenti: dal giorno dopo il saldo inserito, che comprendeva le date fino a lì.
+// Senza né l'uno né l'altro (app vuota): da oggi.
+export function inizioAperte(d, oggi) {
+  if (d.conto) return giornoDopo(d.conto.data);
+  return d.avvio ?? oggi;
+}
+// Scadenze da confermare: da inizioAperte fino a fine.
 export function scadenzeAperte(d, oggi, fine) {
-  const da = d.conto ? giornoDopo(d.conto.data) : oggi;
+  const da = inizioAperte(d, oggi);
   const pagate = new Set(d.movimenti.filter(m => m.serieId !== undefined).map(m => `${m.serieId}@${m.chiave}`));
   const risultato = [];
   for (const r of d.ricorrenze) {
@@ -802,7 +814,7 @@ function versatoNelMese(movimenti, fondo, mese) {
 export function meseSoloSpese(d, mese) { return (d.soloSpese ?? []).includes(mese); }
 export function impegnoRimandato(d, id, mese) { return (d.rimandati?.[mese] ?? []).includes(id); }
 function aperteDi(d, r, oggi, fine) {
-  const da = d.conto ? giornoDopo(d.conto.data) : oggi;
+  const da = inizioAperte(d, oggi);
   const pagate = new Set(d.movimenti.filter(m => m.serieId === r.id).map(m => m.chiave));
   return dateRicorrenza(r, da < oggi ? da : oggi, fine).filter(k => !r.saltate.includes(k) && !pagate.has(k));
 }
@@ -1128,6 +1140,25 @@ export function pianoAccantonamenti(d, oggi) {
   return { impegni, imprevisti, quotaMeseCents, versatoMeseCents, daVersareCents, regimeCents, margineCents, mesiPesanti, candidati, soloSpese, nelSaldo, stipendio,
     quoteCostanti: costanti, cifraMeseCents: cifre ? cifre.get(meseOggi) ?? 0 : null, cifraProssimaCents: cifre ? cifre.get(spostaMese(meseOggi, 1)) ?? 0 : null };
 }
+// ---- Il saldo dei risparmi ----------------------------------------------------------------------
+// Un solo saldo: quanto è messo da parte in tutti i fondi. Lo cambiano solo versamenti, prelievi e i
+// pagamenti delle spese scelte; spese ed entrate normali non lo toccano. Per ogni spesa scelta c'è una
+// barra (fondo ÷ importo della prossima scadenza); la somma degli importi è il totale da risparmiare.
+export function riepilogoRisparmi(d, oggi) {
+  const attivi = pianoAccantonamenti(d, oggi).impegni.filter(v => v.prossima !== null);
+  let obiettivoCents = 0, copertoCents = 0, mancaCents = 0;
+  for (const v of attivi) {
+    obiettivoCents = somma(obiettivoCents, v.importoCents);
+    copertoCents = somma(copertoCents, Math.min(v.fondoCents, v.importoCents));
+    mancaCents = somma(mancaCents, v.mancanoCents);
+  }
+  return {
+    messoDaParteCents: totaleFondi(d.movimenti), obiettivoCents, mancaCents,
+    coperturaPercento: obiettivoCents ? Math.min(100, Math.floor(copertoCents / obiettivoCents * 100)) : null,
+    spese: attivi.map(v => ({ id: v.ricorrenza.id, titolo: v.ricorrenza.titolo, prossima: v.prossima, importoCents: v.importoCents, fondoCents: v.fondoCents, mancanoCents: v.mancanoCents, coperturaPercento: v.coperturaPercento, stato: v.stato })),
+  };
+}
+
 // ---- Quanto versare nel mese: spese del mese + quote per le scadenze future ----
 // Mese selezionabile: dal mese corrente fino a 11 mesi dopo. Il calcolo dipende solo da scadenze,
 // fondi e movimenti: le entrate servono SOLO al controllo di fattibilità e non cambiano gli importi.
@@ -1143,8 +1174,9 @@ export function fabbisognoMese(d, oggi, mese = meseDi(oggi)) {
   const pagamenti = new Map(d.movimenti.filter(m => m.serieId !== undefined).map(m => [`${m.serieId}@${m.chiave}`, m]));
   const nelSaldo = chiave => d.conto !== null && chiave <= d.conto.data;
   // 1. Spese del mese: scadenze di spesa fuori dal piano. Nel mese corrente anche le scadute non confermate
-  //    dei mesi precedenti (dopo il saldo inserito), che vanno pagate adesso.
-  const da = corrente && d.conto && giornoDopo(d.conto.data) < inizio ? giornoDopo(d.conto.data) : inizio;
+  //    dei mesi precedenti (da inizioAperte), che vanno pagate adesso.
+  const aperteDa = inizioAperte(d, oggi);
+  const da = corrente && aperteDa < inizio ? aperteDa : inizio;
   const spese = [];
   for (const r of d.ricorrenze.filter(x => x.tipo === 'spesa' && !x.fondo)) {
     for (const chiave of dateRicorrenza(r, da, fine)) {
