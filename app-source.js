@@ -29,16 +29,16 @@ const archivio = creaArchivio({ storage: localStorage, locks: navigator.locks, s
 const CLIENT_SHELL = typeof SHELL_ID === 'string' ? SHELL_ID : 'source-test';
 // Pagine. «registra» non è una pagina: apre il foglio «Nuovo movimento» sopra la pagina corrente
 // (resta accettato in ?vista= e in data-vista per le scorciatoie e i link già esistenti).
-const VISTE = ['home', 'scadenze', 'report', 'impostazioni'];
+const VISTE = ['home', 'piano', 'scadenze', 'report', 'impostazioni'];
 // Nomi delle versioni precedenti, ancora accettati in ?vista= e nei link: «acqua» era la pagina del piano.
-const ALIAS_VISTE = { acqua: 'home' };
+const ALIAS_VISTE = { acqua: 'piano' };
 const vistaValida = nome => VISTE.includes(ALIAS_VISTE[nome] ?? nome) ? ALIAS_VISTE[nome] ?? nome : null;
 // Barra di navigazione: Fondo, Spese, «+», Storico, Altro. «Fondo» apre subito la carta dei risparmi; le altre
 // aprono un sottomenu con le voci dell'area (foglio dal basso su telefono, come nelle app native).
 // Una voce porta a una scheda, a una sua sezione (data-sezione) o avvia un'azione (es. registra una spesa).
 // Al centro il «+»: apre il foglio per registrare da qualsiasi pagina, sempre sotto il pollice.
 const AREE = [
-  { id: 'home', etichetta: 'Fondo', icona: 'accantona', viste: ['home'] },
+  { id: 'home', etichetta: 'Fondo', icona: 'accantona', viste: ['home', 'piano'] },
   { id: 'scadenze', etichetta: 'Spese', icona: 'scadenze', viste: ['scadenze'], voci: [
     { testo: 'Prossimi pagamenti', azione: 'sezione', dati: { vista: 'scadenze', sezione: 'titolo-calendario' } },
     { testo: 'Bollette, abbonamenti e ricorrenze', azione: 'sezione', dati: { vista: 'scadenze', sezione: 'titolo-attive' } },
@@ -658,6 +658,19 @@ function azioniSerie(r, oggi) {
 }
 // Foglio del movimento: in vista l'essenziale (tipo, importo, categoria, data, Salva);
 // nota, ripetizione e piano in «Più opzioni». In modifica di una scadenza è tutto aperto.
+// In cima al foglio di una spesa da preparare: il suo fondo, lo stato e le azioni (Versa la quota, Paga).
+function riepilogoImpegno(r) {
+  const oggi = todayIso(), v = pianoAccantonamenti(dati, oggi).impegni.find(x => x.ricorrenza.id === r.id);
+  if (!v || v.stato === 'concluso') return '';
+  const percento = Math.min(100, Math.round(v.fondoCents / v.importoCents * 100));
+  const versa = v.daVersareCents > 0 ? `<button type="button" class="button primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Versa ${escapeHtml(euro(v.daVersareCents))}</button>` : '';
+  return `<div class="riepilogo-impegno">
+    <p class="spesa-testa"><span class="spesa-nome">${escapeHtml(euro(v.fondoCents))} di ${escapeHtml(euro(v.importoCents))}</span><strong class="spesa-perc">${percento}%</strong></p>
+    <div class="barra-traccia" aria-hidden="true"><div class="barra barra-fondo" style="width:${Math.max(percento ? 1 : 0, percento)}%"></div></div>
+    <p class="riga-dettaglio">Scade il ${escapeHtml(dataBreve(v.prossima))} (${escapeHtml(traQuanto(v.prossima, oggi))}) · ${statoCopertura(v)}</p>
+    ${versa || r.pagaCon ? `<div class="azioni">${versa}${bottonePaga(r)}</div>` : ''}
+  </div>`;
+}
 function foglioMovimento() {
   const oggi = todayIso();
   const { tipo } = bozza, gruppo = gruppoCategoria(tipo), scelta = categoriaScelta(tipo);
@@ -700,8 +713,9 @@ function foglioMovimento() {
         <button type="button" class="text-button" data-action="rimuovi-pagacon" data-id="${escapeHtml(ricorrenzaInModifica.id)}">Rimuovi i dati di pagamento</button></div>` : ''}
       ${ricorrenzaInModifica?.fondo ? `<button type="button" class="text-button" data-action="togli-impegno" data-id="${escapeHtml(ricorrenzaInModifica.id)}">Togli dal piano di accantonamento</button>` : ''}`;
   return `<form id="form-movimento" class="registra foglio-form" novalidate autocomplete="off">
-    <div class="foglio-testa"><h2 id="titolo-foglio">${titolo}</h2><button type="button" class="icon-button foglio-chiudi" data-action="chiudi-foglio" aria-label="Chiudi">×</button></div>
+    <div class="foglio-testa"><h2 id="titolo-foglio">${ricorrenzaInModifica?.fondo ? escapeHtml(ricorrenzaInModifica.titolo) : titolo}</h2><button type="button" class="icon-button foglio-chiudi" data-action="chiudi-foglio" aria-label="Chiudi">×</button></div>
     <div class="foglio-corpo">
+      ${ricorrenzaInModifica?.fondo ? riepilogoImpegno(ricorrenzaInModifica) : ''}
       ${toggle}
       <label class="campo-importo" for="importo"><span>Importo in €</span>
         <input id="importo" name="importo" inputmode="decimal" enterkeyhint="done" placeholder="0,00" value="${escapeHtml(bozza.importo)}" aria-describedby="errore-movimento" required></label>
@@ -838,12 +852,12 @@ function pagata(serieId, chiave) {
     : `${r.tipo === 'entrata' ? 'Incassata' : 'Pagata'}: ${r.titolo} ${euro(pagamento.importoCents)} il ${dataBreve(pagamento.data)}. Importo o data diversi? Tocca il movimento per correggerlo.`);
 }
 
-// Verdetto in una riga: le entrate del mese bastano per spese fisse e quote? Testo + simbolo.
+// Verdetto in poche parole: le entrate del mese bastano per spese fisse e quote? Il dettaglio è nel Piano.
 function verdettoMese(oggi) {
   const fa = fabbisognoMese(dati, oggi).fattibilita;
   if (fa.stato === 'senza-entrate') return '';
-  if (fa.stato === 'fattibile') return `<p><span class="badge badge-ok">✓ Le entrate del mese bastano · restano ${escapeHtml(euro(fa.scartoCents))}</span></p>`;
-  return `<p><span class="badge badge-ritardo">! ${fa.stato === 'solo-spese' ? 'Le entrate coprono solo le spese fisse' : 'Entrate del mese non sufficienti'} · mancano ${escapeHtml(euro(-fa.scartoCents))}</span></p>`;
+  if (fa.stato === 'fattibile') return `<p><span class="badge badge-ok">✓ Ce la fai · restano ${escapeHtml(euro(fa.scartoCents))}</span></p>`;
+  return `<p><span class="badge badge-ritardo">! Mancano ${escapeHtml(euro(-fa.scartoCents))} questo mese</span></p>`;
 }
 // Stato leggibile di un impegno: coperto, in ritardo, in linea. Testo + simbolo, mai solo colore.
 function statoCopertura(v) {
@@ -854,7 +868,6 @@ function statoCopertura(v) {
   if (dati.quoteCostanti) return badge('linea', `Coperta al ${v.coperturaPercento}% · ${v.quotaCents ? `questo mese ${escapeHtml(euro(v.quotaCents))}` : 'prima le scadenze più vicine'}`);
   return badge('linea', `Coperta al ${v.coperturaPercento}% · quota ${escapeHtml(euro(v.quotaCents))} al mese`);
 }
-const STATI_IMPEGNO = { rimandato: 'Rimandato questo mese', coperto: 'Coperto', urgente: 'Urgente', 'in-linea': 'In linea questo mese', 'da-versare': 'Da versare questo mese', concluso: 'Concluso' };
 // Dati di versioni precedenti: scadenze comprese nel saldo senza usare il fondo.
 function giaNelSaldo(p) {
   if (!p.nelSaldo.length) return '';
@@ -880,86 +893,125 @@ function confermaGiaNelSaldo() {
     'Scadenze segnate pagate: il fondo è stato usato.');
 }
 // ---- Fondo: la schermata principale ------------------------------------------------------------------
-// In cima la carta del fondo: quanto hai messo da parte (un solo saldo, indipendente dalla banca), quanto
-// serve per le spese scelte e quanto versare questo mese. Sotto, ogni spesa scelta con la sua barra.
+// Pensata per un'occhiata camminando: numeri e simboli, niente spiegazioni. In cima la carta del fondo
+// (quanto hai messo da parte, quanto serve, quanto versare questo mese); sotto, una riga per spesa scelta.
+// Tutto il resto (quanto versare mese per mese, imprevisti, scelte, spiegazioni) sta nella pagina Piano.
 // Spese ed entrate normali non toccano questo saldo.
+function traQuanto(data, oggi) {
+  const g = giorniTra(oggi, data);
+  if (g < 0) return 'scaduta';
+  if (g === 0) return 'oggi';
+  if (g === 1) return 'domani';
+  if (g <= 31) return `fra ${g} gg`;
+  const m = mesiTra(meseDi(oggi), meseDi(data));
+  return m <= 1 ? 'fra 1 mese' : `fra ${m} mesi`;
+}
 function cartaFondo(oggi, p, r) {
   const attivi = p.impegni.filter(v => v.stato !== 'concluso');
   const conPiano = attivi.length > 0 || Boolean(p.imprevisti);
-  const copertura = r.obiettivoCents
-    ? `<p class="nota-piccola">Per le spese scelte servono ${escapeHtml(euro(r.obiettivoCents))}: ${r.mancaCents ? `ne mancano ${escapeHtml(euro(r.mancaCents))}` : 'sono tutte coperte'}.</p>
-      <div class="barra-traccia" role="img" aria-label="Spese scelte coperte al ${r.coperturaPercento}%"><div class="barra barra-fondo" style="width:${Math.max(r.coperturaPercento ? 1 : 0, r.coperturaPercento)}%"></div></div>`
-    : '<p class="nota-piccola">Scegli le spese da preparare: l’app ti dice quanto versare ogni mese per averle coperte in tempo.</p>';
+  const barra = r.obiettivoCents
+    ? `<div class="barra-traccia" role="img" aria-label="Spese scelte coperte al ${r.coperturaPercento}%"><div class="barra barra-fondo" style="width:${Math.max(r.coperturaPercento ? 1 : 0, r.coperturaPercento)}%"></div></div>
+      <p class="carta-sotto">di ${escapeHtml(euro(r.obiettivoCents))} · ${r.mancaCents ? `mancano ${escapeHtml(euro(r.mancaCents))}` : '✓ tutto coperto'}</p>` : '';
   let mese = '';
   if (conPiano) {
     const ritardo = attivi.reduce((t, v) => t + (v.ritardoCents ?? 0), 0);
-    // Le quote si versano dopo l'incasso dello stipendio (entrata mensile più grande), se c'è.
-    const attesa = !p.stipendio || p.daVersareCents === 0 || p.soloSpese ? ''
-      : p.stipendio.arrivato ? ` «${escapeHtml(p.stipendio.titolo)}» è arrivato: è il momento di versare.`
-      : ` Arriva «${escapeHtml(p.stipendio.titolo)}» il ${escapeHtml(dataBreve(p.stipendio.data))}: versa dopo l’incasso.`;
-    const stato = p.soloSpese ? 'Questo mese hai scelto di non versare.'
-      : p.daVersareCents > 0 ? `Questo mese versa <strong>${escapeHtml(euro(p.daVersareCents))}</strong>${p.versatoMeseCents ? ` (già messi ${escapeHtml(euro(p.versatoMeseCents))})` : ''}.`
-      : `✓ Questo mese fatto: messi ${escapeHtml(euro(p.versatoMeseCents))}.`;
-    mese = `<p class="carta-mese">${stato}${attesa}</p>
-    ${ritardo > 0 ? `<p class="avviso-riga" role="note"><strong>In ritardo di ${escapeHtml(euro(ritardo))}</strong>: le prossime quote sono un po’ più alte per recuperare.</p>` : ''}
+    const stip = p.stipendio && p.daVersareCents > 0 && !p.soloSpese
+      ? p.stipendio.arrivato ? ` · ${escapeHtml(p.stipendio.titolo)} arrivato` : ` · dopo ${escapeHtml(p.stipendio.titolo)} (${escapeHtml(dataBreve(p.stipendio.data))})` : '';
+    const stato = p.soloSpese ? 'Questo mese salti'
+      : p.daVersareCents > 0 ? `Questo mese <strong>${escapeHtml(euro(p.daVersareCents))}</strong>${stip}`
+      : `✓ Mese fatto: ${escapeHtml(euro(p.versatoMeseCents))}`;
+    mese = `<p class="carta-mese">${stato}</p>
+    ${ritardo > 0 ? `<p class="carta-avviso">! In ritardo di ${escapeHtml(euro(ritardo))}</p>` : ''}
     ${verdettoMese(oggi)}`;
   }
   const versa = conPiano && p.daVersareCents > 0 && !p.soloSpese ? `<button class="button primario" type="button" data-action="accantona-piano">Versa ${escapeHtml(euro(p.daVersareCents))}</button>` : '';
   return `<section class="card hero carta-fondo" aria-labelledby="titolo-fondo">
     <h1 id="titolo-fondo" class="hero-etichetta">Messo da parte</h1>
     <p class="hero-cifra carta-cifra">${escapeHtml(euro(r.messoDaParteCents))}</p>
-    ${copertura}
+    ${barra}
     ${mese}
     <div class="azioni">${versa}<button class="button" type="button" data-action="accantona">Versa o preleva</button></div>
+    ${conPiano ? '<p class="carta-piano"><button class="text-button" type="button" data-action="vista" data-vista="piano">Piano e dettagli ›</button></p>' : ''}
   </section>`;
 }
+// Una riga per spesa scelta: nome, quando, percentuale, barra e lo stato in simbolo. Il tocco apre il dettaglio.
+function rigaSpesa(v, oggi) {
+  const r = v.ricorrenza, percento = Math.min(100, Math.round(v.fondoCents / v.importoCents * 100));
+  const stato = v.stato === 'coperto' ? '<span class="spesa-stato ok">✓</span>'
+    : v.stato === 'rimandato' ? '<span class="spesa-stato">rimandata</span>'
+    : v.ritardoCents > 0 ? `<span class="spesa-stato ritardo">! ${escapeHtml(euro(v.ritardoCents))}</span>`
+    : v.quotaCents > 0 ? `<span class="spesa-stato">+${escapeHtml(euro(v.quotaCents))}/mese</span>` : '';
+  const leggibile = `${r.titolo}: ${percento}% di ${euro(v.importoCents)}, ${traQuanto(v.prossima, oggi)}${v.stato === 'coperto' ? ', coperta' : v.ritardoCents > 0 ? `, in ritardo di ${euro(v.ritardoCents)}` : ''}`;
+  return `<li class="spesa spesa-${escapeHtml(v.stato)}">
+    <button type="button" class="spesa-apri" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="${escapeHtml(leggibile)}">
+      <span class="spesa-testa"><span class="spesa-nome">${escapeHtml(r.titolo)}</span><span class="spesa-quando">${escapeHtml(traQuanto(v.prossima, oggi))}</span><strong class="spesa-perc">${percento}%</strong></span>
+      <span class="barra-traccia" aria-hidden="true"><span class="barra barra-fondo" style="width:${Math.max(percento ? 1 : 0, percento)}%"></span></span>
+      <span class="spesa-piede"><span>${escapeHtml(euro(v.fondoCents))} di ${escapeHtml(euro(v.importoCents))}</span>${stato}</span>
+    </button>
+  </li>`;
+}
+function rigaImprevisti(imp) {
+  const leggibile = `Fondo imprevisti: ${imp.coperturaPercento}% di ${euro(imp.obiettivoCents)}`;
+  return `<li class="spesa">
+    <button type="button" class="spesa-apri" data-action="sezione" data-vista="piano" data-sezione="titolo-imprevisti" aria-label="${escapeHtml(leggibile)}">
+      <span class="spesa-testa"><span class="spesa-nome">Imprevisti</span><span class="spesa-quando">riserva</span><strong class="spesa-perc">${imp.coperturaPercento}%</strong></span>
+      <span class="barra-traccia" aria-hidden="true"><span class="barra barra-fondo" style="width:${Math.max(imp.coperturaPercento ? 1 : 0, imp.coperturaPercento)}%"></span></span>
+      <span class="spesa-piede"><span>${escapeHtml(euro(imp.fondoCents))} di ${escapeHtml(euro(imp.obiettivoCents))}</span>${imp.fondoCents >= imp.obiettivoCents ? '<span class="spesa-stato ok">✓</span>' : imp.quotaMeseCents ? `<span class="spesa-stato">+${escapeHtml(euro(imp.quotaMeseCents))}/mese</span>` : ''}</span>
+    </button>
+  </li>`;
+}
+const pulsantiNuovaSpesa = () => `<div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Spesa da preparare</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button></div>`;
 function vistaHome() {
   const oggi = todayIso();
   if (primoAvvio()) return benvenuto();
-  const p = pianoAccantonamenti(dati, oggi), meseOggi = meseDi(oggi);
+  const p = pianoAccantonamenti(dati, oggi);
   const attivi = p.impegni.filter(v => v.stato !== 'concluso');
-  const fra = chiave => { const n = mesiTra(meseOggi, meseDi(chiave)); return chiave < oggi ? 'scaduta' : n <= 0 ? 'questo mese' : n === 1 ? 'il mese prossimo' : `fra ${n} mesi`; };
-  const mese = cardVersamento(oggi, p);
-  const righeImpegni = attivi.map(v => {
-    const r = v.ricorrenza, percento = Math.min(100, Math.round(v.fondoCents / v.importoCents * 100));
-    return `<li class="impegno impegno-${escapeHtml(v.stato)}">
-      <button type="button" class="impegno-testa" data-action="modifica-ricorrenza" data-id="${escapeHtml(r.id)}" aria-label="Modifica ${escapeHtml(r.titolo)}"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><strong>${escapeHtml(euro(v.importoCents))}</strong><span class="riga-freccia" aria-hidden="true">›</span></button>
-      <p class="riga-dettaglio">${escapeHtml(dataBreve(v.prossima))} · ${escapeHtml(fra(v.prossima))} · ${escapeHtml(cadenzaRiga(r.ogniMesi))} · <span class="stato">${escapeHtml(STATI_IMPEGNO[v.stato])}</span></p>
-      <div class="barra-traccia" role="img" aria-label="Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))}"><div class="barra barra-fondo" style="width:${Math.max(percento ? 1 : 0, percento)}%"></div></div>
-      <p class="riga-dettaglio">Nel fondo ${escapeHtml(euro(v.fondoCents))} su ${escapeHtml(euro(v.importoCents))} · ${statoCopertura(v)}</p>
-      ${v.daVersareCents > 0 || r.pagaCon ? `<div class="riga-azioni">${v.daVersareCents > 0 ? `<button type="button" class="button piccolo primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Versa ${escapeHtml(euro(v.daVersareCents))}</button>` : ''}${bottonePaga(r)}</div>` : ''}
-    </li>`;
-  }).join('');
-  const pesanti = p.mesiPesanti.filter(m => m.cents > 0);
-  const massimo = Math.max(1, ...pesanti.map(m => m.cents));
-  const mesiPesanti = pesanti.length ? piega('piega-pesanti', 'Mesi pesanti, prossimi 12 mesi', `
-      <ul class="barre">${pesanti.map(m => `<li><div class="barra-testa"><span>${escapeHtml(nomeMese(m.mese))}</span><span class="barra-valore">${escapeHtml(euro(m.cents))}</span></div>
-        <div class="barra-traccia" aria-hidden="true"><div class="barra" style="width:${Math.max(1, m.cents / massimo * 100).toFixed(1)}%"></div></div>
-        <p class="riga-dettaglio">${m.voci.map(escapeHtml).join(' · ')}</p></li>`).join('')}</ul>
-      <p class="nota-piccola">Con il piano questi mesi non ti prendono alla sprovvista: li paghi con quello che hai messo da parte.</p>`, 'titolo-pesanti') : '';
-  // Da preparare: scadenze grosse o rare non nel piano, e spese che dai movimenti sembrano ripetersi.
-  const suggerite = speseRicorrentiNonPianificate(dati, oggi);
-  const righeSuggerite = suggerite.map(v => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(v.titolo)}</span><span class="riga-dettaglio">Dai tuoi movimenti: ${escapeHtml(etichettaCadenza(v.ogniMesi).toLowerCase())}, l’ultima il ${escapeHtml(dataBreve(v.ultima))} · prossima verso il ${escapeHtml(dataBreve(v.prossima))}</span></span><strong class="importo-spesa">${escapeHtml(euro(v.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="pianifica-suggerita" data-chiave="${escapeHtml(v.chiave)}">Metti nel piano</button><button type="button" class="button piccolo" data-action="ignora-suggerita" data-chiave="${escapeHtml(v.chiave)}">Non si ripete</button></span></li>`).join('');
-  const candidati = p.candidati.length || suggerite.length ? `<section class="card" aria-labelledby="titolo-candidati"><h2 id="titolo-candidati">Da preparare</h2>
-      <p class="nota-piccola">Queste scadenze sono grosse o rare: mettile nel piano per non farti trovare scoperto.</p>
-      <ul class="righe">${righeSuggerite}${p.candidati.map(r => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><span class="riga-dettaglio">${escapeHtml(cadenzaRiga(r.ogniMesi))} · prossima ${escapeHtml(dataBreve(prossimaData(dati, r, oggi)))}</span></span><strong class="importo-spesa">${escapeHtml(euro(r.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="prepara-impegno" data-id="${escapeHtml(r.id)}">Metti nel piano</button></span></li>`).join('')}</ul></section>` : '';
-  const spiegazione = 'Le spese grosse che sai che arriveranno. Metti da parte un po’ ogni mese: quando arrivano le paghi con quello che hai messo da parte.';
-  const nuovo = `<div class="azioni"><button class="button primario" type="button" data-action="nuova-spesa-futura">+ Nuova spesa da preparare</button><button class="button" type="button" data-action="apri-qr">${icona('qr')}<span>Da QR code</span></button></div>`;
-  // Sul telefono la pagina risponde subito a «quanto ho messo da parte e quanto verso questo mese?»:
-  // la carta del fondo, poi le spese scelte; le spiegazioni e le scelte di fondo sono chiuse in fondo.
+  const righe = attivi.map(v => rigaSpesa(v, oggi)).join('') + (p.imprevisti ? rigaImprevisti(p.imprevisti) : '');
   return `${cartaFondo(oggi, p, riepilogoRisparmi(dati, oggi))}
   ${rigaBackup(oggi)}
   ${prossimiDaConfermare(oggi)}
   ${giaNelSaldo(p)}
   ${avanzi(p)}
-  ${attivi.length ? `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">Le spese da preparare (${attivi.length})</h2><ul class="impegni">${righeImpegni}</ul>${nuovo}</section>` : `<section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">Le spese da preparare</h2><p class="vuoto">Nessuna spesa scelta ancora. Aggiungi le spese grosse dell’anno: assicurazioni, tasse, bollo, manutenzioni, regali di Natale.</p>${nuovo}</section>`}
-  ${attivi.length || p.imprevisti ? mese : ''}
+  <section class="card" aria-labelledby="titolo-impegni"><h2 id="titolo-impegni">Spese da preparare${attivi.length ? ` (${attivi.length})` : ''}</h2>
+    ${righe ? `<ul class="spese">${righe}</ul>` : statoVuoto('Nessuna ancora: assicurazione, bollo, tasse, regali…')}
+    ${pulsantiNuovaSpesa()}
+  </section>
+  <p class="centrato"><button class="button link-piano" type="button" data-action="vista" data-vista="piano">Piano: mese per mese, imprevisti, scelte ›</button></p>`;
+}
+// ---- Piano: i dettagli, per chi li vuole -------------------------------------------------------------
+// Quanto versare mese per mese, fondo imprevisti, spese da preparare suggerite, modo delle quote, mesi
+// pesanti, scelte passate e come funziona. Le spiegazioni si aprono con «?».
+const aiutiAperti = new Set();
+function aiuto(id, testo) {
+  const aperto = aiutiAperti.has(id);
+  return { bottone: `<button type="button" class="aiuto" data-action="aiuto" data-id="${id}" aria-expanded="${aperto}" aria-controls="aiuto-${id}" aria-label="Spiegazione">?</button>`,
+    testo: aperto ? `<p class="aiuto-testo" id="aiuto-${id}">${testo}</p>` : '' };
+}
+function vistaPiano() {
+  const oggi = todayIso(), p = pianoAccantonamenti(dati, oggi);
+  const attivi = p.impegni.filter(v => v.stato !== 'concluso');
+  const pesanti = p.mesiPesanti.filter(m => m.cents > 0);
+  const massimo = Math.max(1, ...pesanti.map(m => m.cents));
+  const mesiPesanti = pesanti.length ? piega('piega-pesanti', 'Mesi pesanti, prossimi 12 mesi', `
+      <ul class="barre">${pesanti.map(m => `<li><div class="barra-testa"><span>${escapeHtml(nomeMese(m.mese))}</span><span class="barra-valore">${escapeHtml(euro(m.cents))}</span></div>
+        <div class="barra-traccia" aria-hidden="true"><div class="barra" style="width:${Math.max(1, m.cents / massimo * 100).toFixed(1)}%"></div></div>
+        <p class="riga-dettaglio">${m.voci.map(escapeHtml).join(' · ')}</p></li>`).join('')}</ul>`, 'titolo-pesanti') : '';
+  // Da preparare: scadenze grosse o rare non nel piano, e spese che dai movimenti sembrano ripetersi.
+  const suggerite = speseRicorrentiNonPianificate(dati, oggi);
+  const righeSuggerite = suggerite.map(v => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(v.titolo)}</span><span class="riga-dettaglio">Dai movimenti · ${escapeHtml(etichettaCadenza(v.ogniMesi).toLowerCase())} · prossima ${escapeHtml(dataBreve(v.prossima))}</span></span><strong class="importo-spesa">${escapeHtml(euro(v.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="pianifica-suggerita" data-chiave="${escapeHtml(v.chiave)}">Metti nel piano</button><button type="button" class="button piccolo" data-action="ignora-suggerita" data-chiave="${escapeHtml(v.chiave)}">Non si ripete</button></span></li>`).join('');
+  const aiutoCandidati = aiuto('candidati', 'Scadenze grosse o rare che non sono ancora nel piano: mettile nel piano per non farti trovare scoperto.');
+  const candidati = p.candidati.length || suggerite.length ? `<section class="card" aria-labelledby="titolo-candidati"><h2 id="titolo-candidati" class="con-aiuto">Da preparare ${aiutoCandidati.bottone}</h2>${aiutoCandidati.testo}
+      <ul class="righe">${righeSuggerite}${p.candidati.map(r => `<li class="riga riga-ricorrenza"><span class="riga-testo"><span class="riga-titolo">${escapeHtml(r.titolo)}</span><span class="riga-dettaglio">${escapeHtml(cadenzaRiga(r.ogniMesi))} · prossima ${escapeHtml(dataBreve(prossimaData(dati, r, oggi)))}</span></span><strong class="importo-spesa">${escapeHtml(euro(r.importoCents))}</strong><span class="riga-azioni"><button type="button" class="button piccolo primario" data-action="prepara-impegno" data-id="${escapeHtml(r.id)}">Metti nel piano</button></span></li>`).join('')}</ul></section>` : '';
+  const spiegazione = 'Le spese grosse che sai che arriveranno. Metti da parte un po’ ogni mese: quando arrivano le paghi con quello che hai messo da parte.';
+  return `<p class="torna"><button class="text-button" type="button" data-action="vista" data-vista="home">‹ Fondo</button></p>
+  <h1 class="titolo-pagina">Piano</h1>
+  ${attivi.length || p.imprevisti ? cardVersamento(oggi, p) : statoVuoto('Scegli prima le spese da preparare.', pulsantiNuovaSpesa())}
   ${cardImprevisti(p, oggi)}
   ${candidati}
   ${attivi.length > 1 ? sceltaQuote(p) : ''}
   ${mesiPesanti}
   ${tabellaStorico(oggi)}
-  ${attivi.length ? piega('piega-come', 'Come funziona', `<p>${escapeHtml(spiegazione)}</p><p class="nota-piccola">Quando una spesa arriva, «Pagata» la prende dal suo fondo; se il fondo non basta, il resto lo paghi a parte. Le spese e le entrate di tutti i giorni non toccano mai quanto hai messo da parte.</p>`) : ''}`;
+  ${piega('piega-come', 'Come funziona', `<p>${escapeHtml(spiegazione)}</p><p class="nota-piccola">Quando una spesa arriva, «Pagata» la prende dal suo fondo; se il fondo non basta, il resto lo paghi a parte. Le spese e le entrate di tutti i giorni non toccano mai quanto hai messo da parte. Bollette e abbonamenti in Spese sono solo promemoria.</p>`)}`;
 }
 // Foglio «Nuova spesa da preparare»: un impegno del piano (assicurazione, tasse, bollo), anche da QR.
 function foglioImpegno() {
@@ -989,6 +1041,7 @@ function piega(id, titolo, contenuto, idTitolo = '') {
 // Fondo imprevisti: riserva senza scadenza, alimentata dopo gli impegni fino all'obiettivo.
 function cardImprevisti(p, oggi) {
   const imp = p.imprevisti, sug = suggerimentoImprevisti(dati, oggi);
+  const spiega = aiuto('imprevisti', `Una riserva per le spese che non puoi prevedere: un guasto, il medico, una multa. Non ha scadenza: ogni mese versi una cifra, dopo le quote delle spese da preparare, finché arrivi all’obiettivo. Per usarla: «+» → «Accantona» → «Preleva»${imp ? ` dal fondo ${escapeHtml(imp.fondo)}` : ''}; poi le quote riprendono da sole.`);
   const form = () => `<form id="form-imprevisti" class="registra" novalidate autocomplete="off">
       <div class="riga-campi">
         <label class="campo" for="imp-obiettivo"><span>Obiettivo (€)</span><input id="imp-obiettivo" inputmode="decimal" placeholder="es. 3.000,00" value="${escapeHtml(imp ? importoPerCampo(imp.obiettivoCents) : sug.obiettivoCents ? importoPerCampo(sug.obiettivoCents) : '')}" aria-describedby="errore-imprevisti" required></label>
@@ -999,19 +1052,18 @@ function cardImprevisti(p, oggi) {
     </form>`;
   const suggerito = sug.obiettivoCents ? `Suggerito: ${MESI_IMPREVISTI} mesi di spese (${escapeHtml(euro(sug.speseMensiliCents))} al mese tra fisse e di tutti i giorni) = ${escapeHtml(euro(sug.obiettivoCents))}.` : 'Scegli un obiettivo, ad esempio tre mesi di spese.';
   if (!imp) {
-    return `<section class="card" aria-labelledby="titolo-imprevisti"><h2 id="titolo-imprevisti">Fondo imprevisti</h2>
-      <p>Una riserva per le spese che non puoi prevedere: un guasto, il medico, una multa. Non ha scadenza: ogni mese versi una cifra, dopo le quote degli impegni, finché arrivi all’obiettivo. Se lo usi, le quote riprendono da sole.</p>
+    return `<section class="card" aria-labelledby="titolo-imprevisti"><h2 id="titolo-imprevisti" class="con-aiuto">Fondo imprevisti ${spiega.bottone}</h2>${spiega.testo}
       <p class="nota-piccola">${suggerito}</p>
       ${formImprevisti ? form() : '<div class="azioni"><button class="button" type="button" data-action="apri-imprevisti">Imposta il fondo imprevisti</button></div>'}</section>`;
   }
   const stato = imp.fondoCents >= imp.obiettivoCents ? '✓ Obiettivo raggiunto: nessuna quota finché non lo usi.'
     : imp.rimandato ? 'Rimandato questo mese.' : `Questo mese ${escapeHtml(euro(imp.quotaMeseCents))}${imp.versatoMeseCents ? `, già versati ${escapeHtml(euro(imp.versatoMeseCents))}` : ''}.`;
-  return `<section class="card" aria-labelledby="titolo-imprevisti"><h2 id="titolo-imprevisti">Fondo imprevisti</h2>
+  return `<section class="card" aria-labelledby="titolo-imprevisti"><h2 id="titolo-imprevisti" class="con-aiuto">Fondo imprevisti ${spiega.bottone}</h2>${spiega.testo}
     <div class="barra-testa"><span>${escapeHtml(imp.fondo)}</span><span class="barra-valore">${escapeHtml(euro(imp.fondoCents))} / ${escapeHtml(euro(imp.obiettivoCents))}</span></div>
     <div class="barra-traccia" role="img" aria-label="Fondo imprevisti al ${imp.coperturaPercento}% dell’obiettivo"><div class="barra barra-fondo" style="width:${Math.max(imp.coperturaPercento ? 1 : 0, imp.coperturaPercento)}%"></div></div>
     <p class="riga-dettaglio">${escapeHtml(euro(imp.mensileCents))} al mese fino all’obiettivo · ${stato}</p>
     ${formImprevisti ? form() : `<div class="azioni">${imp.daVersareCents > 0 ? `<button type="button" class="button primario" data-action="accantona-impegno" data-id="${ID_IMPREVISTI}">Versa ${escapeHtml(euro(imp.daVersareCents))}</button>` : ''}<button type="button" class="button" data-action="apri-imprevisti">Modifica</button><button type="button" class="button" data-action="togli-imprevisti">Non alimentare più</button></div>`}
-    <p class="nota-piccola">Per usarlo: da Registra, «Accantona» → «Preleva dal fondo» ${escapeHtml(imp.fondo)}.</p></section>`;
+    </section>`;
 }
 function salvaImprevisti() {
   const obiettivo = leggiImporto(valoreCampo('#imp-obiettivo')), mensile = leggiImporto(valoreCampo('#imp-mensile'));
@@ -1068,9 +1120,8 @@ function cardVersamento(oggi, p) {
       <button class="icon-button" type="button" data-action="mese-acqua" data-delta="1" aria-label="Mese successivo" ${distanza >= MESI_FABBISOGNO - 1 ? 'disabled' : ''}>›</button>
     </div>
     <p class="saldo-grande"><span class="visually-hidden">Da mettere da parte: </span>${escapeHtml(euro(f.accantonamentoCents))}</p>
-    ${f.accantonamenti.length ? `<h3>Da mettere da parte</h3><ul class="dettaglio-voci">${f.accantonamenti.map(voceQuota).join('')}</ul>
-      <p class="nota-piccola">Queste quote vanno nel fondo: quando arriva la scadenza la paghi con quello che hai messo da parte.</p>` : ''}
-    ${f.spese.length ? `<details class="dettagli-mese"><summary>Spese fisse del mese: ${escapeHtml(euro(f.speseCents))} (solo promemoria)</summary><ul class="dettaglio-voci">${f.spese.map(voceSpesa).join('')}</ul><p class="nota-piccola">Non toccano il fondo: servono solo a capire se con le entrate ce la fai.</p></details>` : ''}
+    ${f.accantonamenti.length ? `<h3>Da mettere da parte</h3><ul class="dettaglio-voci">${f.accantonamenti.map(voceQuota).join('')}</ul>` : ''}
+    ${f.spese.length ? `<details class="dettagli-mese"><summary>Spese fisse del mese: ${escapeHtml(euro(f.speseCents))} (solo promemoria)</summary><ul class="dettaglio-voci">${f.spese.map(voceSpesa).join('')}</ul></details>` : ''}
     ${avanzamento}
     ${verdetto}
     ${azione}
@@ -1454,10 +1505,17 @@ function metti(elemento) {
   if (!/^(BUTTON|INPUT|SELECT|TEXTAREA|A|SUMMARY)$/.test(elemento.tagName ?? '') && !elemento.hasAttribute?.('tabindex')) elemento.setAttribute('tabindex', '-1');
   elemento.focus({ preventScroll: true });
 }
+// Pallino sul Fondo quando questo mese c'è ancora da versare: si vede da qualsiasi pagina.
+function daVersareOra() {
+  if (primoAvvio()) return false;
+  const p = pianoAccantonamenti(dati, todayIso());
+  return p.daVersareCents > 0 && !p.soloSpese;
+}
 function barraAree() {
-  const attiva = AREE.find(a => a.viste.includes(vista))?.id;
+  const attiva = AREE.find(a => a.viste.includes(vista))?.id, pallino = daVersareOra();
   const bottoni = AREE.map(a => {
     const corrente = a.id === attiva ? ' aria-current="page"' : '';
+    if (a.id === 'home') return `<button type="button" class="scheda" data-action="vista" data-vista="home"${corrente}${pallino ? ' aria-label="Fondo, da versare questo mese"' : ''}><span class="icona-con-pallino">${icona(a.icona)}${pallino ? '<span class="pallino" aria-hidden="true"></span>' : ''}</span><span>${a.etichetta}</span></button>`;
     if (a.id === 'nuovo') return `<button type="button" class="scheda scheda-nuovo" data-action="nuovo" aria-label="Nuovo movimento" aria-haspopup="dialog"><span class="nuovo-cerchio">${icona(a.icona)}</span></button>`;
     return a.voci
       ? `<button type="button" class="scheda" data-action="area" data-area="${a.id}" aria-expanded="${areaAperta === a.id}" aria-controls="sottomenu"${corrente}>${icona(a.icona)}<span>${a.etichetta}</span></button>`
@@ -1481,7 +1539,7 @@ function chiudiArea({ fuoco = true } = {}) {
 function render() {
   const fuoco = focusDaRicordare(), cambioVista = vistaMostrata !== null && vistaMostrata !== vista;
   vistaMostrata = vista;
-  const contenuto = { home: vistaHome, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
+  const contenuto = { home: vistaHome, piano: vistaPiano, scadenze: vistaScadenze, report: vistaReport, impostazioni: vistaImpostazioni }[vista]();
   // Col foglio o una domanda aperti il resto della pagina è inerte: tastiera e lettore di schermo restano lì.
   const inerte = foglio || dialogo ? ' inert' : '';
   app.innerHTML = `<header class="testata"${inerte}><span class="marchio" aria-hidden="true">S</span><span class="nome-app">Scadenzario</span>${dati.profilo ? `<span class="profilo">${escapeHtml(dati.profilo.nome)}</span>` : ''}</header>
@@ -1734,6 +1792,7 @@ function handleClick(event) {
     case 'rimanda': rimanda(); break;
     case 'pianifica-suggerita': case 'ignora-suggerita': if (chiave) pianificaSuggerita(chiave, action === 'ignora-suggerita'); break;
     case 'annulla-rimando': rimanda(true); break;
+    case 'aiuto': if (/^[a-z-]+$/.test(id ?? '')) { if (aiutiAperti.has(id)) aiutiAperti.delete(id); else aiutiAperti.add(id); render(); } break;
     case 'apri-imprevisti': formImprevisti = true; render(); document.querySelector('#imp-obiettivo')?.focus(); break;
     case 'annulla-imprevisti': formImprevisti = false; render(); break;
     case 'togli-imprevisti': {
@@ -1909,7 +1968,7 @@ window.addEventListener('storage', event => {
   } catch (error) { showStorageProblem(`Archivio non leggibile: ${error.message}`); }
 });
 
-// Scorciatoie dell'app installata (manifest): ./?vista=scadenze apre direttamente quella scheda (?vista=acqua apre il Fondo).
+// Scorciatoie dell'app installata (manifest): ./?vista=scadenze apre direttamente quella scheda (?vista=acqua apre il Piano).
 function vistaIniziale() {
   try {
     const richiesta = new URLSearchParams(window.location?.search ?? '').get('vista');

@@ -102,7 +102,7 @@ test('primo avvio: benvenuto in 3 passi, dati di esempio esplorabili e rimovibil
     assert.match(h.testo(), /Stai usando dati di esempio \. Inizia con i tuoi dati/, v);
   }
   h.click('vista', { vista: 'home' });
-  assert.match(h.testo(), /Messo da parte 150,00 € Per le spese scelte servono 1110,00 €/);
+  assert.match(h.testo(), /Messo da parte 150,00 € di 1110,00 € · mancano 960,00 € ✓ Mese fatto: 150,00 €/);
   assert.doesNotMatch(h.testo(), /Benvenuto|Backup:/);
   h.click('vista', { vista: 'acqua' });
   assert.match(h.testo(), /Assicurazione auto/);
@@ -123,8 +123,9 @@ test('primo avvio: benvenuto in 3 passi, dati di esempio esplorabili e rimovibil
 });
 
 test('scorciatoie del manifest: ?vista= apre la scheda richiesta, valori sconosciuti ignorati', async () => {
-  // «acqua» era la pagina del piano: ora apre il Fondo, che la comprende.
-  assert.equal(harness({}, { search: '?vista=acqua' }).api.vista, 'home');
+  // «acqua» era la pagina del piano: ora apre il Piano, che ne raccoglie i dettagli.
+  assert.equal(harness({}, { search: '?vista=acqua' }).api.vista, 'piano');
+  assert.equal(harness({}, { search: '?vista=piano' }).api.vista, 'piano');
   assert.equal(harness({}, { search: '?vista=scadenze' }).api.vista, 'scadenze');
   // «registra» non è più una pagina: apre il foglio del nuovo movimento sopra la Home.
   assert.equal(harness({}, { search: '?vista=registra' }).api.foglio, 'movimento');
@@ -158,7 +159,7 @@ test('prima apertura: nessun saldo del conto da inserire; il Fondo parte da zero
   h.invia('form-impegno');
   assert.equal(h.api.dati.conto, null);
   assert.equal(h.api.dati.avvio, OGGI, 'la data di partenza è il primo inserimento');
-  assert.match(h.testo(), /Messo da parte 0,00 € Per le spese scelte servono 240,00 €: ne mancano 240,00 €\. Questo mese versa 19,46 €/);
+  assert.match(h.testo(), /Messo da parte 0,00 € di 240,00 € · mancano 240,00 € Questo mese 19,46 €/);
   assert.match(h.html(), /data-action="accantona-piano">Versa 19,46\s€/);
   assert.equal(JSON.parse(h.storage.get(KEY)).storageRevision, 1);
 });
@@ -328,7 +329,6 @@ test('dati delle versioni con il conto: scadenza di un impegno già nel saldo se
   d = modello.aggiungiImpegno(d, { id: 'rata', titolo: 'Rata', importoCents: 12000, categoria: 'Altro', inizio: '2026-11-10', ogniMesi: 12, giaAccantonatoCents: 12000, idAccantonato: 'g' }, '2026-10-01');
   const vecchio = { ...d, conto: { ...d.conto, saldoCents: 70000, data: '2026-11-15', verificato: '2026-11-15', inclusi: [] } };
   const h = harness({ [KEY]: v5(vecchio) });
-  h.click('vista', { vista: 'acqua' });
   assert.match(h.testo(), /Già pagate secondo il vecchio saldo/);
   assert.match(h.testo(), /10 nov Rata 120,00 €/);
   h.click('chiudi-nel-saldo');
@@ -359,7 +359,8 @@ test('cifra costante e spese di tutti i giorni nel verdetto: scelta sul Fondo, c
   assert.ok(p.daVersareCents < variabile, 'la cifra costante distribuisce il bollo vicino');
   assert.match(h.testo(), new RegExp(`questo mese ${testoPiano(modello.euro(p.cifraMeseCents)).replace('.', '\\.')}`));
   h.click('vista', { vista: 'home' });
-  assert.match(h.testo(), new RegExp(`Questo mese versa ${testoPiano(modello.euro(p.daVersareCents)).replace('.', '\\.')}`), 'la carta del Fondo segue la cifra costante');
+  assert.match(h.testo(), new RegExp(`Questo mese ${testoPiano(modello.euro(p.daVersareCents)).replace('.', '\\.')}`), 'la carta del Fondo segue la cifra costante');
+  h.click('vista', { vista: 'piano' });
   h.click('quote-costanti', { valore: 'no' });
   assert.equal(h.api.dati.quoteCostanti, false);
 });
@@ -416,12 +417,12 @@ test('promemoria stipendio sulla carta del Fondo: prima e dopo l’incasso', () 
   d = modello.aggiungiRicorrenza(d, { id: 'st', tipo: 'entrata', titolo: 'Pensione', importoCents: 150000, categoria: 'Stipendio', inizio: '2026-10-27', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
   d = modello.aggiungiImpegno(d, { id: 'b', titolo: 'Bollo', importoCents: 30000, categoria: 'Altro', inizio: '2027-01-05', ogniMesi: 12 }, OGGI);
   const h = harness({ [KEY]: v5(d) });
-  assert.match(h.testo(), /Questo mese versa 100,00 € \. Arriva «Pensione» il 27 nov: versa dopo l’incasso\./);
+  assert.match(h.testo(), /Questo mese 100,00 € · dopo Pensione \(27 nov\)/);
   h.click('vista', { vista: 'scadenze' });
   h.click('pagata', { id: 'st', chiave: '2026-11-27' });
   h.click('vista', { vista: 'home' });
-  assert.match(h.testo(), /«Pensione» è arrivato: è il momento di versare\./);
-  assert.doesNotMatch(h.testo(), /versa dopo l’incasso/);
+  assert.match(h.testo(), /Questo mese 100,00 € · Pensione arrivato/);
+  assert.doesNotMatch(h.testo(), /dopo Pensione/);
 });
 
 test('fondo imprevisti: attivazione con obiettivo suggerito, accantona, Home, non alimentare più e annulla', () => {
@@ -429,7 +430,11 @@ test('fondo imprevisti: attivazione con obiettivo suggerito, accantona, Home, no
   d = modello.aggiungiRicorrenza(d, { id: 'aff', tipo: 'spesa', titolo: 'Affitto', importoCents: 80000, categoria: 'Casa', inizio: '2026-12-05', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
   const h = harness({ [KEY]: v5(d) });
   h.click('vista', { vista: 'acqua' });
-  assert.match(h.testo(), /Fondo imprevisti Una riserva per le spese che non puoi prevedere/);
+  assert.match(h.testo(), /Fondo imprevisti \? Suggerito/, 'la spiegazione si apre con «?»');
+  h.click('aiuto', { id: 'imprevisti' });
+  assert.match(h.testo(), /Fondo imprevisti \? Una riserva per le spese che non puoi prevedere/);
+  h.click('aiuto', { id: 'imprevisti' });
+  assert.doesNotMatch(h.testo(), /Una riserva per le spese/);
   assert.match(h.testo(), /Suggerito: 3 mesi di spese \(800,00 € al mese tra fisse e di tutti i giorni\) = 2400,00 €/);
   h.click('apri-imprevisti');
   assert.match(h.html(), /id="imp-obiettivo"[^>]*value="2400,00"/);
@@ -465,7 +470,9 @@ test('mese stretto: proposta di cosa rimandare, rimanda, ho cambiato idea, annul
   h.click('rimanda');
   assert.deepEqual(h.api.dati.rimandati, { '2026-11': ['ass'] });
   assert.match(h.testo(), /Rimandati questo mese: Assicurazione/);
-  assert.match(h.testo(), /Assicurazione 600,00 € .* Rimandato questo mese/);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Assicurazione fra 11 mesi 0% 0,00 € di 600,00 € rimandata/);
+  h.click('vista', { vista: 'piano' });
   assert.doesNotMatch(h.testo(), /Per farcela questo mese/);
   h.click('annulla');
   assert.equal(h.api.dati.rimandati, undefined);
@@ -482,12 +489,12 @@ test('spese ricorrenti dai movimenti: proposte in Acqua alla gola, metti nel pia
   }
   const h = harness({ [KEY]: v5(d) });
   h.click('vista', { vista: 'acqua' });
-  assert.match(h.testo(), /Da preparare .* Dentista Dai tuoi movimenti: ogni 6 mesi, l’ultima il 8 set · prossima verso il 8 mar 2027 210,00 € Metti nel piano Non si ripete/);
-  assert.match(h.testo(), /Caldaia Dai tuoi movimenti: ogni anno, l’ultima il 10 ott · prossima verso il 10 ott 2027 480,00 €/);
+  assert.match(h.testo(), /Da preparare .* Dentista Dai movimenti · ogni 6 mesi · prossima 8 mar 2027 210,00 € Metti nel piano Non si ripete/);
+  assert.match(h.testo(), /Caldaia Dai movimenti · ogni anno · prossima 10 ott 2027 480,00 €/);
   h.click('pianifica-suggerita', { chiave: 'Casa|caldaia' });
   const r = h.api.dati.ricorrenze[0];
   assert.deepEqual([r.titolo, r.importoCents, r.inizio, r.ogniMesi, r.categoria, Boolean(r.fondo)], ['Caldaia', 48000, '2027-10-10', 12, 'Casa', true]);
-  assert.doesNotMatch(h.testo(), /Caldaia Dai tuoi movimenti/);
+  assert.doesNotMatch(h.testo(), /Caldaia Dai movimenti/);
   assert.equal(h.api.dati.quoteCostanti, true, 'il primo impegno attiva la cifra costante');
   h.click('annulla');
   assert.equal(h.api.dati.ricorrenze.length, 0);
@@ -522,8 +529,8 @@ test('versare: dal Fondo con «Versa o preleva», il totale messo da parte sale 
 test('Fondo: nuova spesa da preparare, quota del mese, versa e annulla, pagamento dal fondo', () => {
   const h = harness();
   h.click('vista', { vista: 'acqua' });
-  assert.equal(h.api.vista, 'home');
-  assert.match(h.testo(), /\+ Prima spesa da preparare/);
+  assert.equal(h.api.vista, 'piano');
+  assert.match(h.testo(), /Scegli prima le spese da preparare\. \+ Spesa da preparare/);
   // Validazione: data passata rifiutata senza salvare.
   h.node('#impegno-nome').value = 'Assicurazione auto'; h.node('#impegno-importo').value = '600'; h.node('#impegno-data').value = '2026-11-01'; h.node('#impegno-gia').value = '';
   h.invia('form-impegno');
@@ -537,17 +544,24 @@ test('Fondo: nuova spesa da preparare, quota del mese, versa e annulla, pagament
   // 6 quote (nov→apr, mese della scadenza compreso): 100 € al mese. «Quanto versare» mostra solo le quote.
   assert.match(h.testo(), /Quanto versare a Novembre 2026 › Da mettere da parte: 100,00 €/);
   assert.match(h.testo(), /Assicurazione auto per il 18 apr 2027 · 6 quote rimaste 100,00 €/);
-  assert.match(h.testo(), /Assicurazione auto 600,00 €/);
-  // La carta del Fondo in cima: messo da parte, quanto serve e quanto versare questo mese.
-  assert.match(h.testo(), /Messo da parte 0,00 € Per le spese scelte servono 600,00 €: ne mancano 600,00 €\. Questo mese versa 100,00 €/);
+  // La carta del Fondo in cima: messo da parte, quanto serve e quanto versare questo mese; una riga per spesa.
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Messo da parte 0,00 € di 600,00 € · mancano 600,00 € Questo mese 100,00 € Versa 100,00 €/);
+  assert.match(h.testo(), /Spese da preparare \(1\) Assicurazione auto fra 5 mesi 0% 0,00 € di 600,00 € \+100,00 €\/mese/);
+  assert.match(h.html(), /aria-label="Assicurazione auto: 0% di 600,00\s€, fra 5 mesi"/);
   h.click('accantona-piano');
   assert.match(testoPiano(h.toast()), /Versati 100,00 € nel fondo/);
-  assert.match(h.testo(), /Messo da parte 100,00 € .* ne mancano 500,00 €\. ✓ Questo mese fatto: messi 100,00 €/);
+  assert.match(h.testo(), /Messo da parte 100,00 € di 600,00 € · mancano 500,00 € ✓ Mese fatto: 100,00 €/);
   h.click('annulla');
   assert.equal(modello.riepilogoRisparmi(h.api.dati, OGGI).messoDaParteCents, 0);
+  // Il tocco sulla riga apre il dettaglio: il suo fondo, lo stato e «Versa» per la sola quota.
+  h.click('modifica-ricorrenza', { id: r.id });
+  assert.match(h.testo(), /Assicurazione auto × 0,00 € di 600,00 € 0% Scade il 18 apr 2027 \(fra 5 mesi\) · .* Versa 100,00 €/);
   h.click('accantona-impegno', { id: r.id });
+  assert.match(h.testo(), /100,00 € di 600,00 € 17%/);
+  h.click('chiudi-foglio');
+  h.click('vista', { vista: 'piano' });
   assert.match(h.testo(), /Quote di questo mese accantonate/);
-  assert.match(h.testo(), /Nel fondo 100,00 € su 600,00 €/);
   // Pagata in anticipo: 100 € dal fondo, 500 € a parte; annullare toglie anche il prelievo.
   h.click('pagata', { id: r.id, chiave: '2027-04-18' });
   assert.match(testoPiano(h.toast()), /dal fondo 100,00 €, a parte 500,00 €/);
@@ -606,9 +620,11 @@ test('quanto versare: solo le quote, spese fisse come promemoria, mese seleziona
   h.click('scelta-mese', { modo: 'solo-spese' });
   assert.deepEqual([...h.api.dati.soloSpese], ['2026-11']);
   assert.match(h.testo(), /Questo mese non versi\. Nel fondo restano 0,00 €/);
-  assert.match(h.testo(), /Rimandato questo mese/);
-  assert.match(h.testo(), /Questo mese hai scelto di non versare\./);
-  assert.doesNotMatch(h.testo(), /Questo mese versa /);
+  h.click('vista', { vista: 'home' });
+  assert.match(h.testo(), /Bollo fra 2 mesi 0% 0,00 € di 300,00 € rimandata/);
+  assert.match(h.testo(), /Questo mese salti/);
+  assert.doesNotMatch(h.testo(), /Versa 100/);
+  h.click('vista', { vista: 'piano' });
   h.click('annulla');
   assert.equal(h.api.dati.soloSpese, undefined);
   // Di nuovo solo spese, poi «Ho cambiato idea»: toglie la scelta e accantona in un solo passo.
@@ -649,16 +665,17 @@ test('Fondo sul telefono: prima «quanto versare», spese da preparare con la ba
   assert.doesNotMatch(h.testo(), /metti da parte una quota/i);
   // Spesa quotidiana: non cambia la cifra da accantonare.
   h.click('vista', { vista: 'home' });
-  const prima = h.testo().match(/Questo mese versa ([\d.,]+ €)/)[1];
+  const prima = h.testo().match(/Questo mese ([\d.,]+ €)/)[1];
   h.click('vista', { vista: 'registra' });
   h.click('ripete', { mesi: '0' });
   h.click('categoria', { categoria: 'Trasporti' });
   h.registra('60', { nota: 'Benzina' });
   h.click('vista', { vista: 'home' });
-  assert.equal(h.testo().match(/Questo mese versa ([\d.,]+ €)/)[1], prima);
+  assert.equal(h.testo().match(/Questo mese ([\d.,]+ €)/)[1], prima);
   assert.equal(prima, '100,00 €', 'Caldaia 300 € in 3 quote (nov, dic, gen)');
-  assert.match(h.testo(), /Le spese da preparare \(1\) Caldaia 300,00 € › 20 gen 2027 .* Nel fondo 0,00 € su 300,00 € · Coperta al 0% · questo mese 100,00 €/);
-  assert.match(h.testo(), /Messo da parte 0,00 € Per le spese scelte servono 300,00 €.*Da mettere da parte: 100,00 €/);
+  assert.match(h.testo(), /Spese da preparare \(1\) Caldaia fra 2 mesi 0% 0,00 € di 300,00 € \+100,00 €\/mese/);
+  assert.match(h.testo(), /Messo da parte 0,00 € di 300,00 €/);
+  assert.doesNotMatch(h.testo(), /Quanto versare/, 'il dettaglio del mese sta nel Piano');
 });
 
 test('riapertura e salvataggio conservano piano, fondo imprevisti, rimandi e suggerimenti ignorati', () => {
@@ -695,8 +712,8 @@ test('ritardo e avanzi in vista: ritardo dopo un mese saltato, avanzo ritirato d
   d = modello.pagaScadenza(d, 'tari', '2026-11-10', OGGI, 'p');
   const h = harness({ [KEY]: v5({ ...d, quoteCostanti: false }) });
   // Ott–mar = 6 quote da 100: a novembre attesi 100, nel fondo 0.
-  assert.match(h.testo(), /In ritardo di 100,00 € : le prossime quote sono un po’ più alte per recuperare/);
-  assert.match(h.testo(), /Assicurazione .* ! In ritardo di 100,00 € · coperta al 0%/);
+  assert.match(h.testo(), /Questo mese 120,00 € ! In ritardo di 100,00 €/);
+  assert.match(h.testo(), /Assicurazione fra 4 mesi 0% 0,00 € di 600,00 € ! 100,00 €/);
   assert.match(h.testo(), /Messo da parte 50,00 € .* Avanzi da ritirare dal fondo TARI Pagata · avanzati nel fondo 50,00 € Ritira dal fondo/);
   h.click('libera-fondo', { id: 'tari' });
   assert.match(h.toast(), /Ritirato dal fondo l’avanzo di TARI/);
@@ -1152,7 +1169,10 @@ test('Paga: dati da copiare, link ufficiale pagoPA, «Ho pagato» registra il pa
   const h = conImpegnoDaQr({ clipboard: { writeText: async v => { copiati.push(v); } } });
   inviaImpegno(h);
   const r = h.api.dati.ricorrenze.find(x => x.titolo === 'Multa');
+  // Sul Fondo «Paga» sta nel dettaglio della spesa, che si apre toccando la riga.
+  h.click('modifica-ricorrenza', { id: r.id });
   assert.match(h.html(), new RegExp(`data-action="paga" data-id="${r.id}"`));
+  h.click('chiudi-foglio');
   h.click('vista', { vista: 'scadenze' });
   // In Scadenze «Paga» sta fra le azioni del «⋯» della riga.
   const riga = h.html().match(new RegExp(`data-action="azioni-riga" data-riga="(${r.id}\\|[^"]+)"`))[1];
@@ -1227,13 +1247,14 @@ test('Fondo: subito quanto è messo da parte, quanto serve e quanto versare; nie
   const base = modello.impostaConto(modello.datiVuoti(), { saldoCents: 200000, data: OGGI, sogliaCents: 0 }, OGGI);
   let dati = modello.aggiungiRicorrenza(base, { id: 'luce', tipo: 'spesa', titolo: 'Luce', importoCents: 8000, categoria: 'Bollette', inizio: '2026-11-19', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
   let h = harness({ [KEY]: v5(dati) });
-  assert.match(h.testo(), /Messo da parte 0,00 € Scegli le spese da preparare: l’app ti dice quanto versare ogni mese/);
+  assert.match(h.testo(), /Messo da parte 0,00 € Versa o preleva/);
+  assert.match(h.testo(), /Spese da preparare Nessuna ancora/);
   assert.doesNotMatch(h.testo(), /2000,00|Saldo disponibile|Dettagli del saldo|Confronta/);
   assert.match(h.testo(), /Da pagare questa settimana 19 nov Luce/);
   // Con una spesa da preparare e un po’ messo da parte: copertura totale e cifra del mese.
   dati = modello.aggiungiImpegno(dati, { id: 'ass', titolo: 'Assicurazione', importoCents: 60000, categoria: 'Altro', inizio: '2027-04-18', ogniMesi: 12, giaAccantonatoCents: 12000, idAccantonato: 'g' }, OGGI);
   h = harness({ [KEY]: v5(dati) });
-  assert.match(h.testo(), /Messo da parte 120,00 € Per le spese scelte servono 600,00 €: ne mancano 480,00 €\. ✓ Questo mese fatto: messi 120,00 €\. Versa o preleva/);
+  assert.match(h.testo(), /Messo da parte 120,00 € di 600,00 € · mancano 480,00 € ✓ Mese fatto: 120,00 € Versa o preleva Piano e dettagli ›/);
   assert.match(h.html(), /role="img" aria-label="Spese scelte coperte al 20%"/);
 });
 
@@ -1244,7 +1265,7 @@ test('barra a macro aree: Fondo, Spese, «+», Storico; il sottomenu si apre al 
   assert.doesNotMatch(h.testo(), /Risparmio|Movimenti Home/);
   assert.match(h.html(), /data-action="vista" data-vista="impostazioni"><svg[^>]*>.*?<\/svg><span>Altro<\/span>/, 'le impostazioni sono la quinta voce, il «+» resta al centro');
   assert.match(h.html(), /class="scheda scheda-nuovo" data-action="nuovo" aria-label="Nuovo movimento"/);
-  assert.match(h.html(), /data-action="vista" data-vista="home" aria-current="page">/);
+  assert.match(h.html(), /data-action="vista" data-vista="home" aria-current="page" aria-label="Fondo, da versare questo mese">.*<span class="pallino" aria-hidden="true">/, 'pallino: questo mese c’è da versare');
   assert.doesNotMatch(h.html(), /class="sottomenu"/);
   assert.match(h.html(), /data-area="scadenze" aria-expanded="false" aria-controls="sottomenu"/);
   h.click('area', { area: 'scadenze' });
@@ -1268,9 +1289,11 @@ test('barra a macro aree: Fondo, Spese, «+», Storico; il sottomenu si apre al 
   assert.ok(h.node('#titolo-attive').focused);
   assert.doesNotMatch(h.html(), /class="sottomenu"/);
   assert.match(h.html(), /data-area="scadenze" aria-expanded="false" aria-controls="sottomenu" aria-current="page"/);
-  // Un link vecchio alla pagina del piano porta al Fondo, sulla sua sezione.
+  // Un link vecchio alla pagina del piano porta al Piano, sulla sua sezione; la riga Imprevisti del Fondo fa lo stesso.
   h.click('sezione', { vista: 'acqua', sezione: 'titolo-versare' });
-  assert.equal(h.api.vista, 'home'); assert.ok(h.node('#titolo-versare').focused);
+  assert.equal(h.api.vista, 'piano'); assert.ok(h.node('#titolo-versare').focused);
+  h.click('sezione', { vista: 'piano', sezione: 'titolo-imprevisti' });
+  assert.ok(h.node('#titolo-imprevisti').focused);
   // Sezione non valida: ignorata senza errori. Voce che è un'azione: apre il foglio per versare.
   h.click('sezione', { vista: 'home', sezione: 'x"]' });
   h.click('area', { area: 'movimenti' });
@@ -1341,9 +1364,10 @@ test('tasto Indietro: chiude prima il foglio o il sottomenu, poi torna alla pagi
   h.click('area', { area: 'scadenze' });
   indietro('report');
   assert.doesNotMatch(h.html(), /class="sottomenu"/); assert.equal(h.api.vista, 'report');
-  // Una voce della cronologia salvata con il nome vecchio («acqua») torna al Fondo.
+  // Una voce della cronologia salvata con il nome vecchio («acqua») porta al Piano, che fa parte del Fondo.
   indietro('acqua');
-  assert.equal(h.api.vista, 'home');
+  assert.equal(h.api.vista, 'piano');
+  assert.match(h.html(), /data-vista="home" aria-current="page"/);
   h.click('vista', { vista: 'scadenze' });
   indietro(null);
   assert.equal(h.api.vista, 'home');
@@ -1391,11 +1415,16 @@ test('Fondo compatto: prima la carta e le spese da preparare, nuova spesa nel fo
     h.invia('form-impegno');
     assert.equal(h.api.foglio, null, 'salvato: il foglio si chiude');
   }
+  // Nel Piano: prima il mese, poi le scelte di fondo, chiuse.
   const testo = h.testo();
-  assert.match(testo, /Messo da parte 0,00 € Per le spese scelte servono 900,00 €: ne mancano 900,00 €/);
-  assert.ok(testo.indexOf('Messo da parte') < testo.indexOf('Le spese da preparare (2)'), 'prima la carta del fondo');
-  assert.ok(testo.indexOf('Le spese da preparare (2)') < testo.indexOf('Quanto versare'), 'poi le spese con la barra, poi il dettaglio del mese');
   assert.ok(testo.indexOf('Quanto versare') < testo.indexOf('Come mettere da parte'), 'le scelte di fondo dopo');
+  // Sul Fondo: la carta, poi una riga per spesa; nessuna spiegazione.
+  h.click('vista', { vista: 'home' });
+  const fondo = h.testo();
+  assert.match(fondo, /Messo da parte 0,00 € di 900,00 € · mancano 900,00 €/);
+  assert.ok(fondo.indexOf('Messo da parte') < fondo.indexOf('Spese da preparare (2)'), 'prima la carta del fondo');
+  assert.doesNotMatch(fondo, /Quanto versare|Come funziona|Come mettere da parte/);
+  h.click('vista', { vista: 'piano' });
   assert.match(h.html(), /<details class="card piega" id="piega-quote"><summary><h2 id="titolo-modo-quote">/);
   h.listeners.document.toggle({ target: { id: 'piega-quote', open: true } });
   h.api.render();

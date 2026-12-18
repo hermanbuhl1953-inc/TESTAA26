@@ -406,8 +406,38 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
 .carta-fondo .carta-cifra { margin: 0; font-size: 2.6rem; }
 .carta-fondo .nota-piccola { margin: 0; }
 .carta-fondo .barra-traccia { height: 10px; }
-.carta-mese { margin: .3rem 0 0; font-size: var(--t-m); line-height: 1.4; }
+.carta-mese { margin: .3rem 0 0; font-size: var(--t-l); line-height: 1.35; }
 .carta-mese strong { font-variant-numeric: tabular-nums; }
+.carta-piano { margin: 0; text-align: center; }
+.carta-piano .text-button { min-height: var(--tocco); color: var(--su-hero); font-weight: 700; }
+.carta-sotto { margin: 0; color: var(--su-hero-2); font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+.carta-avviso { margin: 0; font-weight: 700; }
+/* Spese da preparare: una riga per spesa, tutta da toccare */
+.spese { display: grid; gap: var(--s-2); margin: 0 0 var(--s-3); padding: 0; list-style: none; }
+.spesa-apri { display: grid; gap: .35rem; width: 100%; min-height: 64px; padding: .7rem .85rem; border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--superficie); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.spesa-apri:active { background: var(--tenue); }
+.spesa-testa { display: flex; align-items: baseline; gap: var(--s-2); margin: 0; }
+.spesa-nome { flex: 1; min-width: 0; overflow: hidden; font-size: var(--t-m); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.spesa-quando { color: var(--testo-2); font-size: var(--t-s); white-space: nowrap; }
+.spesa-perc { min-width: 3ch; font-size: var(--t-m); font-variant-numeric: tabular-nums; text-align: right; }
+.spesa-piede { display: flex; justify-content: space-between; gap: var(--s-2); color: var(--testo-2); font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+.spesa-stato { font-weight: 700; white-space: nowrap; }
+.spesa-stato.ok { color: var(--ok); }
+.spesa-stato.ritardo { color: var(--attenzione); }
+.spesa-coperto .spesa-perc { color: var(--ok); }
+.riepilogo-impegno { display: grid; gap: .4rem; padding: var(--s-3); border-radius: var(--r-m); background: var(--tenue); }
+.riepilogo-impegno .azioni { margin-top: .2rem; }
+.link-piano { width: 100%; }
+.torna { margin: 0; }
+.torna .text-button { min-height: var(--tocco); }
+/* «?»: la spiegazione si apre solo a richiesta */
+.con-aiuto { display: flex; align-items: center; gap: var(--s-2); }
+.aiuto { display: inline-grid; place-items: center; flex: 0 0 auto; width: var(--tocco); height: var(--tocco); margin: -.5rem 0; border: 0; border-radius: 50%; background: none; color: var(--testo-2); font: inherit; font-size: var(--t-s); font-weight: 700; cursor: pointer; }
+.aiuto[aria-expanded="true"] { color: var(--primario); }
+.aiuto-testo { margin: 0 0 var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--r-s); background: var(--tenue); color: var(--testo-2); font-size: var(--t-s); }
+/* Pallino sul Fondo: c'è ancora da versare questo mese */
+.icona-con-pallino { position: relative; display: inline-grid; }
+.pallino { position: absolute; top: 2px; right: 10px; width: 9px; height: 9px; border: 2px solid var(--superficie); border-radius: 50%; background: var(--attenzione); }
 .cifre { display: grid; gap: var(--s-3); }
 .cifre > div { display: grid; }
 .cifre span { color: var(--testo-2); font-size: var(--t-s); }
@@ -420,20 +450,7 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
 .totali { margin-bottom: var(--s-1); color: var(--testo-2); font-size: var(--t-s); }
 .passi { display: grid; gap: .35rem; margin: var(--s-3) 0 var(--s-4); padding-left: 1.3rem; }
 
-/* Acqua alla gola: impegni con fondo e barra di copertura, quanto versare, scelta del mese */
-.impegni { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; margin: 0; padding: 0; list-style: none; }
-.impegno { padding: .95rem var(--s-4); border: 1px solid var(--linea); border-radius: 18px; background: var(--superficie); }
-.impegno-urgente { border-width: 2px; border-color: var(--serie-spese); }
-.impegno-urgente .stato { font-weight: 700; }
-.impegno-urgente .stato::before { content: "! "; }
-.impegno-coperto .stato::before { content: "✓ "; }
-.impegno-testa { display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: var(--tocco); padding: 0; border: 0; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
-.impegno-testa .riga-titolo { flex: 1; min-width: 0; }
-.impegno-testa strong { font-size: 1.1rem; }
-/* Il dettaglio lungo di un impegno va a capo: prima allargava la pagina a 480px sul telefono. */
-.impegno .riga-dettaglio { white-space: normal; }
-.impegno .riga-azioni { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
-.impegno .barra-traccia { margin: var(--s-2) 0 .2rem; }
+/* Piano: quanto versare, scelta del mese */
 .dettaglio-voci { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
 .dettaglio-voci li { display: flex; justify-content: space-between; gap: var(--s-3); font-variant-numeric: tabular-nums; }
 .dettaglio-voci li > span { min-width: 0; }
