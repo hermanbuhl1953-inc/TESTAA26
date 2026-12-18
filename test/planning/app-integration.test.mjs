@@ -40,7 +40,7 @@ function harness(iniziale = {}, opzioni = {}, codice = sorgente) {
     document: { querySelector: node, createElement: () => node(`creato-${creati++}`), body: { append() {} }, activeElement: null,
       addEventListener(tipo, fn) { listeners.document[tipo] = fn; }, hidden: false },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem(k, v) { if (quotaPiena) throw new Error('quota esaurita'); storage.set(k, v); }, removeItem: k => storage.delete(k) },
-    window: { addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {}, search: opzioni.search ?? '' },
+    window: { innerWidth: 360, addEventListener(tipo, fn) { listeners.window[tipo] = fn; }, confirm: () => risposte.confirm, prompt: () => risposte.prompt, isSecureContext: false, location: { reload() {}, search: opzioni.search ?? '' },
       ...(opzioni.BarcodeDetector ? { BarcodeDetector: opzioni.BarcodeDetector } : {}), ...(opzioni.showSaveFilePicker ? { showSaveFilePicker: opzioni.showSaveFilePicker } : {}), ...(opzioni.Capacitor ? { Capacitor: opzioni.Capacitor } : {}) },
     createImageBitmap: opzioni.createImageBitmap,
     navigator: { ...(opzioni.senzaLock ? {} : { locks: { request(name, options, action) { return action(); } } }),
@@ -1465,7 +1465,7 @@ test('Fondo compatto: prima la carta e le spese da preparare, nuova spesa nel fo
 
 // Finto Capacitor: plugin nativi in window.Capacitor.Plugins, con risposte asincrone come sul telefono.
 function finteApp({ permesso = 'granted' } = {}) {
-  const stato = { programmate: [], permesso: 'prompt', ascolta: {}, gruppi: [], vibrazioni: 0, scritti: [], condivisi: [] };
+  const stato = { programmate: [], permesso: 'prompt', ascolta: {}, gruppi: [], riquadro: null, vibrazioni: 0, scritti: [], condivisi: [] };
   const Plugins = {
     LocalNotifications: {
       getPending: async () => ({ notifications: stato.programmate.map(n => ({ id: n.id })) }),
@@ -1476,6 +1476,7 @@ function finteApp({ permesso = 'granted' } = {}) {
       schedule: async ({ notifications }) => { stato.programmate.push(...notifications); },
       addListener(evento, fn) { stato.ascolta[evento] = fn; },
     },
+    Riquadro: { aggiorna: async v => { stato.riquadro = v; } },
     Haptics: { impact: async () => { stato.vibrazioni++; } },
     Filesystem: { writeFile: async v => { stato.scritti.push(v); return { uri: `file:///cache/${v.path}` }; } },
     Share: { share: async v => { stato.condivisi.push(v); } },
@@ -1756,4 +1757,53 @@ test('icone native: sfondo Android a colore pieno, immagini di avvio iPhone chia
   const avvio = 'ios/App/App/Assets.xcassets/Splash.imageset/', { images } = JSON.parse(await leggi(`${avvio}Contents.json`));
   assert.equal(images.filter(i => i.appearances).length, 3, 'tema scuro');
   for (const i of images) assert.ok((await readFile(new URL(avvio + i.filename, radice))).length > 1000, i.filename);
+});
+
+test('gesti: riga a destra Pagata, a sinistra Salta, foglio giù si chiude; tocchi corti, bordi, mouse e gesti interrotti non fanno nulla', () => {
+  let dati = modello.datiVuoti();
+  for (const id of ['luce', 'gas']) dati = modello.aggiungiRicorrenza(dati, { id, tipo: 'spesa', titolo: id, importoCents: 8000, categoria: 'Bollette', inizio: '2026-11-25', ogniMesi: 1, fine: null, saltate: [] }, OGGI);
+  const h = harness({ [KEY]: v5(dati) });
+  h.click('vista', { vista: 'scadenze' });
+  const classi = new Set();
+  const finto = dataset => ({ dataset, style: {}, parentElement: { classList: { add: c => classi.add(c), remove: (...c) => c.forEach(x => classi.delete(x)), toggle: (c, si) => si ? classi.add(c) : classi.delete(c) } } });
+  const riga = id => { const el = finto({ id, chiave: '2026-11-25' }); return { el, target: { closest: s => s.includes('riga-apri') ? el : null } }; };
+  const trascina = (target, dx, dy, { tipo = 'touch', fine = 'pointerup', x = 180 } = {}) => {
+    const e = (clientX, clientY) => ({ target, isPrimary: true, pointerType: tipo, clientX, clientY });
+    h.listeners.document.pointerdown(e(x, 300)); h.listeners.document.pointermove(e(x + dx, 300 + dy)); h.listeners.document[fine](e(x + dx, 300 + dy));
+  };
+  const invariato = () => { assert.equal(h.api.dati.movimenti.length, 0); assert.deepEqual([...h.api.dati.ricorrenze[0].saltate], []); };
+  trascina(riga('luce').target, 95, 0); invariato();
+  trascina(riga('luce').target, 150, 0, { tipo: 'mouse' }); invariato();
+  trascina(riga('luce').target, 150, 0, { x: 10 }); invariato();
+  trascina(riga('luce').target, 150, 0, { fine: 'pointercancel' }); invariato();
+  const luce = riga('luce');
+  trascina(luce.target, 96, 5);
+  assert.equal(h.api.dati.movimenti[0]?.serieId, 'luce'); assert.match(h.toast(), /Pagata: luce/);
+  assert.equal(luce.el.style.translate, ''); assert.equal(classi.size, 0, 'la riga torna a posto');
+  trascina(riga('luce').target, 150, 0);
+  assert.equal(h.api.dati.movimenti.length, 1, 'già pagata: non si ripete');
+  h.click('annulla'); invariato();
+  trascina(riga('gas').target, -120, 0);
+  assert.deepEqual([...h.api.dati.ricorrenze.find(r => r.id === 'gas').saltate], ['2026-11-25']);
+  // Foglio: giù si chiude, su o poco no.
+  h.click('nuovo');
+  const testa = { closest: s => s === '.foglio-testa' ? { closest: () => finto({}) } : null };
+  trascina(testa, 0, 60); trascina(testa, 0, -200); assert.equal(h.api.foglio, 'movimento');
+  trascina(testa, 0, 120); assert.equal(h.api.foglio, null);
+  // Scoperta: la spiegazione è dietro al «?».
+  assert.doesNotMatch(h.testo(), /Scorri una riga/);
+  h.click('aiuto', { id: 'gesti' }); assert.match(h.testo(), /Scorri una riga in arrivo verso destra/);
+});
+
+test('widget Android: riceve le cifre a ogni modifica e le perde con «Cancella tutto», che toglie anche i promemoria', async () => {
+  let dati = modello.aggiungiImpegno(modello.datiVuoti(), { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Altro', inizio: '2026-12-18', ogniMesi: 12, giaAccantonatoCents: 6000, idAccantonato: 'g' }, OGGI);
+  dati = modello.impostaPromemoria(dati, true, OGGI);
+  const app = finteApp(); app.stato.permesso = 'granted';
+  const h = harness({ [KEY]: v5(dati) }, { Capacitor: app.Capacitor });
+  eseguiTimer(h); await attendiApp();
+  assert.equal(testoPiano(app.stato.riquadro.totale), '60,00 €'); assert.ok(app.stato.programmate.length > 0);
+  h.risposte.prompt = 'CANCELLA';
+  h.click('cancella-tutto'); eseguiTimer(h); await attendiApp();
+  assert.equal(h.api.dati.ricorrenze.length, 0);
+  assert.equal(JSON.stringify(app.stato.riquadro), '{}'); assert.deepEqual(app.stato.programmate, []);
 });

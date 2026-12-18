@@ -3,7 +3,7 @@ import { creaArchivio, CHIAVE_ARCHIVIO, promemoriaBackup } from './archivio.js';
 import { datiEsempio } from './esempio.js';
 import { leggiQr, ErroreQr, codiceAvvisoValido, codiceFiscaleEnteValido } from './qr.js';
 import { pagaConDaQr, istruzioniPagamento } from './pagamenti.js';
-import { promemoriaDaProgrammare, AZIONI_PROMEMORIA, ORA_PROMEMORIA_SCADENZE } from './promemoria.js';
+import { promemoriaDaProgrammare, datiRiquadro, AZIONI_PROMEMORIA, ORA_PROMEMORIA_SCADENZE } from './promemoria.js';
 
 // Interfaccia: Fondo (quanto hai messo da parte e le spese da preparare), Spese (promemoria e scadenze),
 // Storico (movimenti del mese), Impostazioni; il «+» apre il foglio per registrare o modificare un movimento.
@@ -399,7 +399,7 @@ function cancellaDavvero() {
   });
   afterSave(esito, ok => {
     if (!ok) return;
-    resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; render(); showToast('Tutti i dati sono stati cancellati.');
+    resetBozza({ tieniTipo: false }); annullaUltima = null; vista = 'home'; render(); showToast('Tutti i dati sono stati cancellati.'); programmaPromemoria();
   });
 }
 
@@ -797,7 +797,7 @@ function righeScadenze(elenco) {
 // Righe in arrivo in Spese: data, nome e importo su una riga; il tocco apre il foglio della serie
 // con in cima quella scadenza (Pagata, Paga, Salta). La data è senza anno: lo dice il mese.
 function righeInArrivo(elenco) {
-  return `<ul class="righe righe-prossime">${elenco.map(s => `<li class="riga riga-prossima">
+  return `<ul class="righe righe-prossime">${elenco.map(s => `<li class="riga riga-prossima" data-destra="${s.tipo === 'entrata' ? 'Incassata' : 'Pagata'}" data-sinistra="Salta">
     <button type="button" class="riga-apri" data-action="modifica-ricorrenza" data-id="${escapeHtml(s.serieId)}" data-chiave="${escapeHtml(s.chiave)}" aria-label="${escapeHtml(s.titolo)} del ${escapeHtml(dataBreve(s.data))}, ${segnoTipo[s.tipo]}${escapeHtml(euro(s.importoCents))}">
       <span class="riga-data data-pillola">${escapeHtml(formatoGiorno.format(utc(s.data)))}</span>
       <span class="riga-testo"><span class="riga-titolo">${escapeHtml(s.titolo)}</span><span class="riga-dettaglio">${escapeHtml(s.categoria)}${s.ricorrente ? ' · ricorrente' : ''}</span></span>
@@ -1436,6 +1436,7 @@ function vistaScadenze() {
       <strong class="importo-${escapeHtml(r.tipo)}">${segnoTipo[r.tipo]}${escapeHtml(euro(r.importoCents))}</strong><span class="riga-freccia" aria-hidden="true">›</span>
     </button>
   </li>`;
+  const gesti = aiuto('gesti', 'Scorri una riga in arrivo verso destra per «Pagata» (o «Incassata»), verso sinistra per «Salta». Si annulla dal messaggio. Toccandola si aprono i dettagli.');
   const q = quadro(dati, oggi, periodo), fine = escapeHtml(dataBreve(q.fine));
   const scadute = q.scadenze.filter(s => s.scaduta), future = q.scadenze.filter(s => !s.scaduta);
   // In arrivo, divise per mese: l'intestazione del mese (con il totale delle uscite) resta in alto scorrendo.
@@ -1452,7 +1453,7 @@ function vistaScadenze() {
     ['Da confermare', String(scadute.length), scadute.length ? 'segna Pagata o Salta' : 'tutto in ordine'],
   ])}
   <section class="card" aria-labelledby="titolo-calendario">
-    <h2 id="titolo-calendario">Scadenze fino al ${fine}</h2>
+    <h2 id="titolo-calendario" class="con-aiuto">Scadenze fino al ${fine} ${gesti.bottone}</h2>${gesti.testo}
     <div class="segmenti" role="group" aria-label="Periodo">${PERIODI.map(n => `<button type="button" class="segmento" data-action="periodo" data-mesi="${n}" aria-pressed="${n === periodo}">${n === 12 ? '1 anno' : `${n} ${n === 1 ? 'mese' : 'mesi'}`}</button>`).join('')}</div>
     <p class="totali">Uscite programmate <strong class="importo-spesa">${escapeHtml(euro(q.usciteCents))}</strong> · Entrate previste <strong class="importo-entrata">${escapeHtml(euro(q.entrateCents))}</strong></p>
     ${scadute.length ? `<h3 class="titolo-scadute">Da confermare (${scadute.length})</h3>${righeScadenze(scadute)}` : ''}
@@ -1694,9 +1695,12 @@ function vibra() { pluginNativo('Haptics')?.impact?.({ style: 'LIGHT' })?.catch?
 // Promemoria: si ricalcolano dopo ogni modifica e a ogni apertura; quelli vecchi si tolgono sempre.
 let timerPromemoria = null, promemoriaInCorso = Promise.resolve();
 function programmaPromemoria() {
-  if (!pluginNativo('LocalNotifications')) return;
+  if (!nativa()) return;
   clearTimeout(timerPromemoria);
-  timerPromemoria = setTimeout(() => { promemoriaInCorso = promemoriaInCorso.then(aggiornaPromemoria); }, 400);
+  timerPromemoria = setTimeout(() => {
+    // Widget (solo Android): riceve i testi già pronti; app vuota o appena cancellata = nessuna cifra.
+    pluginNativo('Riquadro')?.aggiorna?.(datiRiquadro(dati, todayIso()) ?? {})?.catch?.(error => console.warn('Widget non aggiornato:', error?.message ?? error));
+    promemoriaInCorso = promemoriaInCorso.then(aggiornaPromemoria); }, 400);
 }
 function adessoLocale() {
   const t = new Date(), due = n => String(n).padStart(2, '0');
@@ -2051,6 +2055,46 @@ function registerServiceWorker() {
 }
 
 document.addEventListener('click', handleClick);
+// ---- Gesti (solo dito): scorciatoie in più, ogni azione ha anche il suo bottone ---------------------------
+// Riga in arrivo di Spese: a destra Pagata, a sinistra Salta. Foglio: giù, dalla barretta o dal titolo, si chiude.
+// Lo scorrimento della pagina resta al browser (touch-action in styles.css): se parte, arriva pointercancel.
+// Si parte lontano dai bordi dello schermo, dove il telefono ha il suo gesto «indietro».
+const SOGLIA_GESTO = 96, BORDO_SISTEMA = 24;
+let gesto = null;
+function finisciGesto() {
+  if (gesto) { gesto.el.style.translate = ''; gesto.el.parentElement?.classList.remove('scorre', 'pronta'); }
+  gesto = null;
+}
+document.addEventListener('pointerdown', event => {
+  finisciGesto();
+  if (event.pointerType !== 'touch' || !event.isPrimary || dialogo) return;
+  const testa = event.target.closest?.('.foglio-testa'), riga = event.target.closest?.('.righe-prossime .riga-apri[data-chiave]');
+  const x = event.clientX, y = event.clientY;
+  if (testa) gesto = { el: testa.closest('.foglio'), foglio: true, x, y, d: 0 };
+  else if (riga && x > BORDO_SISTEMA && x < window.innerWidth - BORDO_SISTEMA) gesto = { el: riga, x, y, d: 0 };
+});
+document.addEventListener('pointermove', event => {
+  if (!gesto || !event.isPrimary) return;
+  gesto.d = gesto.foglio ? Math.max(0, event.clientY - gesto.y) : event.clientX - gesto.x;
+  if (Math.abs(gesto.d) < 10) gesto.d = 0;
+  gesto.el.style.translate = gesto.foglio ? `0 ${gesto.d}px` : `${gesto.d}px 0`;
+  if (!gesto.foglio) {
+    gesto.el.parentElement.classList.toggle('scorre', gesto.d !== 0);
+    gesto.el.parentElement.classList.toggle('pronta', Math.abs(gesto.d) >= SOGLIA_GESTO);
+  }
+});
+document.addEventListener('pointerup', event => {
+  if (!gesto || !event.isPrimary) return;
+  const { el, d, foglio: delFoglio } = gesto;
+  finisciGesto();
+  if (Math.abs(d) < SOGLIA_GESTO) return;
+  if (delFoglio) { chiudiFoglio(); return; }
+  const { id, chiave } = el.dataset;
+  if (!scadenzaAperta(id, chiave)) return;
+  if (d > 0) pagata(id, chiave); else salta(id, chiave);
+  vibra();
+});
+document.addEventListener('pointercancel', finisciGesto);
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   if (dialogo) { event.preventDefault?.(); rispondiDialogo(null); } else if (foglio) { event.preventDefault?.(); chiudiFoglio(); } else if (areaAperta) { event.preventDefault?.(); chiudiArea(); }

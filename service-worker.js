@@ -1,23 +1,23 @@
 // Generato da build-shell: cache sigillata, mai aggiornata asset per asset.
 const RELEASE = {
-  "shell": "843563316d0ebe26904e",
-  "runtime": "./assets/shell/runtime-bd8ee686c6d7589838bf.js",
+  "shell": "31bb8072d2a992591fbb",
+  "runtime": "./assets/shell/runtime-2341e10d09d4d0962491.js",
   "files": [
     {
       "path": "./index.html",
-      "sha256": "0ffaf85e5ef142716d4f8e03a0addcbd44ddc5222826d265b3997d35b1f86ccd"
+      "sha256": "734cbb049f2f18406c7d1d276eb47a8f68597227f1eb172236cbe8c9091ba6a0"
     },
     {
       "path": "./app.js",
-      "sha256": "bd8ee686c6d7589838bf6d8c1ae4513dc439fed57c7c3f4bf3a10b7dfba7d110"
+      "sha256": "2341e10d09d4d09624919d9ffa3bbf0cd1e591c860cba7dc4fc9c83d4daef317"
     },
     {
-      "path": "./assets/shell/runtime-bd8ee686c6d7589838bf.js",
-      "sha256": "bd8ee686c6d7589838bf6d8c1ae4513dc439fed57c7c3f4bf3a10b7dfba7d110"
+      "path": "./assets/shell/runtime-2341e10d09d4d0962491.js",
+      "sha256": "2341e10d09d4d09624919d9ffa3bbf0cd1e591c860cba7dc4fc9c83d4daef317"
     },
     {
       "path": "./styles.css",
-      "sha256": "f5322d623e14cdfc276a67f16a67522330f487f47216345253db636edca8e7ee"
+      "sha256": "c281b1f46c4d4c55ea44256713c833e6dda61bebb136092da0a7d56aafaba05d"
     },
     {
       "path": "./planning.js",
@@ -44,7 +44,7 @@ const RELEASE = {
       "sha256": "30998c80710334d4df0b51cc8f707ccbb638d9bf5a65ca87477414978fcf2b9a"
     }
   ],
-  "id": "d7f2ab6cc8645f234b45"
+  "id": "dab0e1d0e097164673c6"
 };
 const CACHE_NAME = `scadenzario-shell-v18-${RELEASE.id}`;
 const marker = new URL('./.shell-complete', self.registration.scope).href;

@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(RiquadroPlugin.class); // prima di super: lì Capacitor carica i plugin
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

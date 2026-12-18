@@ -292,6 +292,13 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
 .data-pillola { display: inline-grid; place-items: center; min-width: 3.8rem; padding: .3rem .4rem; border-radius: var(--r-s); background: var(--info-sfondo); color: var(--info); font-size: var(--t-xs); text-align: center; }
 .riga-prossima { flex-wrap: wrap; gap: .6rem; padding: .35rem 0; }
 .riga-prossima .button.piccolo { flex: none; }
+/* Scorrere una riga: il bottone si sposta e sotto appare l'azione; piena quando, lasciando, si compie */
+.righe-prossime .riga-apri { touch-action: pan-y; }
+.riga-prossima.scorre { position: relative; overflow: hidden; border-radius: var(--r-s); background: var(--tenue); color: var(--testo-2); }
+.riga-prossima.scorre .riga-apri { z-index: 1; background: var(--superficie); color: var(--testo); }
+.riga-prossima.scorre::before { content: attr(data-destra); left: var(--s-3); position: absolute; top: 50%; translate: 0 -50%; font-weight: 700; }
+.riga-prossima.scorre::after { content: attr(data-sinistra); right: var(--s-3); position: absolute; top: 50%; translate: 0 -50%; font-weight: 700; }
+.riga-prossima.pronta { background: var(--primario); color: var(--su-primario); }
 .righe-prossime .riga-testo { flex: 1; min-width: 0; }
 /* Mese delle scadenze in arrivo: resta in alto (sotto il notch) mentre scorri il suo elenco. */
 .mese-gruppo { position: sticky; top: var(--sa-alto); z-index: 1; display: flex; justify-content: space-between; gap: var(--s-2); margin: .6rem -.4rem 0; padding: .45rem .4rem; border-bottom: 1px solid var(--linea); background: var(--superficie); color: var(--testo); font-size: var(--t-s); }
@@ -328,7 +335,8 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
   max-height: calc(100dvh - var(--tastiera, 0px) - max(12px, var(--sa-alto))); border-radius: 22px 22px 0 0; background: var(--superficie); color: var(--testo); box-shadow: var(--ombra-3); }
 .foglio::before { content: ''; flex: none; align-self: center; width: 38px; height: 5px; margin-top: 7px; border-radius: 3px; background: var(--linea); }
 .foglio-form { flex: 1; display: flex; flex-direction: column; gap: 0; min-height: 0; }
-.foglio-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: .55rem .7rem .2rem 1.1rem; }
+/* Il titolo copre anche la barretta: da lì si trascina giù il foglio per chiuderlo */
+.foglio-testa { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); margin-top: -12px; padding: calc(.55rem + 12px) .7rem .2rem 1.1rem; touch-action: none; }
 .foglio-testa h2 { margin: 0; font-size: 1.1rem; }
 .foglio-chiudi { border-color: transparent; color: var(--testo-2); }
 /* Colonna flessibile e figli che non si comprimono: con il foglio lungo scorre il corpo, non si schiaccia la riga delle categorie. */

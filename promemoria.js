@@ -1,6 +1,6 @@
 // Promemoria (notifiche locali dell'app per iPhone e Android): calcolo puro, nessun accesso al dispositivo.
 // L'interfaccia li programma con il plugin nativo; qui si decide solo cosa avvisare e quando.
-import { scadenzeAperte, pianoAccantonamenti, fondoDi, euro } from './movimenti.js';
+import { scadenzeAperte, pianoAccantonamenti, fondoDi, totaleFondi, euro } from './movimenti.js';
 
 // Quanti giorni avanti si programmano: l'elenco si ricalcola a ogni apertura dell'app e a ogni modifica.
 export const GIORNI_PROMEMORIA = 60;
@@ -61,4 +61,19 @@ export function promemoriaDaProgrammare(d, oggi, adesso) {
     });
   }
   return elenco.filter(v => v.quando > adesso).sort((a, b) => a.quando.localeCompare(b.quando)).slice(0, MASSIMO_PROMEMORIA);
+}
+
+// Widget nella schermata Home di Android: testi già pronti, il widget sceglie solo in base alla data di oggi
+// (la prima spesa non passata; la riga del mese solo nel suo mese). null = app vuota.
+const giornoBreve = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+export function datiRiquadro(d, oggi) {
+  if (!d.movimenti.length && !d.ricorrenze.length) return null;
+  const p = pianoAccantonamenti(d, oggi);
+  return {
+    totale: euro(totaleFondi(d.movimenti)),
+    mese: oggi.slice(0, 7),
+    versa: p.soloSpese ? 'Questo mese salti' : p.daVersareCents > 0 ? `Da versare ${euro(p.daVersareCents)}` : p.versatoMeseCents > 0 ? '✓ Mese fatto' : '',
+    prossime: scadenzeAperte(d, oggi, spostaGiorniIso(oggi, GIORNI_PROMEMORIA)).filter(s => s.tipo === 'spesa' && !s.scaduta).slice(0, 20)
+      .map(s => ({ data: s.data, testo: `${giornoBreve.format(isoUtc(s.data))} · ${s.titolo} ${euro(s.importoCents)}` })),
+  };
 }

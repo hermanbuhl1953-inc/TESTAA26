@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { promemoriaDaProgrammare, MASSIMO_PROMEMORIA, AZIONI_PROMEMORIA } from '../../promemoria.js';
+import { promemoriaDaProgrammare, MASSIMO_PROMEMORIA, AZIONI_PROMEMORIA, datiRiquadro } from '../../promemoria.js';
 import { datiVuoti, impostaConto, aggiungiRicorrenza, aggiungiImpegno, aggiungiMovimento } from '../../movimenti.js';
 
 const oggi = '2026-11-18', adesso = '2026-11-18T12:00';
@@ -74,4 +74,17 @@ test('promemoria: bottoni «Paga» solo con i dati per pagare, «Versa» per il 
   assert.deepEqual(gruppi[di('Multa').azioni], ['paga', 'pagata']);
   assert.deepEqual(gruppi[di('Da versare').azioni], ['versa']);
   assert.ok(AZIONI_PROMEMORIA.every(g => g.actions.every(a => a.foreground)), 'su iPhone l’app si apre: i dati si salvano lì');
+});
+
+test('widget: messo da parte, mese e prossime spese in ordine; entrate e scadute escluse; app vuota senza cifre', () => {
+  assert.equal(datiRiquadro(datiVuoti(), oggi), null);
+  let d = aggiungiRicorrenza(iniziali(), ric({ id: 'stip', tipo: 'entrata', titolo: 'Stipendio', categoria: 'Stipendio', importoCents: 150000, inizio: '2026-11-20' }), oggi);
+  d = aggiungiRicorrenza(d, ric({ id: 'luce', titolo: 'Luce', importoCents: 8000, inizio: '2026-11-25' }), oggi);
+  d = aggiungiImpegno(d, { id: 'bollo', titolo: 'Bollo', importoCents: 30000, categoria: 'Trasporti', inizio: '2027-01-10', ogniMesi: 12, giaAccantonatoCents: 6000, idAccantonato: 'g' }, oggi);
+  const r = datiRiquadro(d, oggi), piano = t => t.replace(/\s/g, ' ');
+  assert.equal(piano(r.totale), '60,00 €'); assert.equal(r.mese, '2026-11');
+  assert.match(piano(r.versa), /^Da versare \d+,\d\d €$/);
+  assert.deepEqual(r.prossime.map(p => p.data), ['2026-11-25', '2026-12-25', '2027-01-10']);
+  assert.equal(piano(r.prossime[0].testo), '25 nov · Luce 80,00 €');
+  assert.equal(datiRiquadro(d, '2026-12-01').prossime[0].data, '2026-12-25', 'la bolletta di novembre, scaduta, non è più la prossima');
 });

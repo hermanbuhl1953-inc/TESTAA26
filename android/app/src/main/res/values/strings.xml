@@ -8,4 +8,8 @@
     <string name="scorciatoia_prepara">Da preparare</string>
     <string name="scorciatoia_home">Fondo</string>
     <string name="scorciatoia_scadenze">Prossime spese</string>
+    <string name="riquadro_descrizione">Messo da parte, versamento del mese e prossima spesa</string>
+    <string name="riquadro_titolo">Messo da parte</string>
+    <string name="riquadro_apri">Apri l\'app per aggiornare</string>
+    <string name="riquadro_spesa">+ Spesa</string>
 </resources>
