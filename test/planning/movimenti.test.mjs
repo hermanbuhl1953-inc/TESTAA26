@@ -1088,6 +1088,13 @@ test('ultima data nei dati: movimenti, saldo, controllo banca e mesi scelti; nul
   assert.equal(ultimaDataNeiDati(null), null);
 });
 
+test('ultima data nei dati: la data di inizio conta, così l\'orologio indietro di un giorno non blocca l\'app', () => {
+  // Solo scadenze, nessun movimento: l'unica data «di oggi» nei dati è avvio.
+  const d = aggiungiRicorrenza(datiVuoti(), ric({ inizio: '2027-01-10' }), oggi);
+  assert.equal(d.avvio, oggi);
+  assert.equal(ultimaDataNeiDati(d), oggi);
+});
+
 test('senza saldo del conto: la partenza è il primo giorno in cui si inserisce qualcosa, da lì le scadenze non pagate restano da confermare', () => {
   assert.equal(inizioAperte(datiVuoti(), oggi), oggi, 'app vuota: da oggi');
   let d = aggiungiRicorrenza(datiVuoti(), ric({ id: 'affitto', titolo: 'Affitto', importoCents: 75000, categoria: 'Casa', inizio: '2026-10-01' }), '2026-11-01');

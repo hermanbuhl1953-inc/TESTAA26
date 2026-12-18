@@ -102,7 +102,7 @@ test('primo avvio: benvenuto in 3 passi, dati di esempio esplorabili e rimovibil
     assert.match(h.testo(), /Stai usando dati di esempio \. Inizia con i tuoi dati/, v);
   }
   h.click('vista', { vista: 'home' });
-  assert.match(h.testo(), /Messo da parte 150,00 € di 1110,00 € · mancano 960,00 € ✓ Mese fatto: 150,00 €/);
+  assert.match(h.testo(), /Messo da parte 150,00 € di 1.110,00 € · mancano 960,00 € ✓ Mese fatto: 150,00 €/);
   assert.doesNotMatch(h.testo(), /Benvenuto|Backup:/);
   h.click('vista', { vista: 'acqua' });
   assert.match(h.testo(), /Assicurazione auto/);
@@ -318,9 +318,9 @@ test('entrata ricorrente dal pulsante dedicato: Registra impostato su Entrata, I
   h.registra('1800', { data: '2026-11-27', nota: 'Stipendio' });
   assert.deepEqual(h.api.dati.ricorrenze.map(r => [r.tipo, r.titolo, r.ogniMesi]), [['entrata', 'Stipendio', 1]]);
   h.click('vista', { vista: 'scadenze' });
-  assert.match(h.testo(), /27 nov Stipendio Stipendio · ricorrente \+1800,00 €/);
-  assert.match(h.testo(), /Entrate previste 5400,00 €/);
-  assert.match(h.testo(), /Entrate ricorrenti 1800,00 €/);
+  assert.match(h.testo(), /27 nov Stipendio Stipendio · ricorrente \+1.800,00 €/);
+  assert.match(h.testo(), /Entrate previste 5.400,00 €/);
+  assert.match(h.testo(), /Entrate ricorrenti 1.800,00 €/);
   assert.match(h.html(), /data-action="nuova-entrata"/);
 });
 
@@ -351,7 +351,7 @@ test('cifra costante e spese di tutti i giorni nel verdetto: scelta sul Fondo, c
   h.click('vista', { vista: 'acqua' });
   assert.match(h.testo(), /Come mettere da parte: per scadenza Modo delle quote Per scadenza Cifra costante/);
   assert.match(h.testo(), /meno le spese di tutti i giorni \(media degli ultimi 2 mesi\) 800,00 €/);
-  assert.match(h.testo(), /Fattibile : entrate previste 1000,00 € meno le spese di tutti i giorni .* ti restano 50,00 €/, '1000 − 800 € di spese correnti − 150 € del piano');
+  assert.match(h.testo(), /Fattibile : entrate previste 1.000,00 € meno le spese di tutti i giorni .* ti restano 50,00 €/, '1000 − 800 € di spese correnti − 150 € del piano');
   const variabile = modello.pianoAccantonamenti(h.api.dati, OGGI).daVersareCents;
   h.click('quote-costanti', { valore: 'si' });
   assert.equal(h.api.dati.quoteCostanti, true);
@@ -435,7 +435,7 @@ test('fondo imprevisti: attivazione con obiettivo suggerito, accantona, Home, no
   assert.match(h.testo(), /Fondo imprevisti \? Una riserva per le spese che non puoi prevedere/);
   h.click('aiuto', { id: 'imprevisti' });
   assert.doesNotMatch(h.testo(), /Una riserva per le spese/);
-  assert.match(h.testo(), /Suggerito: 3 mesi di spese \(800,00 € al mese tra fisse e di tutti i giorni\) = 2400,00 €/);
+  assert.match(h.testo(), /Suggerito: 3 mesi di spese \(800,00 € al mese tra fisse e di tutti i giorni\) = 2.400,00 €/);
   h.click('apri-imprevisti');
   assert.match(h.html(), /id="imp-obiettivo"[^>]*value="2400,00"/);
   h.node('#imp-obiettivo').value = '2400'; h.node('#imp-mensile').value = '3000'; h.invia('form-imprevisti');
@@ -443,7 +443,7 @@ test('fondo imprevisti: attivazione con obiettivo suggerito, accantona, Home, no
   h.node('#imp-mensile').value = '200'; h.invia('form-imprevisti');
   assert.deepEqual(h.api.dati.imprevisti, { fondo: 'Fondo emergenze', obiettivoCents: 240000, mensileCents: 20000 });
   assert.match(h.testo(), /200,00 € al mese fino all’obiettivo · Questo mese 200,00 €/);
-  assert.match(h.testo(), /Fondo imprevisti verso l’obiettivo di 2400,00 € 200,00 €/);
+  assert.match(h.testo(), /Fondo imprevisti verso l’obiettivo di 2.400,00 € 200,00 €/);
   h.click('accantona-impegno', { id: 'imprevisti' });
   assert.match(testoPiano(h.toast()), /Versati 200,00 € nel fondo/);
   assert.equal(modello.fondi(h.api.dati.movimenti).find(f => f.nome === 'Fondo emergenze').cents, 20000);
@@ -558,7 +558,7 @@ test('Fondo: nuova spesa da preparare, quota del mese, versa e annulla, pagament
   h.click('modifica-ricorrenza', { id: r.id });
   assert.match(h.testo(), /Assicurazione auto × 0,00 € di 600,00 € 0% Scade il 18 apr 2027 \(fra 5 mesi\) · .* Versa 100,00 €/);
   h.click('accantona-impegno', { id: r.id });
-  assert.match(h.testo(), /100,00 € di 600,00 € 17%/);
+  assert.match(h.testo(), /100,00 € di 600,00 € 16% .*Coperta al 16%/);
   h.click('chiudi-foglio');
   h.click('vista', { vista: 'piano' });
   assert.match(h.testo(), /Quote di questo mese accantonate/);
@@ -592,7 +592,7 @@ test('quanto versare: solo le quote, spese fisse come promemoria, mese seleziona
   const h = prova('2000');
   // Novembre: bollo 300/3 (nov, dic, gen) = 100 da versare; l'affitto (800) è solo un promemoria ma pesa sul verdetto.
   assert.match(h.testo(), /Da mettere da parte: 100,00 € .* Spese fisse del mese: 800,00 € \(solo promemoria\) Affitto 20 nov 800,00 €/);
-  assert.match(h.testo(), /Fattibile : entrate previste 2000,00 €, ti restano 1100,00 €/);
+  assert.match(h.testo(), /Fattibile : entrate previste 2.000,00 €, ti restano 1.100,00 €/);
   assert.match(h.testo(), /Resta da versare 100,00 €/);
   // Mese precedente non disponibile; avanti fino a gennaio: ultima quota, poi il bollo si paga dal fondo.
   h.click('mese-acqua', { delta: '-1' });
@@ -1012,8 +1012,8 @@ test('storico: entrate, spese, bilancio del mese, categorie, 6 mesi in SVG e fil
   h.click('vista', { vista: 'report' });
   const testo = h.testo();
   assert.match(testo, /Novembre 2026/);
-  assert.match(testo, /Entrate 2000,00 €/); assert.match(testo, /Spese 1000,00 €/);
-  assert.match(testo, /Bilancio del mese 600,00 € hai tenuto il 50% delle entrate Entrate 2000,00 € Spese 1000,00 € Versati nel fondo 400,00 €/);
+  assert.match(testo, /Entrate 2.000,00 €/); assert.match(testo, /Spese 1.000,00 €/);
+  assert.match(testo, /Bilancio del mese 600,00 € hai tenuto il 50% delle entrate Entrate 2.000,00 € Spese 1.000,00 € Versati nel fondo 400,00 €/);
   // «Risparmio» è anche il nome di un'area della barra: qui conta che non compaia come categoria nel report.
   assert.doesNotMatch(testo.replace('Home Scadenze Risparmio Movimenti', ''), /Risparmio/);
   assert.match(h.html(), /<svg class="grafico"/); assert.match(h.html(), /class="barra" style="width:100\.0%"/);

@@ -662,7 +662,7 @@ function azioniSerie(r, oggi) {
 function riepilogoImpegno(r) {
   const oggi = todayIso(), v = pianoAccantonamenti(dati, oggi).impegni.find(x => x.ricorrenza.id === r.id);
   if (!v || v.stato === 'concluso') return '';
-  const percento = Math.min(100, Math.round(v.fondoCents / v.importoCents * 100));
+  const percento = v.coperturaPercento;
   const versa = v.daVersareCents > 0 ? `<button type="button" class="button primario" data-action="accantona-impegno" data-id="${escapeHtml(r.id)}">Versa ${escapeHtml(euro(v.daVersareCents))}</button>` : '';
   return `<div class="riepilogo-impegno">
     <p class="spesa-testa"><span class="spesa-nome">${escapeHtml(euro(v.fondoCents))} di ${escapeHtml(euro(v.importoCents))}</span><strong class="spesa-perc">${percento}%</strong></p>
@@ -919,7 +919,7 @@ function cartaFondo(oggi, p, r) {
       ? p.stipendio.arrivato ? ` · ${escapeHtml(p.stipendio.titolo)} arrivato` : ` · dopo ${escapeHtml(p.stipendio.titolo)} (${escapeHtml(dataBreve(p.stipendio.data))})` : '';
     const stato = p.soloSpese ? 'Questo mese salti'
       : p.daVersareCents > 0 ? `Questo mese <strong>${escapeHtml(euro(p.daVersareCents))}</strong>${stip}`
-      : `✓ Mese fatto: ${escapeHtml(euro(p.versatoMeseCents))}`;
+      : p.versatoMeseCents > 0 ? `✓ Mese fatto: ${escapeHtml(euro(p.versatoMeseCents))}` : '✓ Niente da versare questo mese';
     mese = `<p class="carta-mese">${stato}</p>
     ${ritardo > 0 ? `<p class="carta-avviso">! In ritardo di ${escapeHtml(euro(ritardo))}</p>` : ''}
     ${verdettoMese(oggi)}`;
@@ -936,7 +936,7 @@ function cartaFondo(oggi, p, r) {
 }
 // Una riga per spesa scelta: nome, quando, percentuale, barra e lo stato in simbolo. Il tocco apre il dettaglio.
 function rigaSpesa(v, oggi) {
-  const r = v.ricorrenza, percento = Math.min(100, Math.round(v.fondoCents / v.importoCents * 100));
+  const r = v.ricorrenza, percento = v.coperturaPercento;
   const stato = v.stato === 'coperto' ? '<span class="spesa-stato ok">✓</span>'
     : v.stato === 'rimandato' ? '<span class="spesa-stato">rimandata</span>'
     : v.ritardoCents > 0 ? `<span class="spesa-stato ritardo">! ${escapeHtml(euro(v.ritardoCents))}</span>`
@@ -1567,7 +1567,7 @@ function renderFatalError(error) {
   const orologio = error instanceof ErroreOrologio;
   const spiegazione = orologio
     ? `<p>Questo dispositivo segna il <strong>${escapeHtml(dataBreve(dataOrologio()))}</strong>, ma i dati salvati arrivano al <strong>${escapeHtml(dataBreve(error.ultima))}</strong>: la data del dispositivo sembra indietro.</p><p>Controlla data, ora e fuso orario nelle impostazioni del dispositivo, poi riapri l’app.</p>`
-    : `<p>${escapeHtml(error.message)}.</p>`;
+    : `<p>${escapeHtml(String(error.message).replace(/\.?$/, '.'))}</p>`;
   app.innerHTML = `<main class="contenuto"><section class="card"><h1>Non riesco ad aprire i dati</h1>${spiegazione}<p>I dati salvati non sono stati modificati.</p>
     <div class="azioni"><button class="button primario" type="button" data-action="esporta-grezzi">Esporta i dati salvati</button>${orologio ? '' : '<button class="button" type="button" data-action="scegli-backup">Ripristina da backup</button>'}</div>
     <p class="nota-piccola">«Esporta i dati salvati» scarica una copia di quello che c’è in questo browser, così com’è${orologio ? '' : '. «Ripristina da backup» sostituisce questi dati: usalo solo con un backup più recente'}.</p></section></main>`;

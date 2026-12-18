@@ -432,7 +432,7 @@ details.card > summary { display: flex; align-items: center; min-height: var(--t
 .torna .text-button { min-height: var(--tocco); }
 /* «?»: la spiegazione si apre solo a richiesta */
 .con-aiuto { display: flex; align-items: center; gap: var(--s-2); }
-.aiuto { display: inline-grid; place-items: center; flex: 0 0 auto; width: var(--tocco); height: var(--tocco); margin: -.5rem 0; border: 0; border-radius: 50%; background: none; color: var(--testo-2); font: inherit; font-size: var(--t-s); font-weight: 700; cursor: pointer; }
+.aiuto { display: inline-grid; place-items: center; flex: 0 0 auto; width: var(--tocco); height: var(--tocco); margin: -.5rem 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--tenue) 0 12px, transparent 12.5px); color: var(--testo-2); font: inherit; font-size: var(--t-s); font-weight: 700; cursor: pointer; }
 .aiuto[aria-expanded="true"] { color: var(--primario); }
 .aiuto-testo { margin: 0 0 var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--r-s); background: var(--tenue); color: var(--testo-2); font-size: var(--t-s); }
 /* Pallino sul Fondo: c'è ancora da versare questo mese */
